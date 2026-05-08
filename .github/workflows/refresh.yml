@@ -1,0 +1,33 @@
+name: Daily Data Refresh
+
+# Trigger Vercel rebuild every morning để pull data mới từ BigQuery
+# Setup:
+#   1. Tạo Vercel deploy hook: Vercel project → Settings → Git → Deploy Hooks
+#   2. Add hook URL vào GitHub secrets với name VERCEL_DEPLOY_HOOK_URL
+#   3. Commit + push file này → workflow tự enable
+
+on:
+  schedule:
+    # 6:00 AM UTC+7 = 23:00 UTC previous day
+    - cron: '0 23 * * *'
+
+  # Manual trigger button trong GitHub Actions UI
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    name: Trigger Vercel rebuild
+    runs-on: ubuntu-latest
+    steps:
+      - name: Curl Vercel deploy hook
+        run: |
+          if [ -z "${{ secrets.VERCEL_DEPLOY_HOOK_URL }}" ]; then
+            echo "::error::VERCEL_DEPLOY_HOOK_URL secret chưa được set"
+            exit 1
+          fi
+          response=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${{ secrets.VERCEL_DEPLOY_HOOK_URL }}")
+          if [ "$response" -ne 200 ] && [ "$response" -ne 201 ]; then
+            echo "::error::Deploy hook trả về HTTP $response"
+            exit 1
+          fi
+          echo "✓ Vercel rebuild triggered (HTTP $response)"

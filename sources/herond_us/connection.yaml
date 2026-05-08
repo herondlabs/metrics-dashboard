@@ -1,0 +1,7 @@
+# BigQuery connection — dataset `analytics` (custom pipeline, US region)
+# Credentials được pull từ env vars EVIDENCE_SOURCE__herond_us__*
+
+name: herond_us
+type: bigquery
+options:
+  location: US
