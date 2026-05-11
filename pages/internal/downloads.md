@@ -1,11 +1,10 @@
 ---
-title: Internal — Downloads
+title: Downloads
 sidebar_position: 5
+full_width: true
 ---
 
-# Internal — Downloads
-
-Layout port từ Eden's PDF Page 0 — Homepage / Downloads.
+Desktop downloads in total, broken down by day, version, and operating system.
 
 ```_total_downloads
 SELECT total_downloads FROM herond_us.desktop_downloads_total
@@ -71,12 +70,19 @@ ORDER BY downloads DESC
     x=platform_group
     y=downloads
     swapXY=true
-    title="Total downloads — Windows vs Mac"
+    title="Total downloads (Windows vs Mac)"
   />
 </div>
 
 </Grid>
 
-<Note>Platform share rendered as horizontal bar (Evidence v40 không có built-in pie/donut; có thể switch sang ECharts custom config sau). 6C platform field = OS string từ user-agent click_download events (KHÁC với `winx64-bc`-style platform code dùng cho user_engagement).</Note>
+<div class="my-3"><span class="relative inline-block group">
+  <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-300 text-gray-700 text-xs font-bold cursor-help">i</span>
+  <span class="invisible group-hover:visible absolute left-7 top-0 z-50 w-96 bg-white border border-gray-200 rounded-lg shadow-xl p-4 text-sm text-gray-700 leading-relaxed font-normal">
+    The "Platform share" chart currently renders as a bar and will be replaced with a donut in a later version.
+    <br><br>
+    On the Downloads page, OS (Windows / Mac) is derived from the visitor's browser at click time. This is <strong>different</strong> from other pages, where OS is taken from the installed build identifier such as <code>winx64-bc</code> or <code>osxarm64-bc</code>.
+  </span>
+</span></div>
 
 <LinkButton url='/internal/overview'>← Back to internal overview</LinkButton>

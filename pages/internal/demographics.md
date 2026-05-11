@@ -1,11 +1,10 @@
 ---
-title: Internal — Demographics
+title: Demographics
 sidebar_position: 4
+full_width: true
 ---
 
-# Internal — Demographics
-
-Layout port từ Eden's PDF Page 4 — country / OS / brands / app version / language breakdowns.
+Mobile user distribution by country, operating system, brand, app version, and language.
 
 ```_country_users
 SELECT country, os, users FROM herond_apac.mobile_country_users_top10
@@ -67,7 +66,7 @@ ORDER BY users DESC
     y=users
     series=os
     swapXY=true
-    title="Top 10 markets — Android vs iOS"
+    title="Top 10 markets (Android vs iOS)"
   />
 </div>
 
@@ -150,6 +149,13 @@ ORDER BY users DESC
 
 </Grid>
 
-<Note>Tất cả tổng hợp 30 ngày gần nhất (Mobile MAU, distinct user_pseudo_id). OS distribution + Device category sẽ render đẹp hơn dạng donut khi switch sang ECharts custom config (pending follow-up).</Note>
+<div class="my-3"><span class="relative inline-block group">
+  <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-300 text-gray-700 text-xs font-bold cursor-help">i</span>
+  <span class="invisible group-hover:visible absolute left-7 top-0 z-50 w-96 bg-white border border-gray-200 rounded-lg shadow-xl p-4 text-sm text-gray-700 leading-relaxed font-normal">
+    All metrics on this page aggregate the <strong>last 30 days</strong>, counting distinct mobile users.
+    <br><br>
+    The "OS distribution" and "Device category" charts currently render as bars. They will be replaced with donut charts in a later version.
+  </span>
+</span></div>
 
 <LinkButton url='/internal/overview'>← Back to internal overview</LinkButton>

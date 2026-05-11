@@ -1,9 +1,8 @@
 ---
 title: Herond Browser
 sidebar_position: 1
+full_width: true
 ---
-
-# Herond Browser
 
 The privacy-first browser built for Web3.
 
@@ -32,12 +31,15 @@ WHERE cohort_age_days BETWEEN 2 AND 8
 SELECT total_downloads FROM herond_us.desktop_downloads_total
 ```
 
-```_dau_trend
+```_dau_trend_mobile
 SELECT date, 'Android' AS platform, dau_android AS dau FROM herond_apac.mobile_daily_metrics
 UNION ALL
 SELECT date, 'iOS', dau_ios FROM herond_apac.mobile_daily_metrics
-UNION ALL
-SELECT date, 'Windows', dau_windows FROM herond_us.desktop_daily_metrics
+ORDER BY date, platform
+```
+
+```_dau_trend_desktop
+SELECT date, 'Windows' AS platform, dau_windows AS dau FROM herond_us.desktop_daily_metrics
 UNION ALL
 SELECT date, 'macOS', dau_macos FROM herond_us.desktop_daily_metrics
 ORDER BY date, platform
@@ -105,24 +107,50 @@ SELECT step, unique_devices FROM herond_us.wallet_funnel
   />
 </Grid>
 
-<Note>Mobile chiếm phần lớn base. DAU/MAU ~19% là baseline cho consumer browser (benchmark ngành: 15-25%). D1 retention ~21% bao gồm cả campaign traffic; organic baseline ước tính ~14%.</Note>
+<div class="my-3"><span class="relative inline-block group">
+  <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-300 text-gray-700 text-xs font-bold cursor-help">i</span>
+  <span class="invisible group-hover:visible absolute left-7 top-0 z-50 w-96 bg-white border border-gray-200 rounded-lg shadow-xl p-4 text-sm text-gray-700 leading-relaxed font-normal">
+    <strong>DAU/MAU 19%</strong> means roughly 19% of monthly users open the browser on any given day. This sits within the normal range for a consumer browser (industry benchmark: 15–25%).
+    <br><br>
+    <strong>D1 retention 21%</strong> means 21% of new installs come back the next day. This figure currently includes campaign-driven devices; the organic baseline is estimated around 14%.
+  </span>
+</span></div>
 
 ## Growth trajectory
 
-Daily active users 30 ngày, tách 4 platform — Android dẫn về volume, iOS cao về stickiness, Windows base nhỏ nhưng chuyển sang power-user pattern (xem Internal Engagement page).
+Daily active users across platforms, last 30 days. Android leads in volume; Windows has fewer users but deeper engagement per session.
 
-<LineChart
-  data={_dau_trend}
-  x=date
-  y=dau
-  series=platform
-  yAxisTitle="Daily Active Users"
-  title="DAU — last 30 days, all platforms"
-/>
+<Grid cols=2>
+
+<div>
+  <h3 class="text-base font-bold mb-2">Mobile (Android + iOS)</h3>
+  <LineChart
+    data={_dau_trend_mobile}
+    x=date
+    y=dau
+    series=platform
+    yAxisTitle="Daily Active Users"
+    title="Mobile DAU (last 30 days)"
+  />
+</div>
+
+<div>
+  <h3 class="text-base font-bold mb-2">Desktop (Windows + macOS)</h3>
+  <LineChart
+    data={_dau_trend_desktop}
+    x=date
+    y=dau
+    series=platform
+    yAxisTitle="Daily Active Users"
+    title="Desktop DAU (last 30 days)"
+  />
+</div>
+
+</Grid>
 
 ## Where Herond users are
 
-SEA dominance — VN + ID + PH chiếm phần lớn user base. Crypto-native markets phù hợp với Web3 positioning.
+Most users come from Vietnam, Indonesia, and the Philippines. All three have active crypto communities, a good fit for Herond's Web3 focus.
 
 <BarChart
   data={_geo}
@@ -140,7 +168,7 @@ SEA dominance — VN + ID + PH chiếm phần lớn user base. Crypto-native mar
 
 ## Real users, retention quality
 
-D1 retention measured trên cohorts aged 2-8 ngày (smooth single-day noise). Mobile D1 cao một phần do campaign traffic — organic baseline ~14%. Desktop sample size nhỏ nên variance cao.
+D1 retention averages cohorts aged 2 to 8 days, which smooths day-to-day noise. Mobile D1 is pulled up by campaign installs; the organic rate sits closer to 14%. Desktop figures swing more because the sample is small.
 
 <Grid cols=4>
   <BigValue data={_d1_android} value=d1_rate title="Android D1" fmt=pct1/>
@@ -149,23 +177,30 @@ D1 retention measured trên cohorts aged 2-8 ngày (smooth single-day noise). Mo
   <BigValue data={_d1_macos} value=d1_rate title="macOS D1" fmt=pct1/>
 </Grid>
 
-<Note>Mobile cohort = Firebase `first_open` event. Desktop cohort = `is_new_user='true'` flag từ custom pipeline. Cohort age threshold = 2 days (đảm bảo D1 quan sát đủ).</Note>
+<div class="my-3"><span class="relative inline-block group">
+  <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-300 text-gray-700 text-xs font-bold cursor-help">i</span>
+  <span class="invisible group-hover:visible absolute left-7 top-0 z-50 w-96 bg-white border border-gray-200 rounded-lg shadow-xl p-4 text-sm text-gray-700 leading-relaxed font-normal">
+    D1 retention is the share of newly installed users who return the next day. A device that uninstalls and reinstalls is counted as a new user.
+    <br><br>
+    Only cohorts at least 2 days old are included, ensuring enough observation time. The headline figure averages cohorts aged 2 to 8 days to reduce day-to-day noise.
+  </span>
+</span></div>
 
-## Web3 adoption (more datasources pending)
+## Web3 adoption
 
-Wallet onboarding 30 ngày — split "real users" (có browser engagement) vs "total" (gồm campaign airdrop devices). Funnel hiện chỉ track engaged users.
+Wallets created in the last 30 days. "Real users" counts only devices that opened the browser; "Total" counts everyone, including campaign-only installs.
 
 <Grid cols=2>
   <BigValue
     data={_wallet_completed}
     value=wallets_real_users
-    title="Wallets — real users (30d)"
+    title="Wallets (real users, 30 days)"
     fmt=num0
   />
   <BigValue
     data={_wallet_completed}
     value=wallets_total
-    title="Wallets — total incl. campaign (30d)"
+    title="Wallets (total incl. campaigns, 30 days)"
     fmt=num0
   />
 </Grid>
@@ -175,43 +210,55 @@ Wallet onboarding 30 ngày — split "real users" (có browser engagement) vs "t
   x=step
   y=unique_devices
   swapXY=true
-  title="Onboarding funnel — engaged users only"
+  title="Onboarding funnel (engaged users only)"
 />
 
-<Note>Funnel chỉ đếm devices có ≥ 1 user_engagement event trong 30 ngày (loại campaign-only). Swap volume + sign-in metrics đang trong pipeline tracking — sẽ có ở v2.</Note>
+<div class="my-3"><span class="relative inline-block group">
+  <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-300 text-gray-700 text-xs font-bold cursor-help">i</span>
+  <span class="invisible group-hover:visible absolute left-7 top-0 z-50 w-96 bg-white border border-gray-200 rounded-lg shadow-xl p-4 text-sm text-gray-700 leading-relaxed font-normal">
+    The funnel counts only devices that actually opened the browser at least once within the last 30 days. Devices that participated only in airdrop campaigns and never returned are excluded.
+    <br><br>
+    Additional metrics such as swap volume and sign-in will follow once the tracking pipeline is complete.
+  </span>
+</span></div>
 
-## Roadmap — Q3 2026
+<details class="my-6">
+<summary class="cursor-pointer text-xl font-bold text-gray-900 hover:text-gray-600 select-none py-2">Roadmap Q3 2026</summary>
 
+<div class="mt-4">
 <Grid cols=3>
 
 <div class="rounded-lg bg-gray-100 p-6 h-full">
   <span class="inline-block px-2 py-1 text-xs font-medium bg-gray-300 text-gray-700 rounded-full mb-3">Coming Q3</span>
   <h3 class="text-lg font-semibold mb-2">Privacy & Shield</h3>
-  <p class="text-sm text-gray-600">Shield blocks per session — chờ instrumentation event `shield_blocked` trên desktop client. Privacy-first là core differentiation, sẽ có data sau Q3 launch.</p>
+  <p class="text-sm text-gray-600">The number of ads and trackers blocked by Shield in each browsing session. Awaiting instrumentation of the <code>shield_blocked</code> event on desktop. This is a core differentiator for Herond and will have official numbers after the Q3 launch.</p>
 </div>
 
 <div class="rounded-lg bg-gray-100 p-6 h-full">
   <span class="inline-block px-2 py-1 text-xs font-medium bg-gray-300 text-gray-700 rounded-full mb-3">Coming Q3</span>
   <h3 class="text-lg font-semibold mb-2">Cross-platform Sync</h3>
-  <p class="text-sm text-gray-600">Sync rate giữa mobile + desktop — chờ feature Sync GA + identity binding (`Firebase.setUserId` để link cùng user across platforms).</p>
+  <p class="text-sm text-gray-600">Share of users syncing data between mobile and desktop. Pending the Sync feature GA and cross-platform user identification via <code>Firebase.setUserId</code>.</p>
 </div>
 
 <div class="rounded-lg bg-gray-100 p-6 h-full">
   <span class="inline-block px-2 py-1 text-xs font-medium bg-gray-300 text-gray-700 rounded-full mb-3">Coming Q3</span>
   <h3 class="text-lg font-semibold mb-2">Earn engagement</h3>
-  <p class="text-sm text-gray-600">Quest / point engagement — retention lever. Chờ Earn feature launch + tracking events (`quest_complete`, `points_redeem`).</p>
+  <p class="text-sm text-gray-600">Quests and reward points serve as a retention lever. Pending the Earn feature launch alongside tracking events such as <code>quest_complete</code> and <code>points_redeem</code>.</p>
 </div>
 
 </Grid>
+</div>
+</details>
 
----
-
-**Methodology**
-
-- Data source: BigQuery (`analytics` + `analytics_511186310` datasets)
-- Refresh: Daily 6am UTC+7 via Vercel build
-- Aggregate-only — không expose user-level data
-- Wallet "real users" = devices có cả wallet event lẫn user_engagement event trong 30 ngày
-- D1 retention trung bình cohorts age 2-8 ngày (avoid single-day variance)
-- Cohort threshold suppression (≥ 100 users mobile, no threshold desktop vì sample nhỏ)
-- WoW growth từ scorecard `wau` vs `wau_prev_week` (same source query)
+<details class="mt-8 border-t border-gray-200 pt-4">
+<summary class="cursor-pointer text-base font-semibold text-gray-800 hover:text-gray-600 select-none py-2">Methodology</summary>
+<ul class="mt-3 text-sm text-gray-700 list-disc list-inside space-y-1.5 leading-relaxed">
+  <li>Data source: BigQuery, including the <code>analytics</code> and <code>analytics_511186310</code> datasets.</li>
+  <li>Refresh: daily at 6:00 AM UTC+7 via Vercel build.</li>
+  <li>All metrics are aggregated; no user-level data is exposed.</li>
+  <li>Wallet "real users": devices with both a wallet event and a user_engagement event in the last 30 days.</li>
+  <li>D1 retention is averaged over cohorts aged 2 to 8 days to reduce single-day noise.</li>
+  <li>Threshold suppression: mobile cohorts are shown only if they include at least 100 users. Desktop is exempt due to small sample size.</li>
+  <li>WoW growth: change in WAU compared with the prior week.</li>
+</ul>
+</details>

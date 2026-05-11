@@ -1,11 +1,12 @@
 ---
-title: Internal — Retention
+title: Retention
 sidebar_position: 3
+full_width: true
 ---
 
-# Internal — Retention
+How often new users come back after installing: daily D1 retention plus weekly cohort tables.
 
-Layout port từ Eden's PDF Page 3 — D1 scorecards + weekly cohort tables + D1 retention trends.
+<DateRange name=range defaultValue="Last 30 Days"/>
 
 ```_d1_rate_android
 SELECT d1_rate AS value FROM herond_apac.mobile_retention_cohort
@@ -36,6 +37,7 @@ SELECT
   SUM(week_2_rate * cohort_size) / NULLIF(SUM(CASE WHEN week_2_rate IS NOT NULL THEN cohort_size ELSE 0 END), 0) AS week_2_rate,
   SUM(week_3_rate * cohort_size) / NULLIF(SUM(CASE WHEN week_3_rate IS NOT NULL THEN cohort_size ELSE 0 END), 0) AS week_3_rate
 FROM herond_apac.mobile_retention_cohort_weekly
+WHERE cohort_week BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
 GROUP BY cohort_week
 ORDER BY cohort_week DESC
 LIMIT 10
@@ -50,6 +52,7 @@ SELECT
   SUM(week_2_rate * cohort_size) / NULLIF(SUM(CASE WHEN week_2_rate IS NOT NULL THEN cohort_size ELSE 0 END), 0) AS week_2_rate,
   SUM(week_3_rate * cohort_size) / NULLIF(SUM(CASE WHEN week_3_rate IS NOT NULL THEN cohort_size ELSE 0 END), 0) AS week_3_rate
 FROM herond_us.desktop_retention_cohort_weekly
+WHERE cohort_week BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
 GROUP BY cohort_week
 ORDER BY cohort_week DESC
 LIMIT 10
@@ -58,12 +61,14 @@ LIMIT 10
 ```_mobile_d1_trend
 SELECT cohort_date, platform, d1_rate
 FROM herond_apac.mobile_retention_cohort
+WHERE cohort_date BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
 ORDER BY cohort_date, platform
 ```
 
 ```_desktop_d1_trend
 SELECT cohort_date, platform, d1_rate
 FROM herond_us.desktop_retention_cohort
+WHERE cohort_date BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
 ORDER BY cohort_date, platform
 ```
 
@@ -73,27 +78,34 @@ ORDER BY cohort_date, platform
 
 <div>
   <h3 class="text-base font-bold text-center mb-2">Android</h3>
-  <BigValue data={_d1_rate_android} value=value title="d1_rate" fmt=pct1/>
+  <BigValue data={_d1_rate_android} value=value title="D1 rate" fmt=pct1/>
 </div>
 
 <div>
   <h3 class="text-base font-bold text-center mb-2">iOS</h3>
-  <BigValue data={_d1_rate_ios} value=value title="d1_rate" fmt=pct1/>
+  <BigValue data={_d1_rate_ios} value=value title="D1 rate" fmt=pct1/>
 </div>
 
 <div>
   <h3 class="text-base font-bold text-center mb-2">Windows</h3>
-  <BigValue data={_d1_rate_windows} value=value title="d1_rate" fmt=pct1/>
+  <BigValue data={_d1_rate_windows} value=value title="D1 rate" fmt=pct1/>
 </div>
 
 <div>
   <h3 class="text-base font-bold text-center mb-2">macOS</h3>
-  <BigValue data={_d1_rate_macos} value=value title="d1_rate" fmt=pct1/>
+  <BigValue data={_d1_rate_macos} value=value title="D1 rate" fmt=pct1/>
 </div>
 
 </Grid>
 
-<Note>* D1 bị ảnh hưởng bởi campaign traffic. Organic D1 ~14%</Note>
+<div class="my-3"><span class="relative inline-block group">
+  <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-gray-300 text-gray-700 text-xs font-bold cursor-help">i</span>
+  <span class="invisible group-hover:visible absolute left-7 top-0 z-50 w-96 bg-white border border-gray-200 rounded-lg shadow-xl p-4 text-sm text-gray-700 leading-relaxed font-normal">
+    The D1 figures above currently include devices acquired through advertising campaigns. These devices show unusual return patterns that inflate D1 above the underlying organic rate.
+    <br><br>
+    Organic-only D1 is estimated around 14%.
+  </span>
+</span></div>
 
 ## Cohort tables (weekly)
 
@@ -102,22 +114,22 @@ ORDER BY cohort_date, platform
 <div>
   <h3 class="text-base font-bold mb-2">Mobile Cohort</h3>
   <DataTable data={_mobile_cohort_weekly} rows=10>
-    <Column id=cohort_week title="cohort_week" fmt="mmm d, yyyy"/>
-    <Column id=week_0_rate title="week_0_rate" fmt=pct2/>
-    <Column id=week_1_rate title="week_1_rate" fmt=pct2/>
-    <Column id=week_2_rate title="week_2_rate" fmt=pct2/>
-    <Column id=week_3_rate title="week_3_rate" fmt=pct2/>
+    <Column id=cohort_week title="Cohort week" fmt="mmm d, yyyy"/>
+    <Column id=week_0_rate title="Week 0" fmt=pct2/>
+    <Column id=week_1_rate title="Week 1" fmt=pct2/>
+    <Column id=week_2_rate title="Week 2" fmt=pct2/>
+    <Column id=week_3_rate title="Week 3" fmt=pct2/>
   </DataTable>
 </div>
 
 <div>
   <h3 class="text-base font-bold mb-2">Desktop Cohort</h3>
   <DataTable data={_desktop_cohort_weekly} rows=10>
-    <Column id=cohort_week title="cohort_week" fmt="mmm d, yyyy"/>
-    <Column id=week_0_rate title="week_0_rate" fmt=pct2/>
-    <Column id=week_1_rate title="week_1_rate" fmt=pct2/>
-    <Column id=week_2_rate title="week_2_rate" fmt=pct2/>
-    <Column id=week_3_rate title="week_3_rate" fmt=pct2/>
+    <Column id=cohort_week title="Cohort week" fmt="mmm d, yyyy"/>
+    <Column id=week_0_rate title="Week 0" fmt=pct2/>
+    <Column id=week_1_rate title="Week 1" fmt=pct2/>
+    <Column id=week_2_rate title="Week 2" fmt=pct2/>
+    <Column id=week_3_rate title="Week 3" fmt=pct2/>
   </DataTable>
 </div>
 
@@ -147,15 +159,17 @@ ORDER BY cohort_date, platform
   title="Desktop D1 retention by cohort date"
 />
 
----
-
-**Methodology**
-
-Retention = % người mới cài app vào ngày X quay lại đúng ngày 1 / 7 / 14 / 30 sau đó. Cài lại app tính như user mới.
-
-- Mobile cohort: `first_open` event (Firebase auto)
-- Desktop cohort: `is_new_user='true'` flag + `first_seen_date` param
-- Cells trống trong cohort table = cohort chưa đủ tuổi để observe (xem `cohort_age_days`)
-- D1 mới được hiện sau khi cohort ≥ 2 ngày tuổi (standardized threshold)
+<details class="mt-8 border-t border-gray-200 pt-4">
+<summary class="cursor-pointer text-base font-semibold text-gray-800 hover:text-gray-600 select-none py-2">Methodology</summary>
+<div class="mt-3 text-sm text-gray-700 leading-relaxed">
+  <p class="mb-2">Retention is the share of users who installed on day X and return on day 1 / 7 / 14 / 30. A device that reinstalls is counted as a new user.</p>
+  <ul class="list-disc list-inside space-y-1.5">
+    <li>Mobile cohort: <code>first_open</code> event (Firebase auto).</li>
+    <li>Desktop cohort: <code>is_new_user='true'</code> flag with the <code>first_seen_date</code> param.</li>
+    <li>Blank cells in the cohort table indicate the cohort is not yet old enough to observe.</li>
+    <li>D1 is shown only once a cohort reaches 2 days of age (standardized threshold).</li>
+  </ul>
+</div>
+</details>
 
 <LinkButton url='/internal/overview'>← Back to internal overview</LinkButton>
