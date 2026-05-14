@@ -1,5 +1,6 @@
--- Wallet onboarding funnel 30 ngày, chỉ đếm engaged users (có user_engagement event)
--- Filter `script` đã bỏ. Thay vào đó intersect với real_users để loại bỏ campaign-only devices.
+-- Wallet onboarding funnel 30 days, engaged users only (with at least 1 user_engagement event).
+-- Always emits 3 rows even when no devices match — prevents missing-parquet error in Evidence
+-- (Evidence skips writing parquet for empty queries, which breaks downstream views).
 
 WITH real_users AS (
   SELECT DISTINCT (SELECT value FROM UNNEST(parameters) WHERE key = 'device_id') AS device_id
@@ -27,13 +28,15 @@ steps AS (
   FROM funnel_devices f
   INNER JOIN real_users r ON f.device_id = r.device_id
   GROUP BY f.event_name
+),
+all_steps AS (
+  SELECT 'click_onboarding_setup_wallet_create_wallet_button' AS event_name, '1. Start setup' AS step
+  UNION ALL SELECT 'click_onboarding_create_password_confirm_button', '2. Confirm password'
+  UNION ALL SELECT 'view_onboarding_wallet_created_success_screen', '3. Wallet created'
 )
 SELECT
-  CASE event_name
-    WHEN 'click_onboarding_setup_wallet_create_wallet_button' THEN '1. Start setup'
-    WHEN 'click_onboarding_create_password_confirm_button' THEN '2. Confirm password'
-    WHEN 'view_onboarding_wallet_created_success_screen' THEN '3. Wallet created'
-  END AS step,
-  unique_devices
-FROM steps
-ORDER BY step
+  a.step,
+  COALESCE(s.unique_devices, 0) AS unique_devices
+FROM all_steps a
+LEFT JOIN steps s ON a.event_name = s.event_name
+ORDER BY a.step

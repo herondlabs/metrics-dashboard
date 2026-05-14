@@ -1,62 +1,66 @@
 appearance:
-  default: system
-  switcher: true
+  default: system   # follow OS preference
+  switcher: true     # allow user toggle dark/light
 
 theme:
   colorPalettes:
     default:
       light:
-        - "#236aa4"
-        - "#45a1bf"
-        - "#a5cdee"
-        - "#8dacbf"
-        - "#85c7c6"
-        - "#d2c6ac"
-        - "#f4b548"
-        - "#8f3d56"
-        - "#71b9f4"
-        - "#46a485"
+        # Chart series palette — 10 colors, ordered: first series = primary brand
+        - "#2950da"   # 1. Primary blue (Herond brand)
+        - "#3373f6"   # 2. Accent blue
+        - "#007aff"   # 3. Info blue (iOS-style)
+        - "#5C95FF"   # 4. Lighter blue
+        - "#A4B6F0"   # 5. Pale blue
+        - "#16a34a"   # 6. Green (fallback — Herond chưa define)
+        - "#f8c900"   # 7. Amber (fallback)
+        - "#ff3b30"   # 8. Brand red
+        - "#0F1F8B"   # 9. Deep navy
+        - "#aeaeb2"   # 10. Neutral gray
       dark:
-        - "#236aa4"
-        - "#45a1bf"
-        - "#a5cdee"
-        - "#8dacbf"
-        - "#85c7c6"
-        - "#d2c6ac"
-        - "#f4b548"
-        - "#8f3d56"
-        - "#71b9f4"
-        - "#46a485"
+        - "#5470E8"   # Brighter primary cho dark bg
+        - "#5C95FF"
+        - "#0A84FF"   # iOS dark info
+        - "#7CABFF"
+        - "#A4B6F0"
+        - "#4ade80"
+        - "#fbbf24"
+        - "#FF453A"   # iOS dark red
+        - "#3D52A0"
+        - "#86868b"
   colorScales:
     default:
       light:
-        - "#ADD8E6"
-        - "#00008B"
+        - "#E8EEFC"   # Cool end (low values)
+        - "#2950da"   # Warm end (Herond primary)
       dark:
-        - "#ADD8E6"
-        - "#00008B"
+        - "#1A1F4A"
+        - "#5470E8"
   colors:
+    # Extracted from Herond Design System
     primary:
-      light: "#2563eb"
-      dark: "#3b82f6"
+      light: "#2950da"
+      dark: "#5470E8"
     accent:
-      light: "#c2410c"
-      dark: "#fdba74"
-    base:
-      light: "#ffffff"
-      dark: "#09090b"
+      light: "#3373f6"
+      dark: "#5C95FF"
     info:
-      light: "#0284c7"
-      dark: "#38bdf8"
+      light: "#007aff"
+      dark: "#0A84FF"
+    negative:
+      light: "#ff3b30"
+      dark: "#FF453A"
+    # Herond chưa define — Evidence fallback
     positive:
       light: "#16a34a"
       dark: "#4ade80"
     warning:
       light: "#f8c900"
       dark: "#fbbf24"
-    negative:
-      light: "#dc2626"
-      dark: "#f87171"
+    # Apple HIG style background
+    base:
+      light: "#FFFFFF"
+      dark: "#000000"
 
 plugins:
   components:
