@@ -31,7 +31,7 @@ SELECT
 FROM `herond-browser-prod.analytics.events`
 WHERE event_name = 'user_engagement'
   AND platform IN ('winx64-bc', 'winia32-bc', 'osxarm64-bc', 'osx-bc')
-  AND DATE(event_timestamp) BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 90 DAY)
+  AND DATE(event_timestamp) BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 200 DAY)
     AND DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY)
 GROUP BY date, platform
 ORDER BY date, platform

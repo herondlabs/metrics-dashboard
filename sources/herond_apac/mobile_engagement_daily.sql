@@ -27,7 +27,7 @@ FROM `herond-browser-prod.analytics_511186310.events_*`
 WHERE event_name = 'user_engagement'
   AND device.operating_system IN ('Android', 'iOS')
   AND _TABLE_SUFFIX BETWEEN
-    FORMAT_DATE('%Y%m%d', DATE_SUB(CURRENT_DATE(), INTERVAL 90 DAY))
+    FORMAT_DATE('%Y%m%d', DATE_SUB(CURRENT_DATE(), INTERVAL 200 DAY))
     AND FORMAT_DATE('%Y%m%d', DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY))
 GROUP BY date, platform
 ORDER BY date, platform

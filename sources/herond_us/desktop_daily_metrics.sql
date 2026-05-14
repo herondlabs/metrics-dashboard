@@ -24,7 +24,7 @@ SELECT
   COUNT(DISTINCT CASE WHEN (SELECT value FROM UNNEST(parameters) WHERE key = 'is_new_user') = 'true' AND platform IN ('osxarm64-bc', 'osx-bc') THEN (SELECT value FROM UNNEST(parameters) WHERE key = 'device_id') END) AS new_users_macos
 FROM `herond-browser-prod.analytics.events`
 WHERE event_name = 'user_engagement'
-  AND DATE(event_timestamp) BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 90 DAY)
+  AND DATE(event_timestamp) BETWEEN DATE_SUB(CURRENT_DATE(), INTERVAL 200 DAY)
     AND DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY)
 GROUP BY 1
 ORDER BY 1

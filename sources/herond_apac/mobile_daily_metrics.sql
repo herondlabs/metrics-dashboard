@@ -18,7 +18,7 @@ SELECT
   COUNT(DISTINCT CASE WHEN device.operating_system = 'iOS' AND event_name = 'first_open' THEN user_pseudo_id END) AS new_users_ios
 FROM `herond-browser-prod.analytics_511186310.events_*`
 WHERE event_name IN ('user_engagement', 'first_open')
-  AND _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', DATE_SUB(CURRENT_DATE(), INTERVAL 90 DAY))
+  AND _TABLE_SUFFIX BETWEEN FORMAT_DATE('%Y%m%d', DATE_SUB(CURRENT_DATE(), INTERVAL 200 DAY))
     AND FORMAT_DATE('%Y%m%d', CURRENT_DATE())
 GROUP BY 1
 ORDER BY 1

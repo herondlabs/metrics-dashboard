@@ -590,7 +590,7 @@ SELECT step, unique_devices FROM herond_us.wallet_funnel
 
 <div class="flex items-center flex-wrap gap-2 mt-8 mb-2">
   <span class="text-xs uppercase tracking-wider text-gray-500 font-semibold mr-2">Filter charts below</span>
-  <DateRange name=range_draft defaultValue="Last 30 Days" presetRanges={['Last 7 Days', 'Last 30 Days', 'Last 90 Days']}/>
+  <DateRange name=range_draft defaultValue="Last 30 Days" presetRanges={['Last 7 Days', 'Last 30 Days', 'Last 90 Days', 'Last 6 Months']}/>
   <button class="apply-btn" on:click={applyRange} disabled={!hasPending}>Apply</button>
 </div>
 
