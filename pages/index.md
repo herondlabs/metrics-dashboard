@@ -6,17 +6,22 @@ hide_title: true
 ---
 
 <style>
+  /* ────────── 1. Layout overrides ────────── */
+
+  /* Tighten Evidence's outer padding (default px-6/8/12) */
   :global(.px-6.sm\:px-8.md\:px-12) {
     padding-left: 1rem !important;
     padding-right: 1rem !important;
   }
 
-  /* Header title — Evidence default is text-sm (14px); bump to look proportional */
+  /* Header title — bump from Evidence's default text-sm (14px) */
   :global(header a[href="/"]) {
     font-size: 1.25rem;
     font-weight: 700;
     letter-spacing: -0.01em;
   }
+
+  /* ────────── 2. Heading hierarchy ────────── */
 
   /* Level 1: page section headings — accent bar + heading color (theme-adaptive) */
   :global(.section-heading) {
@@ -67,7 +72,9 @@ hide_title: true
     letter-spacing: 0.06em;
   }
 
-  /* Inline hover-info icon, designed to sit at end of a heading */
+  /* ────────── 3. Hover-info icon + tooltip ────────── */
+
+  /* Inline `i` (or `!`) icon — designed to sit at the end of a heading */
   :global(.info-icon) {
     display: inline-flex;
     align-items: center;
@@ -117,7 +124,10 @@ hide_title: true
     visibility: visible;
   }
 
-  /* BigValue scorecard styling — wraps Evidence's plain BigValue in a polished card */
+  /* ────────── 4. BigValue scorecards (standalone) ────────── */
+
+  /* Wraps Evidence's plain BigValue in a polished card.
+     Selector targets BigValue's outer div by its unique Tailwind class signature. */
   :global(.pt-2.pb-3.pl-0.mr-3) {
     background: hsl(var(--twc-base-100));
     border: 1px solid hsl(var(--twc-base-300));
@@ -164,8 +174,11 @@ hide_title: true
     font-weight: 500;
   }
 
-  /* Reset card styling when BigValue is inside a grouped column.
-     Detected by: parent div has a sibling .group-heading or .column-heading. */
+  /* ────────── 5. BigValue scorecards (grouped — reset card chrome) ────────── */
+
+  /* Inside group/column blocks the cards stack as a compact list;
+     remove background/border/shadow to avoid double framing.
+     Detected via :has() — parent div containing a .group-heading or .column-heading. */
   :global(div:has(> .group-heading) > .pt-2.pb-3.pl-0.mr-3),
   :global(div:has(> .column-heading) > .pt-2.pb-3.pl-0.mr-3) {
     background: transparent !important;
@@ -194,7 +207,8 @@ hide_title: true
     margin-bottom: 0 !important;
   }
 
-  /* Apply button styling */
+  /* ────────── 6. Apply button (date filter commit) ────────── */
+
   :global(.apply-btn) {
     display: inline-flex;
     align-items: center;
@@ -798,37 +812,6 @@ Wallets created in the last 30 days. "Real users" counts only devices that opene
 </Tab>
 
 </Tabs>
-
-{#if false}
-<!-- Roadmap Q3 2026 section hidden. Reactivate by removing the {#if false}/{/if} wrapper. -->
-<details class="my-6">
-<summary class="cursor-pointer text-xl font-bold text-gray-900 hover:text-gray-600 select-none py-2">Roadmap Q3 2026</summary>
-
-<div class="mt-4">
-<Grid cols=3>
-
-<div class="rounded-lg bg-gray-100 p-6 h-full">
-  <span class="inline-block px-2 py-1 text-xs font-medium bg-gray-300 text-gray-700 rounded-full mb-3">Coming Q3</span>
-  <h3 class="text-lg font-semibold mb-2">Privacy & Shield</h3>
-  <p class="text-sm text-gray-600">The number of ads and trackers blocked by Shield in each browsing session. Awaiting instrumentation of the <code>shield_blocked</code> event on desktop; numbers will be available after the Q3 launch.</p>
-</div>
-
-<div class="rounded-lg bg-gray-100 p-6 h-full">
-  <span class="inline-block px-2 py-1 text-xs font-medium bg-gray-300 text-gray-700 rounded-full mb-3">Coming Q3</span>
-  <h3 class="text-lg font-semibold mb-2">Cross-platform Sync</h3>
-  <p class="text-sm text-gray-600">Share of users syncing data between mobile and desktop. Pending the Sync feature GA and cross-platform user identification via <code>Firebase.setUserId</code>.</p>
-</div>
-
-<div class="rounded-lg bg-gray-100 p-6 h-full">
-  <span class="inline-block px-2 py-1 text-xs font-medium bg-gray-300 text-gray-700 rounded-full mb-3">Coming Q3</span>
-  <h3 class="text-lg font-semibold mb-2">Earn engagement</h3>
-  <p class="text-sm text-gray-600">Engagement with quests and reward points. Pending the Earn feature launch alongside tracking events such as <code>quest_complete</code> and <code>points_redeem</code>.</p>
-</div>
-
-</Grid>
-</div>
-</details>
-{/if}
 
 <details class="mt-8 border-t border-gray-200 pt-4">
 <summary class="cursor-pointer text-base font-semibold text-gray-800 hover:text-gray-600 select-none py-2">Methodology</summary>
