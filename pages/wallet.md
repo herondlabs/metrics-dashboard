@@ -5,94 +5,6 @@ max_width: 1400
 hide_title: true
 ---
 
-<style>
-  /* Layout overrides — match index.md so the wallet page reads identically. */
-  :global(.px-6.sm\:px-8.md\:px-12) {
-    padding-left: 1rem !important;
-    padding-right: 1rem !important;
-  }
-  :global(header a[href="/"]) {
-    font-size: 1.25rem;
-    font-weight: 700;
-    letter-spacing: -0.01em;
-  }
-
-  /* Heading hierarchy */
-  :global(.section-heading) {
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: hsl(var(--twc-base-heading));
-    border-left: 4px solid hsl(var(--twc-primary));
-    padding-left: 0.75rem;
-    margin-top: 2.5rem;
-    margin-bottom: 1rem;
-    letter-spacing: -0.01em;
-  }
-  :global(.subsection-heading) {
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: hsl(var(--twc-base-content-muted));
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    margin-top: 1rem;
-    margin-bottom: 0.5rem;
-  }
-
-  /* BigValue scorecards — polished card chrome */
-  :global(.pt-2.pb-3.pl-0.mr-3) {
-    background: hsl(var(--twc-base-100));
-    border: 1px solid hsl(var(--twc-base-300));
-    border-radius: 0.625rem;
-    padding: 1.1rem 1.25rem !important;
-    margin: 0 !important;
-    display: block !important;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    transition: box-shadow 0.2s, border-color 0.2s;
-    box-sizing: border-box;
-    min-height: 4.75rem;
-    overflow: hidden;
-  }
-  :global(.pt-2.pb-3.pl-0.mr-3:hover) {
-    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06);
-    border-color: hsl(var(--twc-base-content-muted));
-  }
-  :global(.pt-2.pb-3.pl-0.mr-3 > p.text-sm) {
-    font-size: 0.7rem !important;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: hsl(var(--twc-base-content-muted)) !important;
-    font-weight: 600;
-    line-height: 1.2 !important;
-    margin-bottom: 0.25rem;
-  }
-  :global(.pt-2.pb-3.pl-0.mr-3 > div.text-xl) {
-    font-size: 1.875rem !important;
-    font-weight: 700 !important;
-    margin-top: 0.4rem !important;
-    line-height: 1.05;
-    color: hsl(var(--twc-base-heading));
-    letter-spacing: -0.02em;
-  }
-
-  /* Apply button (date filter commit) */
-  :global(.apply-btn) {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.4rem 0.9rem;
-    font-size: 0.875rem;
-    font-weight: 500;
-    background: hsl(var(--twc-primary));
-    color: hsl(var(--twc-primary-content));
-    border-radius: 0.375rem;
-    margin-left: 0.5rem;
-    cursor: pointer;
-    border: none;
-    transition: filter 0.15s;
-  }
-  :global(.apply-btn:hover) { filter: brightness(1.1); }
-  :global(.apply-btn:disabled) { opacity: 0.5; cursor: not-allowed; }
-</style>
-
 <script>
   import { getInputContext } from '@evidence-dev/sdk/utils/svelte';
   const inputsStore = getInputContext();
@@ -287,7 +199,7 @@ SELECT wallets_total, wallets_real_users FROM herond_us.wallet_completed_total
 SELECT step, unique_devices FROM herond_us.wallet_funnel
 ```
 
-<h3 class="subsection-heading">Lifetime KPIs · Since Nov 2025</h3>
+<h2 class="section-heading">Lifetime KPIs · Since Nov 2025</h2>
 
 <Grid cols=4>
   <BigValue data={_w3_lifetime_totals}    value=total_wallets        title="Total wallets activated" fmt=num0/>
@@ -296,7 +208,7 @@ SELECT step, unique_devices FROM herond_us.wallet_funnel
   <BigValue data={_w3_lifetime_breakdown} value=latest_full_wau      title="WAU (latest full week)" fmt=num0/>
 </Grid>
 
-<h3 class="subsection-heading">Critical Signals · Lifetime</h3>
+<h2 class="section-heading">Critical signals · Lifetime</h2>
 
 <Grid cols=3>
   <BigValue data={_w3_lifetime_breakdown} value=backup_rate    title="Recovery code backup rate" fmt=pct2/>
@@ -362,11 +274,11 @@ SELECT step, unique_devices FROM herond_us.wallet_funnel
 
 <Grid cols=2>
 <div>
-  <h3 class="subsection-heading">Recovery code backup rate / week (filtered)</h3>
+  <h3 class="subsection-heading">Recovery code backup rate / week</h3>
   <BarChart data={_w3_backup_rate_weekly} x=week_start y=backup_pct yAxisTitle="Backup %" yFmt=num2/>
 </div>
 <div>
-  <h3 class="subsection-heading">Wallet creation: success vs failure / week (filtered)</h3>
+  <h3 class="subsection-heading">Wallet creation: success vs failure / week</h3>
   <BarChart data={_w3_creation_result_weekly} x=week_start y=events series=result type=stacked yAxisTitle="Events"/>
 </div>
 </Grid>
@@ -374,7 +286,7 @@ SELECT step, unique_devices FROM herond_us.wallet_funnel
 <h3 class="subsection-heading">Onboarding conversion · Unique users · Lifetime</h3>
 <BarChart data={_w3_funnel_create} x=step_label y=unique_users swapXY=true sort=false yAxisTitle="Unique users"/>
 
-<h2 class="section-heading">Retention · 7D first-transaction · Lifetime cohorts</h2>
+<h2 class="section-heading">Retention · 7D first-txn rate by cohort (lifetime)</h2>
 
 <Grid cols=2>
 <div>

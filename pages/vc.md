@@ -215,11 +215,6 @@ SELECT
 FROM m, d
 ```
 
-```_vc_swap_volume
-SELECT total_swap_volume_usd, as_of_date
-FROM herond_us.wallet_swap_volume_total
-```
-
 ```_vc_downloads_cumulative
 -- Lifetime adoption curve: running sum of daily downloads.
 -- Window ~200 ngày (limit của source `desktop_downloads_daily`).

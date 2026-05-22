@@ -45,6 +45,100 @@
 </EvidenceDefaultLayout>
 
 <style>
+	/* ─────────────────────────────────────────────────────────
+	 * Shared dashboard styles
+	 * Defined here so every page (Browser, Wallet, future
+	 * pages) gets a consistent look without duplicating CSS.
+	 * Individual pages may override specific rules locally
+	 * (vc.md does this for its tighter subhead spacing).
+	 * ───────────────────────────────────────────────────────── */
+
+	/* Tighten Evidence's outer padding (default px-6/8/12) */
+	:global(.px-6.sm\:px-8.md\:px-12) {
+		padding-left: 1rem !important;
+		padding-right: 1rem !important;
+	}
+
+	/* Section heading — Level 1: page-level dividers */
+	:global(.section-heading) {
+		font-size: 1.5rem;
+		font-weight: 700;
+		color: hsl(var(--twc-base-heading));
+		border-left: 4px solid hsl(var(--twc-primary));
+		padding-left: 0.75rem;
+		margin-top: 2.5rem;
+		margin-bottom: 1rem;
+		letter-spacing: -0.01em;
+	}
+	/* Subsection heading — Level 2: chart/group label */
+	:global(.subsection-heading) {
+		font-size: 0.75rem;
+		font-weight: 600;
+		color: hsl(var(--twc-base-content-muted));
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		margin-top: 1rem;
+		margin-bottom: 0.5rem;
+	}
+
+	/* BigValue scorecards — polished card chrome.
+	   Selector targets BigValue's outer div by its unique Tailwind signature. */
+	:global(.pt-2.pb-3.pl-0.mr-3) {
+		background: hsl(var(--twc-base-100));
+		border: 1px solid hsl(var(--twc-base-300));
+		border-radius: 0.625rem;
+		padding: 1.1rem 1.25rem !important;
+		margin: 0 !important;
+		display: block !important;
+		box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+		transition: box-shadow 0.2s, border-color 0.2s;
+		box-sizing: border-box;
+		min-height: 4.75rem;
+		overflow: hidden;
+	}
+	:global(.pt-2.pb-3.pl-0.mr-3:hover) {
+		box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06);
+		border-color: hsl(var(--twc-base-content-muted));
+	}
+	:global(.pt-2.pb-3.pl-0.mr-3 > p.text-sm) {
+		font-size: 0.7rem !important;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: hsl(var(--twc-base-content-muted)) !important;
+		font-weight: 600;
+		line-height: 1.2 !important;
+		margin-bottom: 0.25rem;
+	}
+	:global(.pt-2.pb-3.pl-0.mr-3 > div.text-xl) {
+		font-size: 1.875rem !important;
+		font-weight: 700 !important;
+		margin-top: 0.4rem !important;
+		line-height: 1.05;
+		color: hsl(var(--twc-base-heading));
+		letter-spacing: -0.02em;
+	}
+
+	/* Apply button (date-filter commit) */
+	:global(.apply-btn) {
+		display: inline-flex;
+		align-items: center;
+		padding: 0.4rem 0.9rem;
+		font-size: 0.875rem;
+		font-weight: 500;
+		background: hsl(var(--twc-primary));
+		color: hsl(var(--twc-primary-content));
+		border-radius: 0.375rem;
+		margin-left: 0.5rem;
+		cursor: pointer;
+		border: none;
+		transition: filter 0.15s;
+	}
+	:global(.apply-btn:hover) { filter: brightness(1.1); }
+	:global(.apply-btn:disabled) { opacity: 0.5; cursor: not-allowed; }
+
+	/* ─────────────────────────────────────────────────────────
+	 * Top nav
+	 * ───────────────────────────────────────────────────────── */
 	:global(.herond-topnav) {
 		display: flex;
 		gap: 2rem;
