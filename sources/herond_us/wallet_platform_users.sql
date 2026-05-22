@@ -16,6 +16,7 @@ WITH raw AS (
   FROM `herond-browser-prod.analytics.events`
   WHERE event_timestamp >= '2025-11-01'
     AND user_id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM UNNEST(parameters) p WHERE p.key = 'script')
   GROUP BY 1
 )
 SELECT

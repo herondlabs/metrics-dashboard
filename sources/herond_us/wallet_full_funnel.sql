@@ -32,6 +32,7 @@ WITH raw AS (
       'view_onboarding_recovery_code_screen',
       'click_onboarding_recovery_code_restore_wallet_button'
     )
+    AND NOT EXISTS (SELECT 1 FROM UNNEST(parameters) p WHERE p.key = 'script')
   GROUP BY 1
 ),
 labels AS (

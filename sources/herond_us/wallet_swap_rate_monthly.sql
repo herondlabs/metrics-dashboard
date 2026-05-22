@@ -1,20 +1,17 @@
--- Source: Wallet — Swap success rate (weekly, RAW — no organic filter)
--- Purpose: Internal Web3 dashboard "Swap Success Rate / Week" chart.
--- Origin:  index(3).html query #6.
--- Differs from `wallet_swap_weekly` which filters organic-only via NOT EXISTS(script) —
--- the internal dashboard wants raw rates including bot/automation noise to detect
--- infrastructure-level issues (RPC, MEV, routing).
+-- Source: Wallet — Swap success rate / month (organic)
+-- Purpose: Internal Wallet dashboard "Swap success rate / month" chart.
+-- Origin:  Replaces wallet_swap_rate_weekly.sql — now MONTHLY + organic-only.
 --
 -- Notes:
+--   * Organic filter: drop events tagged `script` (bot/automation).
 --   * succ / fail / initiated = COUNTIF over view_swap_transaction_success/failure
---     and click_swap_confirm_button.
+--     and click_swap_confirm_button per calendar month.
 --   * success_rate = succ / (succ + fail), rounded 1dp, NULL when no attempts.
---   * Used to detect step-change degradation: e.g., 92% (Dec) → 51% (Mar 2026+).
 --
--- Output schema: week_start, succ, fail, initiated, success_rate
+-- Output schema: month_start, succ, fail, initiated, success_rate
 
 SELECT
-  DATE_TRUNC(DATE(event_timestamp), WEEK(MONDAY)) AS week_start,
+  DATE_TRUNC(DATE(event_timestamp), MONTH) AS month_start,
   COUNTIF(event_name = 'view_swap_transaction_success') AS succ,
   COUNTIF(event_name = 'view_swap_transaction_failure') AS fail,
   COUNTIF(event_name = 'click_swap_confirm_button')     AS initiated,
@@ -32,5 +29,6 @@ WHERE event_timestamp >= '2025-11-01'
     'view_swap_transaction_failure',
     'click_swap_confirm_button'
   )
+  AND NOT EXISTS (SELECT 1 FROM UNNEST(parameters) p WHERE p.key = 'script')
 GROUP BY 1
 ORDER BY 1

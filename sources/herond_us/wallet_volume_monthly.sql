@@ -1,0 +1,50 @@
+-- Source: Wallet — Monthly trading volume (USD)
+-- Purpose: Internal Wallet dashboard volume-trend chart.
+-- Origin:  Replaces wallet_volume_weekly.sql — now MONTHLY.
+--
+-- Notes:
+--   * Uniswap Campaign: validated swaps, $ value from valueUSD struct.
+--     Covers Nov–Dec 2025 (campaign window) — no rows after.
+--   * swap_volume event: instrumented May 2026 → very sparse early data.
+--     Organic filter (NOT EXISTS script) applied to event-side reads.
+--   * Uniswap campaign table has different schema (no `parameters` array),
+--     so the script filter does not apply there.
+--   * ⚠ Jan–Apr 2026 gap is real (neither source emitted in that window).
+--     Do not interpolate.
+--
+-- Output schema: month_start, volume_uniswap_usd, volume_events_usd, volume_total_usd
+
+WITH uniswap AS (
+  SELECT
+    DATE_TRUNC(DATE(collectedAt), MONTH) AS month_start,
+    SUM(COALESCE(valueUSD.float, CAST(valueUSD.integer AS FLOAT64))) AS vol
+  FROM `herond-browser-prod.analytics.uniswap-campaign`
+  WHERE collectedAt >= '2025-11-01'
+    AND status = 'validated'
+  GROUP BY 1
+),
+events AS (
+  SELECT
+    DATE_TRUNC(DATE(event_timestamp), MONTH) AS month_start,
+    SUM(CAST(p.value AS FLOAT64)) AS vol
+  FROM `herond-browser-prod.analytics.events`, UNNEST(parameters) AS p
+  WHERE event_timestamp >= '2025-11-01'
+    AND event_name = 'swap_volume'
+    AND p.key = 'volume_usd'
+    AND NOT EXISTS (SELECT 1 FROM UNNEST(parameters) p2 WHERE p2.key = 'script')
+  GROUP BY 1
+),
+months AS (
+  SELECT month_start FROM uniswap
+  UNION DISTINCT
+  SELECT month_start FROM events
+)
+SELECT
+  m.month_start,
+  COALESCE(u.vol, 0) AS volume_uniswap_usd,
+  COALESCE(e.vol, 0) AS volume_events_usd,
+  COALESCE(u.vol, 0) + COALESCE(e.vol, 0) AS volume_total_usd
+FROM months m
+LEFT JOIN uniswap u USING (month_start)
+LEFT JOIN events  e USING (month_start)
+ORDER BY 1

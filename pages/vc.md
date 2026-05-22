@@ -265,40 +265,40 @@ ORDER BY date
 
 ```_vc_wallet_lifetime
 -- Wallet lifetime KPIs cho top-row scorecards.
+-- swap_volume_usd = Uniswap Campaign validated + swap_volume events (USD).
+-- success_rate kept as a sub-line on the scorecard (transaction-level, separate metric).
 SELECT
-  (SELECT MAX(wallets_cumul) FROM herond_us.wallet_new_weekly)     AS wallets_lifetime,
-  (SELECT MAX(signing_cumul) FROM herond_us.wallet_signing_weekly) AS signing_lifetime,
-  total_swap_tx,
-  total_swap_success,
-  total_swap_fail,
+  (SELECT MAX(wallets_cumul) FROM herond_us.wallet_new_monthly)     AS wallets_lifetime,
+  (SELECT MAX(signing_cumul) FROM herond_us.wallet_signing_monthly) AS signing_lifetime,
+  (SELECT total_volume_usd FROM herond_us.wallet_lifetime_totals)   AS swap_volume_usd,
   success_rate,
   as_of_date
 FROM herond_us.wallet_swap_volume_total
 ```
 
+```_vc_wallet_swap_volume
+-- Monthly USD volume split by provider: Uniswap Campaign + swap_volume events.
+SELECT month_start, volume_uniswap_usd, volume_events_usd, volume_total_usd
+FROM herond_us.wallet_volume_monthly
+ORDER BY month_start
+```
+
 ```_vc_wallet_signing
-SELECT week_start, signing_weekly, signing_cumul
-FROM herond_us.wallet_signing_weekly
-ORDER BY week_start
+SELECT month_start, signing_monthly, signing_cumul
+FROM herond_us.wallet_signing_monthly
+ORDER BY month_start
 ```
 
 ```_vc_wallet_new
-SELECT week_start, new_wallets, wallets_cumul, data_type
-FROM herond_us.wallet_new_weekly
-ORDER BY week_start
-```
-
-```_vc_wallet_swap_wide
--- Wide format: 2 series stacked (success/fail) + cumulative trên secondary axis.
-SELECT week_start, swap_success_weekly, swap_fail_weekly, swap_total_cumul
-FROM herond_us.wallet_swap_weekly
-ORDER BY week_start
+SELECT month_start, new_wallets, wallets_cumul
+FROM herond_us.wallet_new_monthly
+ORDER BY month_start
 ```
 
 ```_vc_wallet_chain
-SELECT week_start, UPPER(chain) AS chain, active_users
-FROM herond_us.wallet_chain_weekly
-ORDER BY week_start, chain
+SELECT month_start, UPPER(chain) AS chain, active_users
+FROM herond_us.wallet_chain_monthly
+ORDER BY month_start, chain
 ```
 
 <p class="vc-subhead">
@@ -338,7 +338,7 @@ ORDER BY week_start, chain
 <h2 class="section-heading">Wallet</h2>
 
 <p class="vc-subhead">
-  BigQuery <code>analytics.events</code> · since 2025-11-01 · weekly buckets start Monday
+  BigQuery <code>analytics.events</code> · since 2025-11-01 · monthly buckets, organic-only
 </p>
 
 <Grid cols=4>
@@ -356,9 +356,9 @@ ORDER BY week_start, chain
     <p class="vc-bigvalue-sub">Send + Swap confirms + Approvals</p>
   </div>
   <div class="vc-bigvalue accent-orange">
-    <p class="vc-bigvalue-title">Swap Transactions (lifetime)</p>
+    <p class="vc-bigvalue-title">Swap volume (lifetime, USD)</p>
     <div class="vc-bigvalue-value">
-      <Value data={_vc_wallet_lifetime} column=total_swap_tx fmt=num0/>
+      <Value data={_vc_wallet_lifetime} column=swap_volume_usd fmt=usd0/>
     </div>
     <p class="vc-bigvalue-sub">
       <Value data={_vc_wallet_lifetime} column=success_rate fmt=pct1/> success rate
@@ -371,27 +371,25 @@ ORDER BY week_start, chain
   </div>
 </Grid>
 
-<h3 class="subsection-heading">Active Signing Events / week</h3>
+<h3 class="subsection-heading">Active Signing Events / month</h3>
 
-<BarChart data={_vc_wallet_signing} x=week_start y=signing_weekly yFmt=num0 yAxisTitle="Events / week" chartAreaHeight=240>
+<BarChart data={_vc_wallet_signing} x=month_start y=signing_monthly yFmt=num0 yAxisTitle="Events / month" chartAreaHeight=240>
   <Line y=signing_cumul/>
 </BarChart>
 
-<h3 class="subsection-heading">New Wallets created / week</h3>
+<h3 class="subsection-heading">New Wallets created / month</h3>
 
-<BarChart data={_vc_wallet_new} x=week_start y=new_wallets yFmt=num0 yAxisTitle="New wallets / week" chartAreaHeight=240>
+<BarChart data={_vc_wallet_new} x=month_start y=new_wallets yFmt=num0 yAxisTitle="New wallets / month" chartAreaHeight=240>
   <Line y=wallets_cumul/>
 </BarChart>
 
-<h3 class="subsection-heading">Swap transactions / week — success vs failure</h3>
+<h3 class="subsection-heading">Swap volume / month (USD) — by provider</h3>
 
-<BarChart data={_vc_wallet_swap_wide} x=week_start y={['swap_success_weekly','swap_fail_weekly']} type=stacked yFmt=num0 yAxisTitle="Swaps / week" chartAreaHeight=240>
-  <Line y=swap_total_cumul/>
-</BarChart>
+<BarChart data={_vc_wallet_swap_volume} x=month_start y={['volume_uniswap_usd','volume_events_usd']} type=stacked yFmt=usd0 yAxisTitle="USD / month" chartAreaHeight=240/>
 
 <h3 class="subsection-heading">Multi-chain activity (EVM vs Solana)</h3>
 
-<LineChart data={_vc_wallet_chain} x=week_start y=active_users series=chain yFmt=num0 yAxisTitle="Active users / week" chartAreaHeight=240/>
+<LineChart data={_vc_wallet_chain} x=month_start y=active_users series=chain yFmt=num0 yAxisTitle="Active users / month" chartAreaHeight=240/>
 
 <h3 class="subsection-heading">Still pending — wallet metrics</h3>
 

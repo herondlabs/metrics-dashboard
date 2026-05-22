@@ -27,5 +27,6 @@ WHERE e.event_timestamp >= '2025-11-01'
     'click_send_confirm_button'
   )
   AND wt.key = 'wallet_tag'
+  AND NOT EXISTS (SELECT 1 FROM UNNEST(e.parameters) p WHERE p.key = 'script')
 GROUP BY 1, 2
 ORDER BY signing_events DESC

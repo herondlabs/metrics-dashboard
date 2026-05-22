@@ -1,10 +1,12 @@
--- Source: Wallet — Lifetime KPI totals (since Nov 2025)
--- Purpose: Internal Web3 dashboard headline KPIs.
+-- Source: Wallet — Lifetime KPI totals (since Nov 2025, organic)
+-- Purpose: Internal Wallet dashboard headline KPIs.
 -- Origin:  index(3).html queries #1 (total wallets), #2 (cumul signing), #3a+#3b (volume USD).
 --
 -- Notes:
---   * Counts are RAW (no organic filter) — internal dashboard shows reality.
+--   * Organic filter: drop events tagged `script` (bot/automation).
 --   * total_volume_usd combines Uniswap Campaign validated rows + swap_volume events.
+--     Uniswap campaign table has no `parameters` array so the script filter does not
+--     apply there; only events-side reads are filtered.
 --   * Cumulative signing = clicks on swap/send/approve confirm buttons.
 --
 -- Output schema: total_wallets, total_signing, total_volume_usd
@@ -15,6 +17,7 @@ WITH wallets AS (
   WHERE event_name = 'view_onboarding_wallet_created_success_screen'
     AND event_timestamp >= '2025-11-01'
     AND user_id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM UNNEST(parameters) p WHERE p.key = 'script')
 ),
 signing AS (
   SELECT COUNT(*) AS total_signing
@@ -25,6 +28,7 @@ signing AS (
       'click_send_confirm_button',
       'click_approve_confirm_button'
     )
+    AND NOT EXISTS (SELECT 1 FROM UNNEST(parameters) p WHERE p.key = 'script')
 ),
 uniswap_vol AS (
   SELECT SUM(COALESCE(valueUSD.float, CAST(valueUSD.integer AS FLOAT64))) AS vol
@@ -38,6 +42,7 @@ events_vol AS (
   WHERE event_timestamp >= '2025-11-01'
     AND event_name = 'swap_volume'
     AND p.key = 'volume_usd'
+    AND NOT EXISTS (SELECT 1 FROM UNNEST(parameters) p2 WHERE p2.key = 'script')
 )
 SELECT
   wallets.total_wallets,

@@ -17,9 +17,10 @@ hide_title: true
 
   // Synchronously seed `range` BEFORE queries read inputs.range,
   // otherwise queries race the DateRange initialization and stay unresolved.
+  // Monthly aggregation: default to ~6 months so multiple bars show out of the box.
   inputsStore.update(v => v?.range ? v : ({
     ...v,
-    range: { start: isoDateNDaysAgo(29), end: isoDateNDaysAgo(0) }
+    range: { start: isoDateNDaysAgo(182), end: isoDateNDaysAgo(0) }
   }));
 
   function applyRange() {
@@ -44,14 +45,14 @@ WITH
       SUM(created)  AS lifetime_created,
       SUM(backed_up) AS lifetime_backed_up,
       (SUM(backed_up) * 1.0) / NULLIF(SUM(created), 0) AS backup_rate
-    FROM herond_us.wallet_backup_weekly
+    FROM herond_us.wallet_backup_monthly
   ),
   retention AS (
-    -- last full cohort with ≥100 creators (skip current partial week + tiny early weeks)
-    SELECT retention_pct / 100.0 AS retention_rate, creators AS cohort_size, cohort_week
+    -- last full cohort with ≥100 creators (skip current partial month + tiny early months)
+    SELECT retention_pct / 100.0 AS retention_rate, creators AS cohort_size, cohort_month
     FROM herond_us.wallet_retention_7d
     WHERE creators >= 100
-    ORDER BY cohort_week DESC
+    ORDER BY cohort_month DESC
     LIMIT 1 OFFSET 1
   ),
   wt AS (
@@ -60,11 +61,11 @@ WITH
       SUM(CASE WHEN wallet_tag = 'keyless' THEN signing_events END) AS keyless_signing
     FROM herond_us.wallet_type_mix
   ),
-  wau_latest AS (
-    SELECT wau AS latest_full_wau, week_start AS latest_full_wau_week
-    FROM herond_us.wallet_active_users_weekly
-    WHERE wau IS NOT NULL
-    ORDER BY week_start DESC
+  mau_latest AS (
+    SELECT mau AS latest_full_mau, month_start AS latest_full_mau_month
+    FROM herond_us.wallet_active_users_monthly
+    WHERE mau IS NOT NULL
+    ORDER BY month_start DESC
     LIMIT 1 OFFSET 1
   )
 SELECT
@@ -72,83 +73,83 @@ SELECT
   b.lifetime_created,
   b.lifetime_backed_up,
   r.retention_rate,
-  r.cohort_size      AS retention_cohort_size,
-  r.cohort_week      AS retention_cohort_week,
+  r.cohort_size       AS retention_cohort_size,
+  r.cohort_month      AS retention_cohort_month,
   (wt.keyless_signing * 1.0) / NULLIF(wt.total_signing_tagged, 0) AS keyless_share,
-  w.latest_full_wau,
-  w.latest_full_wau_week
-FROM backup b, retention r, wt, wau_latest w
+  m.latest_full_mau,
+  m.latest_full_mau_month
+FROM backup b, retention r, wt, mau_latest m
 ```
 
-```_w3_signing_weekly
-SELECT week_start, signing_weekly, signing_cumul
-FROM herond_us.wallet_signing_weekly_raw
-WHERE week_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
-ORDER BY week_start
+```_w3_signing_monthly
+SELECT month_start, signing_monthly, signing_cumul
+FROM herond_us.wallet_signing_monthly
+WHERE month_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
+ORDER BY month_start
 ```
 
-```_w3_new_wallets_weekly
-SELECT week_start, new_wallets
-FROM herond_us.wallet_new_weekly_raw
-WHERE week_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
-ORDER BY week_start
+```_w3_new_wallets_monthly
+SELECT month_start, new_wallets
+FROM herond_us.wallet_new_monthly
+WHERE month_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
+ORDER BY month_start
 ```
 
-```_w3_volume_weekly
-SELECT week_start, volume_total_usd, volume_uniswap_usd, volume_events_usd
-FROM herond_us.wallet_volume_weekly
-WHERE week_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
-ORDER BY week_start
+```_w3_volume_monthly
+SELECT month_start, volume_total_usd, volume_uniswap_usd, volume_events_usd
+FROM herond_us.wallet_volume_monthly
+WHERE month_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
+ORDER BY month_start
 ```
 
-```_w3_swap_rate_weekly
-SELECT week_start, succ, fail, initiated, success_rate
-FROM herond_us.wallet_swap_rate_weekly
-WHERE week_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
-ORDER BY week_start
+```_w3_swap_rate_monthly
+SELECT month_start, succ, fail, initiated, success_rate
+FROM herond_us.wallet_swap_rate_monthly
+WHERE month_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
+ORDER BY month_start
 ```
 
-```_w3_swap_results_weekly
-SELECT week_start, 'Success' AS result, succ AS events
-FROM herond_us.wallet_swap_rate_weekly
-WHERE week_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
+```_w3_swap_results_monthly
+SELECT month_start, 'Success' AS result, succ AS events
+FROM herond_us.wallet_swap_rate_monthly
+WHERE month_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
 UNION ALL
-SELECT week_start, 'Failed', fail
-FROM herond_us.wallet_swap_rate_weekly
-WHERE week_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
-ORDER BY week_start, result
+SELECT month_start, 'Failed', fail
+FROM herond_us.wallet_swap_rate_monthly
+WHERE month_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
+ORDER BY month_start, result
 ```
 
-```_w3_wau_weekly
-SELECT week_start, wau
-FROM herond_us.wallet_active_users_weekly
-WHERE week_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
-ORDER BY week_start
+```_w3_mau_monthly
+SELECT month_start, mau
+FROM herond_us.wallet_active_users_monthly
+WHERE month_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
+ORDER BY month_start
 ```
 
-```_w3_creation_result_weekly
-SELECT week_start, 'Success' AS result, success_events AS events
-FROM herond_us.wallet_creation_result_weekly
-WHERE week_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
+```_w3_creation_result_monthly
+SELECT month_start, 'Success' AS result, success_events AS events
+FROM herond_us.wallet_creation_result_monthly
+WHERE month_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
 UNION ALL
-SELECT week_start, 'Failed', fail_events
-FROM herond_us.wallet_creation_result_weekly
-WHERE week_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
-ORDER BY week_start, result
+SELECT month_start, 'Failed', fail_events
+FROM herond_us.wallet_creation_result_monthly
+WHERE month_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
+ORDER BY month_start, result
 ```
 
-```_w3_backup_rate_weekly
-SELECT week_start, created, backed_up, backup_pct
-FROM herond_us.wallet_backup_weekly
-WHERE week_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
-ORDER BY week_start
+```_w3_backup_rate_monthly
+SELECT month_start, created, backed_up, backup_pct
+FROM herond_us.wallet_backup_monthly
+WHERE month_start BETWEEN '${inputs.range.start}' AND '${inputs.range.end}'
+ORDER BY month_start
 ```
 
 ```_w3_retention_7d
 -- LIFETIME — not range-filtered. Cohort analysis loses meaning when sliced by an arbitrary window.
-SELECT cohort_week, creators, retained_7d, retention_pct
+SELECT cohort_month, creators, retained_7d, retention_pct
 FROM herond_us.wallet_retention_7d
-ORDER BY cohort_week
+ORDER BY cohort_month
 ```
 
 ```_w3_funnel_create
@@ -205,7 +206,7 @@ SELECT step, unique_devices FROM herond_us.wallet_funnel
   <BigValue data={_w3_lifetime_totals}    value=total_wallets        title="Total wallets activated" fmt=num0/>
   <BigValue data={_w3_lifetime_totals}    value=total_signing        title="Cumulative signing events" fmt=num0/>
   <BigValue data={_w3_lifetime_totals}    value=total_volume_usd     title="Total trading volume" fmt=usd0/>
-  <BigValue data={_w3_lifetime_breakdown} value=latest_full_wau      title="WAU (latest full week)" fmt=num0/>
+  <BigValue data={_w3_lifetime_breakdown} value=latest_full_mau      title="MAU (latest full month)" fmt=num0/>
 </Grid>
 
 <h2 class="section-heading">Critical signals · Lifetime</h2>
@@ -217,8 +218,8 @@ SELECT step, unique_devices FROM herond_us.wallet_funnel
 </Grid>
 
 <div class="flex items-center flex-wrap gap-2 mt-8 mb-2">
-  <span class="text-xs uppercase tracking-wider text-gray-500 font-semibold mr-2">Filter weekly charts below</span>
-  <DateRange name=range_draft defaultValue="Last 30 Days" presetRanges={['Last 7 Days', 'Last 30 Days', 'Last 90 Days', 'Last 6 Months']}/>
+  <span class="text-xs uppercase tracking-wider text-gray-500 font-semibold mr-2">Filter monthly charts below</span>
+  <DateRange name=range_draft defaultValue="Last 6 Months" presetRanges={['Last 30 Days', 'Last 90 Days', 'Last 6 Months', 'Last 12 Months']}/>
   <button class="apply-btn" on:click={applyRange} disabled={!hasPending}>Apply</button>
 </div>
 
@@ -226,12 +227,12 @@ SELECT step, unique_devices FROM herond_us.wallet_funnel
 
 <Grid cols=2>
 <div>
-  <h3 class="subsection-heading">Signing events / week</h3>
-  <BarChart data={_w3_signing_weekly} x=week_start y=signing_weekly yAxisTitle="Weekly signings"/>
+  <h3 class="subsection-heading">Signing events / month</h3>
+  <BarChart data={_w3_signing_monthly} x=month_start y=signing_monthly yAxisTitle="Monthly signings"/>
 </div>
 <div>
-  <h3 class="subsection-heading">New wallets created / week</h3>
-  <BarChart data={_w3_new_wallets_weekly} x=week_start y=new_wallets yAxisTitle="Distinct creators"/>
+  <h3 class="subsection-heading">New wallets created / month</h3>
+  <BarChart data={_w3_new_wallets_monthly} x=month_start y=new_wallets yAxisTitle="Distinct creators"/>
 </div>
 </Grid>
 
@@ -239,23 +240,23 @@ SELECT step, unique_devices FROM herond_us.wallet_funnel
 
 <Grid cols=2>
 <div>
-  <h3 class="subsection-heading">Weekly trading volume (USD)</h3>
-  <BarChart data={_w3_volume_weekly} x=week_start y=volume_total_usd yAxisTitle="USD" yFmt=usd0/>
+  <h3 class="subsection-heading">Monthly trading volume (USD)</h3>
+  <BarChart data={_w3_volume_monthly} x=month_start y=volume_total_usd yAxisTitle="USD" yFmt=usd0/>
 </div>
 <div>
-  <h3 class="subsection-heading">Swap success rate / week</h3>
-  <BarChart data={_w3_swap_rate_weekly} x=week_start y=success_rate yAxisTitle="Success %" yFmt=num1 yMin=0 yMax=100/>
+  <h3 class="subsection-heading">Swap success rate / month</h3>
+  <BarChart data={_w3_swap_rate_monthly} x=month_start y=success_rate yAxisTitle="Success %" yFmt=num1 yMin=0 yMax=100/>
 </div>
 </Grid>
 
 <Grid cols=2>
 <div>
   <h3 class="subsection-heading">Swap results — success vs failure (stacked)</h3>
-  <BarChart data={_w3_swap_results_weekly} x=week_start y=events series=result type=stacked yAxisTitle="Confirmed swaps"/>
+  <BarChart data={_w3_swap_results_monthly} x=month_start y=events series=result type=stacked yAxisTitle="Confirmed swaps"/>
 </div>
 <div>
-  <h3 class="subsection-heading">Weekly active users (any event)</h3>
-  <LineChart data={_w3_wau_weekly} x=week_start y=wau yAxisTitle="Distinct users"/>
+  <h3 class="subsection-heading">Monthly active users (any event)</h3>
+  <LineChart data={_w3_mau_monthly} x=month_start y=mau yAxisTitle="Distinct users"/>
 </div>
 </Grid>
 
@@ -274,12 +275,12 @@ SELECT step, unique_devices FROM herond_us.wallet_funnel
 
 <Grid cols=2>
 <div>
-  <h3 class="subsection-heading">Recovery code backup rate / week</h3>
-  <BarChart data={_w3_backup_rate_weekly} x=week_start y=backup_pct yAxisTitle="Backup %" yFmt=num2/>
+  <h3 class="subsection-heading">Recovery code backup rate / month</h3>
+  <BarChart data={_w3_backup_rate_monthly} x=month_start y=backup_pct yAxisTitle="Backup %" yFmt=num2/>
 </div>
 <div>
-  <h3 class="subsection-heading">Wallet creation: success vs failure / week</h3>
-  <BarChart data={_w3_creation_result_weekly} x=week_start y=events series=result type=stacked yAxisTitle="Events"/>
+  <h3 class="subsection-heading">Wallet creation: success vs failure / month</h3>
+  <BarChart data={_w3_creation_result_monthly} x=month_start y=events series=result type=stacked yAxisTitle="Events"/>
 </div>
 </Grid>
 
@@ -290,20 +291,20 @@ SELECT step, unique_devices FROM herond_us.wallet_funnel
 
 <Grid cols=2>
 <div>
-  <h3 class="subsection-heading">7D first-txn retention by cohort week (%)</h3>
-  <BarChart data={_w3_retention_7d} x=cohort_week y=retention_pct yAxisTitle="Retention %" yFmt=num2/>
+  <h3 class="subsection-heading">7D first-txn retention by cohort month (%)</h3>
+  <BarChart data={_w3_retention_7d} x=cohort_month y=retention_pct yAxisTitle="Retention %" yFmt=num2/>
 </div>
 <div>
-  <h3 class="subsection-heading">Cohort size (creators per week)</h3>
-  <BarChart data={_w3_retention_7d} x=cohort_week y=creators yAxisTitle="Creators"/>
+  <h3 class="subsection-heading">Cohort size (creators per month)</h3>
+  <BarChart data={_w3_retention_7d} x=cohort_month y=creators yAxisTitle="Creators"/>
 </div>
 </Grid>
 
 <DataTable data={_w3_retention_7d} rows=10>
-  <Column id=cohort_week  title="Cohort week" fmt="mmm d, yyyy"/>
-  <Column id=creators     title="Creators"    fmt=num0/>
-  <Column id=retained_7d  title="Retained 7D" fmt=num0/>
-  <Column id=retention_pct title="Retention %" fmt=num2/>
+  <Column id=cohort_month  title="Cohort month" fmt="mmm yyyy"/>
+  <Column id=creators      title="Creators"     fmt=num0/>
+  <Column id=retained_7d   title="Retained 7D"  fmt=num0/>
+  <Column id=retention_pct title="Retention %"  fmt=num2/>
 </DataTable>
 
 <h2 class="section-heading">Chain &amp; wallet type mix · Lifetime</h2>
