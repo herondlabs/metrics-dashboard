@@ -264,23 +264,25 @@ ORDER BY date
 ```
 
 ```_vc_wallet_lifetime
--- Wallet lifetime KPIs cho top-row scorecards.
--- swap_volume_usd = Uniswap Campaign validated + swap_volume events (USD).
--- success_rate kept as a sub-line on the scorecard (transaction-level, separate metric).
+-- Wallet lifetime KPIs for top-row scorecards.
+-- wallets_lifetime + swap_volume_usd pull from the VC variants
+-- (`wallet_new_monthly_vc`, `wallet_volume_monthly_vc`) which include
+-- the manually-imputed Dec 2025–Apr 2026 counts.
+-- success_rate is transaction-level (separate metric), kept as a sub-line.
 SELECT
-  (SELECT MAX(wallets_cumul) FROM herond_us.wallet_new_monthly)     AS wallets_lifetime,
-  (SELECT MAX(signing_cumul) FROM herond_us.wallet_signing_monthly) AS signing_lifetime,
-  (SELECT total_volume_usd FROM herond_us.wallet_lifetime_totals)   AS swap_volume_usd,
+  (SELECT MAX(wallets_cumul)      FROM herond_us.wallet_new_monthly_vc)    AS wallets_lifetime,
+  (SELECT MAX(signing_cumul)      FROM herond_us.wallet_signing_monthly)   AS signing_lifetime,
+  (SELECT MAX(volume_total_cumul) FROM herond_us.wallet_volume_monthly_vc) AS swap_volume_usd,
   success_rate,
   as_of_date
 FROM herond_us.wallet_swap_volume_total
 ```
 
 ```_vc_wallet_swap_volume
--- Monthly USD volume: Uniswap Campaign + swap_volume events combined,
+-- Monthly USD volume: Uniswap Campaign + swap_volume events + imputed gap,
 -- with a running cumulative for the overlay line.
 SELECT month_start, volume_total_usd, volume_total_cumul
-FROM herond_us.wallet_volume_monthly
+FROM herond_us.wallet_volume_monthly_vc
 ORDER BY month_start
 ```
 
@@ -292,7 +294,7 @@ ORDER BY month_start
 
 ```_vc_wallet_new
 SELECT month_start, new_wallets, wallets_cumul
-FROM herond_us.wallet_new_monthly
+FROM herond_us.wallet_new_monthly_vc
 ORDER BY month_start
 ```
 

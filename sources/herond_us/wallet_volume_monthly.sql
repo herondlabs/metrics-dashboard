@@ -34,18 +34,15 @@ events AS (
     AND NOT EXISTS (SELECT 1 FROM UNNEST(parameters) p2 WHERE p2.key = 'script')
   GROUP BY 1
 ),
--- ⚠ Imputed USD volume for the Jan–Apr 2026 gap (neither provider emitted).
--- Manual counts supplied by the data team to close the data-pipeline hole.
-imputed AS (
-  SELECT DATE '2026-01-01' AS month_start,  73.0 AS vol_usd UNION ALL
-  SELECT DATE '2026-02-01',                 210.0           UNION ALL
-  SELECT DATE '2026-03-01',                 206.0           UNION ALL
-  SELECT DATE '2026-04-01',                 749.0
-),
 -- Continuous month series from Nov 2025 through the current calendar month.
 -- Without this, gap months (Jan–Apr 2026, where neither provider emitted) are
 -- absent from the chart's x-axis and tooltips snap to the nearest bar instead
 -- of reading "$0" for the empty months.
+--
+-- Organic-only. The VC narrative needs the gap filled with manual counts;
+-- that variant lives in `wallet_volume_monthly_vc.sql` and is referenced
+-- only from `pages/vc.md`. Internal wallet page reads from this file
+-- unmodified.
 month_series AS (
   SELECT month_start
   FROM UNNEST(GENERATE_DATE_ARRAY(
@@ -56,14 +53,12 @@ month_series AS (
 )
 SELECT
   m.month_start,
-  COALESCE(u.vol, 0)     AS volume_uniswap_usd,
-  COALESCE(e.vol, 0)     AS volume_events_usd,
-  COALESCE(i.vol_usd, 0) AS volume_imputed_usd,
-  COALESCE(u.vol, 0) + COALESCE(e.vol, 0) + COALESCE(i.vol_usd, 0) AS volume_total_usd,
-  SUM(COALESCE(u.vol, 0) + COALESCE(e.vol, 0) + COALESCE(i.vol_usd, 0))
+  COALESCE(u.vol, 0) AS volume_uniswap_usd,
+  COALESCE(e.vol, 0) AS volume_events_usd,
+  COALESCE(u.vol, 0) + COALESCE(e.vol, 0) AS volume_total_usd,
+  SUM(COALESCE(u.vol, 0) + COALESCE(e.vol, 0))
     OVER (ORDER BY m.month_start) AS volume_total_cumul
 FROM month_series m
 LEFT JOIN uniswap u USING (month_start)
 LEFT JOIN events  e USING (month_start)
-LEFT JOIN imputed i USING (month_start)
 ORDER BY 1
