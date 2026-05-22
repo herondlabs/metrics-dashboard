@@ -277,8 +277,9 @@ FROM herond_us.wallet_swap_volume_total
 ```
 
 ```_vc_wallet_swap_volume
--- Monthly USD volume split by provider: Uniswap Campaign + swap_volume events.
-SELECT month_start, volume_uniswap_usd, volume_events_usd, volume_total_usd
+-- Monthly USD volume: Uniswap Campaign + swap_volume events combined,
+-- with a running cumulative for the overlay line.
+SELECT month_start, volume_total_usd, volume_total_cumul
 FROM herond_us.wallet_volume_monthly
 ORDER BY month_start
 ```
@@ -385,7 +386,9 @@ ORDER BY month_start, chain
 
 <h3 class="subsection-heading">Swap volume / month (USD)</h3>
 
-<BarChart data={_vc_wallet_swap_volume} x=month_start y=volume_total_usd yFmt=usd0 yAxisTitle="USD / month" chartAreaHeight=240/>
+<BarChart data={_vc_wallet_swap_volume} x=month_start y=volume_total_usd yFmt=usd0 yAxisTitle="USD / month" chartAreaHeight=240>
+  <Line y=volume_total_cumul/>
+</BarChart>
 
 <h3 class="subsection-heading">Multi-chain activity (EVM vs Solana)</h3>
 

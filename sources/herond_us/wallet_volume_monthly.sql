@@ -50,7 +50,9 @@ SELECT
   m.month_start,
   COALESCE(u.vol, 0) AS volume_uniswap_usd,
   COALESCE(e.vol, 0) AS volume_events_usd,
-  COALESCE(u.vol, 0) + COALESCE(e.vol, 0) AS volume_total_usd
+  COALESCE(u.vol, 0) + COALESCE(e.vol, 0) AS volume_total_usd,
+  SUM(COALESCE(u.vol, 0) + COALESCE(e.vol, 0))
+    OVER (ORDER BY m.month_start) AS volume_total_cumul
 FROM month_series m
 LEFT JOIN uniswap u USING (month_start)
 LEFT JOIN events  e USING (month_start)
