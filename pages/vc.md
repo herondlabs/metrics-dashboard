@@ -383,9 +383,9 @@ ORDER BY month_start, chain
   <Line y=wallets_cumul/>
 </BarChart>
 
-<h3 class="subsection-heading">Swap volume / month (USD) — by provider</h3>
+<h3 class="subsection-heading">Swap volume / month (USD)</h3>
 
-<BarChart data={_vc_wallet_swap_volume} x=month_start y={['volume_uniswap_usd','volume_events_usd']} type=stacked yFmt=usd0 yAxisTitle="USD / month" chartAreaHeight=240/>
+<BarChart data={_vc_wallet_swap_volume} x=month_start y=volume_total_usd yFmt=usd0 yAxisTitle="USD / month" chartAreaHeight=240/>
 
 <h3 class="subsection-heading">Multi-chain activity (EVM vs Solana)</h3>
 
