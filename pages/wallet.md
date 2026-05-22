@@ -60,13 +60,6 @@ WITH
       SUM(signing_events) AS total_signing_tagged,
       SUM(CASE WHEN wallet_tag = 'keyless' THEN signing_events END) AS keyless_signing
     FROM herond_us.wallet_type_mix
-  ),
-  mau_latest AS (
-    SELECT mau AS latest_full_mau, month_start AS latest_full_mau_month
-    FROM herond_us.wallet_active_users_monthly
-    WHERE mau IS NOT NULL
-    ORDER BY month_start DESC
-    LIMIT 1 OFFSET 1
   )
 SELECT
   b.backup_rate,
@@ -75,10 +68,8 @@ SELECT
   r.retention_rate,
   r.cohort_size       AS retention_cohort_size,
   r.cohort_month      AS retention_cohort_month,
-  (wt.keyless_signing * 1.0) / NULLIF(wt.total_signing_tagged, 0) AS keyless_share,
-  m.latest_full_mau,
-  m.latest_full_mau_month
-FROM backup b, retention r, wt, mau_latest m
+  (wt.keyless_signing * 1.0) / NULLIF(wt.total_signing_tagged, 0) AS keyless_share
+FROM backup b, retention r, wt
 ```
 
 ```_w3_signing_monthly
@@ -202,11 +193,10 @@ SELECT step, unique_devices FROM herond_us.wallet_funnel
 
 <h2 class="section-heading">Lifetime KPIs · Since Nov 2025</h2>
 
-<Grid cols=4>
-  <BigValue data={_w3_lifetime_totals}    value=total_wallets        title="Total wallets activated" fmt=num0/>
-  <BigValue data={_w3_lifetime_totals}    value=total_signing        title="Cumulative signing events" fmt=num0/>
-  <BigValue data={_w3_lifetime_totals}    value=total_volume_usd     title="Total trading volume" fmt=usd0/>
-  <BigValue data={_w3_lifetime_breakdown} value=latest_full_mau      title="MAU (latest full month)" fmt=num0/>
+<Grid cols=3>
+  <BigValue data={_w3_lifetime_totals} value=total_wallets     title="Total wallets activated" fmt=num0/>
+  <BigValue data={_w3_lifetime_totals} value=total_signing     title="Cumulative signing events" fmt=num0/>
+  <BigValue data={_w3_lifetime_totals} value=total_volume_usd  title="Total trading volume" fmt=usd0/>
 </Grid>
 
 <h2 class="section-heading">Critical signals · Lifetime</h2>
