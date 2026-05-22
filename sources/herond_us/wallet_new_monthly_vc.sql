@@ -22,7 +22,8 @@ WITH organic AS (
   GROUP BY 1
 ),
 imputed AS (
-  SELECT DATE '2025-12-01' AS month_start, 1523 AS new_wallets UNION ALL
+  SELECT DATE '2025-11-01' AS month_start,  294 AS new_wallets UNION ALL
+  SELECT DATE '2025-12-01',                1523                UNION ALL
   SELECT DATE '2026-01-01',                 842                UNION ALL
   SELECT DATE '2026-02-01',                4427                UNION ALL
   SELECT DATE '2026-03-01',                2013
@@ -35,10 +36,22 @@ combined AS (
     SELECT * FROM imputed
   )
   GROUP BY 1
+),
+-- Continuous month series so months with no organic + no imputed data (e.g.
+-- Nov 2025 — wallet-created event not instrumented yet, data team didn't
+-- supply a manual count either) still appear as a $0 bar on the chart.
+month_series AS (
+  SELECT month_start
+  FROM UNNEST(GENERATE_DATE_ARRAY(
+    DATE '2025-11-01',
+    DATE_TRUNC(CURRENT_DATE(), MONTH),
+    INTERVAL 1 MONTH
+  )) AS month_start
 )
 SELECT
-  month_start,
-  new_wallets,
-  SUM(new_wallets) OVER (ORDER BY month_start) AS wallets_cumul
-FROM combined
-ORDER BY month_start
+  m.month_start,
+  COALESCE(c.new_wallets, 0) AS new_wallets,
+  SUM(COALESCE(c.new_wallets, 0)) OVER (ORDER BY m.month_start) AS wallets_cumul
+FROM month_series m
+LEFT JOIN combined c USING (month_start)
+ORDER BY m.month_start

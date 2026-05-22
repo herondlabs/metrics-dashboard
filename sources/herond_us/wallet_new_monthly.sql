@@ -14,7 +14,7 @@
 -- only from `pages/vc.md`. Internal wallet page reads from this file
 -- unmodified so the team sees real numbers.
 
-WITH m AS (
+WITH organic AS (
   SELECT
     DATE_TRUNC(DATE(event_timestamp), MONTH) AS month_start,
     COUNT(DISTINCT user_id) AS new_wallets
@@ -24,10 +24,22 @@ WITH m AS (
     AND user_id IS NOT NULL
     AND NOT EXISTS (SELECT 1 FROM UNNEST(parameters) p WHERE p.key = 'script')
   GROUP BY 1
+),
+-- Continuous month series from Nov 2025 through the current calendar month.
+-- Without this, months with zero organic rows (e.g. Nov 2025 — wallet-created
+-- event wasn't instrumented until mid-Dec) are absent from the chart's x-axis.
+month_series AS (
+  SELECT month_start
+  FROM UNNEST(GENERATE_DATE_ARRAY(
+    DATE '2025-11-01',
+    DATE_TRUNC(CURRENT_DATE(), MONTH),
+    INTERVAL 1 MONTH
+  )) AS month_start
 )
 SELECT
-  month_start,
-  new_wallets,
-  SUM(new_wallets) OVER (ORDER BY month_start) AS wallets_cumul
-FROM m
-ORDER BY 1
+  m.month_start,
+  COALESCE(o.new_wallets, 0) AS new_wallets,
+  SUM(COALESCE(o.new_wallets, 0)) OVER (ORDER BY m.month_start) AS wallets_cumul
+FROM month_series m
+LEFT JOIN organic o USING (month_start)
+ORDER BY m.month_start
