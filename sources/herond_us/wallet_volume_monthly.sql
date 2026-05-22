@@ -34,17 +34,24 @@ events AS (
     AND NOT EXISTS (SELECT 1 FROM UNNEST(parameters) p2 WHERE p2.key = 'script')
   GROUP BY 1
 ),
-months AS (
-  SELECT month_start FROM uniswap
-  UNION DISTINCT
-  SELECT month_start FROM events
+-- Continuous month series from Nov 2025 through the current calendar month.
+-- Without this, gap months (Jan–Apr 2026, where neither provider emitted) are
+-- absent from the chart's x-axis and tooltips snap to the nearest bar instead
+-- of reading "$0" for the empty months.
+month_series AS (
+  SELECT month_start
+  FROM UNNEST(GENERATE_DATE_ARRAY(
+    DATE '2025-11-01',
+    DATE_TRUNC(CURRENT_DATE(), MONTH),
+    INTERVAL 1 MONTH
+  )) AS month_start
 )
 SELECT
   m.month_start,
   COALESCE(u.vol, 0) AS volume_uniswap_usd,
   COALESCE(e.vol, 0) AS volume_events_usd,
   COALESCE(u.vol, 0) + COALESCE(e.vol, 0) AS volume_total_usd
-FROM months m
+FROM month_series m
 LEFT JOIN uniswap u USING (month_start)
 LEFT JOIN events  e USING (month_start)
 ORDER BY 1
