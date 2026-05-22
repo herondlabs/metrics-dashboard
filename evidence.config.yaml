@@ -6,28 +6,29 @@ theme:
   colorPalettes:
     default:
       light:
-        # Chart series palette — 10 colors, ordered: first series = primary brand
-        - "#2950da"   # 1. Primary blue (Herond brand)
-        - "#3373f6"   # 2. Accent blue
-        - "#007aff"   # 3. Info blue (iOS-style)
-        - "#5C95FF"   # 4. Lighter blue
-        - "#A4B6F0"   # 5. Pale blue
-        - "#16a34a"   # 6. Green (fallback — Herond chưa define)
-        - "#f8c900"   # 7. Amber (fallback)
-        - "#ff3b30"   # 8. Brand red
-        - "#0F1F8B"   # 9. Deep navy
-        - "#aeaeb2"   # 10. Neutral gray
+        # Chart series palette — 10 categorically-distinct hues so multi-series
+        # charts stay legible. Order keeps Herond blue first for brand presence.
+        - "#2950da"   #  1. Herond blue (brand primary)
+        - "#f59e0b"   #  2. Amber       — warm contrast against blue
+        - "#16a34a"   #  3. Green       — positive / success
+        - "#db2777"   #  4. Magenta
+        - "#7c3aed"   #  5. Purple
+        - "#0891b2"   #  6. Teal
+        - "#f97316"   #  7. Orange
+        - "#be123c"   #  8. Crimson
+        - "#ca8a04"   #  9. Mustard yellow
+        - "#6b7280"   # 10. Neutral gray
       dark:
-        - "#5470E8"   # Brighter primary cho dark bg
-        - "#5C95FF"
-        - "#0A84FF"   # iOS dark info
-        - "#7CABFF"
-        - "#A4B6F0"
-        - "#4ade80"
-        - "#fbbf24"
-        - "#FF453A"   # iOS dark red
-        - "#3D52A0"
-        - "#86868b"
+        - "#5470E8"   #  1. Herond blue (brighter for dark bg)
+        - "#fbbf24"   #  2. Amber
+        - "#4ade80"   #  3. Green
+        - "#f472b6"   #  4. Magenta
+        - "#a78bfa"   #  5. Lavender
+        - "#22d3ee"   #  6. Cyan
+        - "#fb923c"   #  7. Orange
+        - "#fb7185"   #  8. Coral red
+        - "#facc15"   #  9. Yellow
+        - "#9ca3af"   # 10. Light gray
   colorScales:
     default:
       light:

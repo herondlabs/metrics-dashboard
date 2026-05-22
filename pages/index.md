@@ -505,14 +505,6 @@ FROM herond_us.desktop_downloads_by_version
 GROUP BY platform_group ORDER BY downloads DESC
 ```
 
-```_wallet_completed
-SELECT wallets_total, wallets_real_users FROM herond_us.wallet_completed_total
-```
-
-```_wallet_funnel
-SELECT step, unique_devices FROM herond_us.wallet_funnel
-```
-
 <h2 class="section-heading">
   Headline KPIs<span class="relative inline-block info-wrap"><span class="info-icon">i</span><span class="info-tooltip"><strong>DAU/MAU</strong> measures how many of the month's users open the browser on a given day.<br/><br/><strong>D1 retention</strong> is the share of new installs that return the next day. The current figure includes campaign-driven devices and does not yet isolate organic users.</span></span>
 </h2>
@@ -775,19 +767,6 @@ Sessions per day and median time spent, by platform. Mobile is measured precisel
   <LineChart data={_desktop_engagement} x=date y=median_engagement_sec series=platform yAxisTitle="Seconds"/>
 </div>
 </Grid>
-
-</Tab>
-
-<Tab label="Web3" id="web3">
-
-Wallets created in the last 30 days. "Real users" counts only devices that opened the browser; "Total" counts everyone, including campaign-only installs.<span class="relative inline-block info-wrap"><span class="info-icon">i</span><span class="info-tooltip">The funnel counts only devices that opened the browser at least once within the last 30 days. Devices that participated only in airdrop campaigns and never returned are excluded.<br/><br/>Additional metrics such as swap volume and sign-in will follow once the tracking pipeline is complete.</span></span>
-
-<Grid cols=2>
-  <BigValue data={_wallet_completed} value=wallets_real_users title="Wallets (real users, 30 days)" fmt=num0/>
-  <BigValue data={_wallet_completed} value=wallets_total title="Wallets (total incl. campaigns, 30 days)" fmt=num0/>
-</Grid>
-
-<BarChart data={_wallet_funnel} x=step y=unique_devices swapXY=true title="Onboarding funnel (engaged users only)"/>
 
 </Tab>
 

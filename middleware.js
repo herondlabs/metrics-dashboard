@@ -16,7 +16,27 @@ export const config = {
 	matcher: '/((?!_next/static|favicon\\.ico).*)'
 };
 
+// Paths exempt from Basic Auth — accessible without password.
+// `/vc` là investor-facing snapshot, public-by-design để link gửi cho VC
+// không cần credential. Match cả `/vc/`, `/vc.html` và `/vc/sub/page` nếu sau
+// này có sub-route.
+const PUBLIC_PATH_PREFIXES = ['/vc'];
+
+function isPublicPath(pathname) {
+	return PUBLIC_PATH_PREFIXES.some(
+		(prefix) =>
+			pathname === prefix ||
+			pathname.startsWith(prefix + '/') ||
+			pathname.startsWith(prefix + '.')
+	);
+}
+
 export default function middleware(request) {
+	const { pathname } = new URL(request.url);
+
+	// Public paths bypass auth gate entirely.
+	if (isPublicPath(pathname)) return undefined;
+
 	const password = process.env.AUTH_PASSWORD;
 
 	if (!password) {
