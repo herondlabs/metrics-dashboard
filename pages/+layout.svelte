@@ -5,7 +5,8 @@
 	import { page } from '$app/stores';
 	export let data;
 
-	// Nav links shown in the header. VC page is intentionally excluded.
+	// Nav links shown in the header. /snapshot is intentionally excluded
+	// from the menu (the page itself also opts out via `hide_topnav: true`).
 	const navLinks = [
 		{ href: '/', label: 'Browser' },
 		{ href: '/wallet', label: 'Wallet' }
@@ -17,6 +18,26 @@
 		const p = $page.url.pathname || '/';
 		return p.length > 1 && p.endsWith('/') ? p.slice(0, -1) : p;
 	})();
+
+	// Pages may opt out of the top nav with `hide_topnav: true` in frontmatter.
+	// We rebuild a {route → frontmatter} lookup from the pages manifest, the
+	// same pattern Evidence's own layout uses for `hide_sidebar` etc.
+	function buildFrontMatterMap(tree) {
+		const map = new Map();
+		function walk(node, prefix) {
+			const href = node?.href || prefix;
+			if (node?.isPage) map.set(decodeURI(href || '/'), node.frontMatter);
+			if (node?.children) {
+				for (const [key, child] of Object.entries(node.children)) {
+					walk(child, `${href}/${key}`);
+				}
+			}
+		}
+		if (tree) walk(tree, '');
+		return map;
+	}
+	$: frontMatterMap = buildFrontMatterMap(data?.pagesManifest);
+	$: hideTopNav = !!frontMatterMap.get($page.route.id)?.hide_topnav;
 </script>
 
 <EvidenceDefaultLayout
@@ -28,18 +49,20 @@
 	hideBreadcrumbs={true}
 >
 	<div slot="content">
-		<nav class="herond-topnav">
-			{#each navLinks as link}
-				<a
-					href={link.href}
-					class="herond-topnav-link"
-					class:active={currentPath === link.href}
-					data-sveltekit-preload-data="hover"
-				>
-					{link.label}
-				</a>
-			{/each}
-		</nav>
+		{#if !hideTopNav}
+			<nav class="herond-topnav">
+				{#each navLinks as link}
+					<a
+						href={link.href}
+						class="herond-topnav-link"
+						class:active={currentPath === link.href}
+						data-sveltekit-preload-data="hover"
+					>
+						{link.label}
+					</a>
+				{/each}
+			</nav>
+		{/if}
 		<slot />
 	</div>
 </EvidenceDefaultLayout>

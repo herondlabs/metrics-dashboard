@@ -1,8 +1,9 @@
 ---
-title: Herond — Investor Snapshot
+title: Herond — Metrics Snapshot
 sidebar_position: 2
 max_width: 1100
 hide_title: false
+hide_topnav: true
 ---
 
 <!--

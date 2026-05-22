@@ -17,10 +17,10 @@ export const config = {
 };
 
 // Paths exempt from Basic Auth — accessible without password.
-// `/vc` là investor-facing snapshot, public-by-design để link gửi cho VC
-// không cần credential. Match cả `/vc/`, `/vc.html` và `/vc/sub/page` nếu sau
-// này có sub-route.
-const PUBLIC_PATH_PREFIXES = ['/vc'];
+// `/snapshot` là public-facing metrics snapshot, public-by-design để link gửi
+// cho investor / partner / press không cần credential. Match cả `/snapshot/`,
+// `/snapshot.html` và `/snapshot/sub/page` nếu sau này có sub-route.
+const PUBLIC_PATH_PREFIXES = ['/snapshot'];
 
 function isPublicPath(pathname) {
 	return PUBLIC_PATH_PREFIXES.some(
