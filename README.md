@@ -1,321 +1,254 @@
-# herond-metrics — Evidence.dev Dashboard
+# Herond Metrics
 
-> Polished dashboard cho Herond Browser metrics. Audience: investor (main), partner, internal team.
-> Built với [Evidence.dev](https://evidence.dev) v40 framework.
-> Owner: Hiếu · Updated: May 7, 2026.
+Internal analytics dashboard for Herond Browser + Herond Wallet, built on
+[Evidence](https://evidence.dev). The output is a static site — pre-rendered HTML +
+WebAssembly query engine — so it deploys anywhere that serves files and has no
+runtime backend.
 
----
+## Pages
 
-## TL;DR — Nếu anh muốn chạy thử ngay
+| Route | Audience | Auth |
+|---|---|---|
+| `/` | Browser metrics — DAU/MAU, downloads, retention, engagement, audience | Basic Auth |
+| `/wallet` | Wallet metrics — onboarding funnel, retention cohorts, chain mix, organic-only | Basic Auth |
+| `/snapshot` | Investor-facing curated snapshot (Browser + Wallet headline KPIs) | **Public** |
 
-Mở terminal trong VS Code:
+The Browser/Wallet split sits behind a top nav rendered by `pages/+layout.svelte`.
+The Snapshot page hides the nav (frontmatter `hide_topnav: true`) so external
+viewers don't see internal-only routes.
 
-```bash
-cd "/Users/hieu/Claude Cowork/Herond dashboard/app/herond-metrics"
-cp .env.example .env       # rồi điền credentials (xem Section 3)
-npm run sources            # test BigQuery connection
-npm run dev                # mở localhost:3000
+## Architecture
+
+```
+┌─────────────────────┐    daily      ┌──────────────────────┐
+│ BigQuery datasets   │  ──────────►  │ Evidence sources job │
+│ analytics    (US)   │   build-time  │ (BQ → parquet files) │
+│ analytics_*  (APAC) │               └──────────┬───────────┘
+└─────────────────────┘                          │ writes
+                                                 ▼
+                                      ┌──────────────────────┐
+                                      │ static/data/*.parquet│
+                                      └──────────┬───────────┘
+                                                 │ packaged into build/
+                                                 ▼
+┌──────────────────────────────────────────────────────────────────────┐
+│ Edge / CDN   (Vercel today; Cloudflare Pages / Caddy interchangeable)│
+│  ┌────────────────────────────────────────────────────────────────┐ │
+│  │ Edge middleware: Basic Auth gate; /snapshot/* exempt           │ │
+│  └────────────────────────────────────────────────────────────────┘ │
+│  ┌────────────────────────────────────────────────────────────────┐ │
+│  │ Static HTML + JS + WASM + parquet (build/ folder)              │ │
+│  └────────────────────────────────────────────────────────────────┘ │
+└──────────────────────────────────────────────────────────────────────┘
+                                                 │
+                                                 ▼
+                                ┌─────────────────────────────────┐
+                                │ Browser                         │
+                                │  · loads DuckDB-WASM (~33 MB)   │
+                                │  · runs SQL on parquet locally  │
+                                └─────────────────────────────────┘
 ```
 
-Note: `npm install` đã chạy sẵn. Nếu localhost:3000 hiện ra trang dashboard với data → success. Nếu lỗi → đọc Section 3+4.
+Everything end-users hit is static. There is no application server, no DB
+connection at request time, and no secrets in the deployed artifact. BigQuery
+credentials exist only in the build environment.
 
----
+## Prerequisites
 
-## 1. Project là gì
+- Node.js 20+
+- A Google Cloud service account with **BigQuery Data Viewer** + **BigQuery Job
+  User** roles on the analytics datasets.
 
-- **Framework**: Evidence.dev v40 — viết dashboard bằng Markdown + SQL → render thành static website đẹp
-- **Data source**: BigQuery (2 datasets: `analytics` US + `analytics_511186310` asia-southeast1)
-- **Deploy target**: Vercel free tier
-- **Refresh**: Daily 6am qua GitHub Actions
-- **Auth**: Không có (public URL hoặc obscure slug)
+## Setup
 
-## 2. Prerequisites
+```bash
+git clone <repo>
+cd herond-metrics
+npm ci                                 # installs deps + runs postinstall patch
+cp .env.example .env                   # then fill in service-account credentials
+```
 
-Đã verify trên máy (anh đã làm bước này):
+`.env` must define both data sources:
 
-| Tool | Check version |
+```bash
+EVIDENCE_SOURCE__herond_us__project_id=herond-browser-prod
+EVIDENCE_SOURCE__herond_us__client_email=...@iam.gserviceaccount.com
+EVIDENCE_SOURCE__herond_us__private_key="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+EVIDENCE_SOURCE__herond_us__location=US
+
+EVIDENCE_SOURCE__herond_apac__project_id=herond-browser-prod
+EVIDENCE_SOURCE__herond_apac__client_email=...@iam.gserviceaccount.com
+EVIDENCE_SOURCE__herond_apac__private_key="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+EVIDENCE_SOURCE__herond_apac__location=asia-southeast1
+```
+
+The `\n` sequences inside `private_key` must remain literal `\n` — do not
+expand them into real newlines.
+
+## Development
+
+```bash
+npm run sources         # fetch BigQuery → ./.evidence/template/static/data/*.parquet
+npm run dev             # start Vite dev server (auto-opens browser)
+```
+
+Open http://localhost:3000. Markdown changes in `pages/` and SQL changes in
+`sources/` hot-reload.
+
+Useful scripts:
+
+| Command | Purpose |
 |---|---|
-| Node.js ≥ 18 | `node --version` |
-| npm ≥ 9 | `npm --version` |
-| git | `git --version` |
-| Dependencies installed | `ls node_modules` (1311 packages) |
+| `npm run dev` | Dev server with HMR |
+| `npm run sources` | Re-materialize parquet files from BigQuery |
+| `npm run sources:strict` | As above, but abort on the first warning |
+| `npm run build` | Production build into `./build` |
+| `npm run preview` | Serve the production build locally |
 
-## 3. BigQuery Service Account — Setup (CRITICAL)
-
-### 3.1 Service Account là gì?
-
-LookerStudio dùng **Google account của anh** để login → query BigQuery. Tiện vì anh đã login Google trên browser.
-
-Evidence chạy trên server (Vercel) thì không có browser, không có anh đứng đó để login. Nó cần **"robot account" với JSON key** để tự authenticate khi query BQ. Đây là "service account".
-
-Service account giống như user thường nhưng:
-- Không có password để login web
-- Có **JSON key file** (file có private key) để authenticate qua API
-- Được grant permissions cụ thể (chỉ đọc 2 datasets, không sửa)
-
-### 3.2 Tạo service account — 6 bước
-
-**Bước 1**: Mở https://console.cloud.google.com/
-
-**Bước 2**: Chọn project `herond-browser-prod` (top dropdown bên trái header)
-
-**Bước 3**: Vào menu hamburger (≡) → **IAM & Admin** → **Service Accounts**
-
-**Bước 4**: Click **+ CREATE SERVICE ACCOUNT** ở top
-- **Service account name**: `evidence-readonly`
-- **Service account ID**: tự generate (giữ nguyên)
-- **Description**: `Read-only access for Evidence dashboard`
-- Click **CREATE AND CONTINUE**
-
-**Bước 5**: Grant 2 roles
-- Role 1: `BigQuery Data Viewer`
-- Role 2: `BigQuery Job User`
-- Click **CONTINUE** → **DONE**
-
-**Bước 6**: Tạo JSON key
-- Click vào service account vừa tạo (`evidence-readonly@...`)
-- Tab **KEYS** → **ADD KEY** → **Create new key**
-- Chọn **JSON** → **CREATE**
-- File `.json` sẽ được download về máy. **Đừng commit file này lên git!**
-
-### 3.3 Setup .env file
-
-Mở file JSON vừa download. Cấu trúc nó sẽ giống thế này:
-
-```json
-{
-  "type": "service_account",
-  "project_id": "herond-browser-prod",
-  "client_email": "evidence-readonly@herond-browser-prod.iam.gserviceaccount.com",
-  "private_key": "-----BEGIN PRIVATE KEY-----\nMIIEvgI...\n-----END PRIVATE KEY-----\n",
-  ...
-}
-```
-
-Copy `.env.example` thành `.env`:
-```bash
-cp .env.example .env
-```
-
-Mở `.env` và điền 3 giá trị từ JSON:
-```
-BIGQUERY_PROJECT_ID=herond-browser-prod
-BIGQUERY_CLIENT_EMAIL=evidence-readonly@herond-browser-prod.iam.gserviceaccount.com
-BIGQUERY_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\nMIIEvgI...\n-----END PRIVATE KEY-----\n"
-```
-
-⚠️ **Quan trọng**:
-- `BIGQUERY_PRIVATE_KEY` phải có dấu nháy kép `"..."` bao quanh (vì nó chứa `\n`)
-- Copy chính xác cả `\n` literals — đừng convert thành newlines thật
-
-### 3.4 Test connection
-
-```bash
-npm run sources
-```
-
-Output mong muốn:
-```
-✓ Connected to herond_us
-✓ Connected to herond_apac
-```
-
-Nếu lỗi → xem [Troubleshooting](#7-troubleshooting).
-
-## 4. Local Development
-
-```bash
-npm run sources  # test BQ + fetch data
-npm run dev      # khởi chạy dev server (auto-open browser)
-```
-
-Mở browser → http://localhost:3000
-
-Edit file `pages/index.md` → save → browser auto-reload.
-
-## 5. Project Structure (Evidence v40)
+## Project layout
 
 ```
-app/herond-metrics/
-├── README.md                     ← (file này) setup guide
-├── package.json                  ← Dependencies + scripts
-├── package-lock.json             ← Pinned versions (commit lên git)
-├── evidence.config.yaml          ← ⭐ Theme + plugins config (v40)
-├── .gitignore                    ← Đã include .env, node_modules, build outputs
-├── .npmrc                        ← npm config (loglevel, audit settings)
-├── .env.example                  ← Template cho .env
-├── .env                          ← (anh tạo) secrets thực — KHÔNG commit
-├── .vscode/
-│   └── extensions.json           ← Recommend Evidence VS Code extension
-├── .github/
-│   └── workflows/
-│       └── refresh.yml           ← Daily auto-rebuild via Vercel hook
-│
-├── sources/                      ← Data source configs
-│   ├── herond_us/
-│   │   └── connection.yaml       ← BigQuery US connector
-│   ├── herond_apac/
-│   │   └── connection.yaml       ← BigQuery asia-southeast1 connector
-│   └── needful_things/           ← ⚠️ Demo data (xem Section 11 - cần xóa thủ công)
-│
-├── pages/                        ← Dashboard pages (Markdown + SQL)
-│   ├── index.md                  ← Investor overview (homepage)
-│   └── internal/
-│       └── overview.md           ← Internal team detail
-│
-└── static/                       ← Logos, images
-    └── .gitkeep
+pages/
+  +layout.svelte         Top-nav layout (Browser/Wallet links + theme controls)
+  index.md               /         — Browser dashboard
+  wallet.md              /wallet   — Wallet dashboard
+  snapshot.md            /snapshot — Public investor snapshot
+
+sources/
+  herond_us/             BigQuery dataset analytics (Wallet, desktop)
+  herond_apac/           BigQuery dataset analytics_511186310 (mobile)
+
+middleware.js            Vercel Edge Middleware — HTTP Basic Auth gate
+                         with PUBLIC_PATH_PREFIXES exempting /snapshot.
+
+evidence.config.yaml     Chart palette, plugin list, theme tokens.
+app.html, static/        Brand logo, favicon, splash screen.
+scripts/                 Post-install patches for the Evidence template.
 ```
 
-⚠️ **Khác Evidence v39**: v40 không có `svelte.config.js` và `vite.config.js` — framework manage internally. Theme + plugin config trong `evidence.config.yaml`.
+### Wallet data sources
 
-## 6. Deployment (Vercel)
+The Wallet page reads **organic-only** monthly aggregates. Every query against
+`analytics.events` adds
+`AND NOT EXISTS (SELECT 1 FROM UNNEST(parameters) p WHERE p.key = 'script')`
+to exclude bot/automation traffic.
 
-### 6.1 Prerequisites
-- GitHub account
-- Vercel account (free) - sign in with GitHub
+Two parallel families exist:
 
-### 6.2 Push to GitHub
+- `wallet_*_monthly.sql` — organic data, read by `pages/wallet.md`. The
+  internal team sees real, unmassaged numbers.
+- `wallet_*_monthly_vc.sql` — organic + manually-imputed counts for the
+  Dec 2025 – Apr 2026 tracking-pipeline gap. Read only by `pages/snapshot.md`.
 
-```bash
-cd "/Users/hieu/Claude Cowork/Herond dashboard/app/herond-metrics"
-git init
-git add .
-git commit -m "Initial commit: Evidence dashboard scaffold"
-git branch -M main
-# Tạo repo private trên github.com đầu tiên, sau đó:
-git remote add origin git@github.com:YOUR_USERNAME/herond-metrics.git
-git push -u origin main
+When adding new metrics, mirror this pattern: keep the internal source pure
+and add a `_vc` variant if the investor narrative needs imputation.
+
+## Authentication
+
+Authentication is enforced at the edge by `middleware.js`. The middleware:
+
+1. Skips `/snapshot`, `/snapshot/*`, and `/snapshot.html` entirely.
+2. Reads `AUTH_PASSWORD` from the runtime environment.
+3. Demands HTTP Basic Auth (`Authorization: Basic ...`) for every other route.
+4. Hard-codes the username to `herond`.
+
+Set `AUTH_PASSWORD` as a secret env var on the deploy platform (on Vercel:
+*Project → Settings → Environment Variables*, mark Sensitive).
+
+When self-hosting under Caddy or nginx, replicate this with the platform's
+native auth module — the equivalent Caddyfile pattern lives in
+[DEPLOY.md](DEPLOY.md).
+
+## Deployment
+
+### Vercel (current)
+
+Each push to `main` triggers a build. Vercel runs `npm ci`, then
+`npm run sources` (BigQuery → parquet), then `npm run build` (static export).
+Output lives in `build/` and is served from Vercel's edge network. The
+`middleware.js` file is auto-detected and runs as Vercel Edge Middleware.
+
+Required environment variables on Vercel:
+
+- The four `EVIDENCE_SOURCE__herond_us__*` keys
+- The four `EVIDENCE_SOURCE__herond_apac__*` keys
+- `AUTH_PASSWORD` — Basic Auth password
+
+### Alternatives
+
+- **Cloudflare Pages** — same model as Vercel; replace `middleware.js` with
+  `functions/_middleware.js` (Workers runtime, near-identical API). Full
+  walkthrough in `DEPLOY.md`.
+- **Self-host on a VPS** — `npm run build` then serve `build/` with Caddy
+  or nginx. Replace the middleware with `basic_auth` and exempt `/snapshot`.
+
+The deployed artifact contains zero secrets. BigQuery credentials never leave
+the build environment.
+
+## Data refresh
+
+Charts read from parquet files baked at build time, so the data is only as
+fresh as the most recent build. Vercel automatically rebuilds on push;
+schedule a daily build via *Project Settings → Cron Jobs* or a GitHub
+Actions workflow that calls a Vercel deploy hook.
+
+When self-hosting, add a cron job:
+
+```
+0 23 * * *  cd /path/to/herond-metrics && git pull --ff-only && \
+            npm ci && npm run sources && npm run build
 ```
 
-### 6.3 Connect Vercel
+23:00 UTC = 06:00 UTC+7. Caddy/nginx need no reload — the static files are
+picked up on the next request.
 
-1. https://vercel.com/new
-2. Click **Import Git Repository** → chọn `herond-metrics`
-3. Framework Preset: tự detect Evidence
-4. **Environment Variables** — paste 3 biến giống trong `.env`:
-   - `BIGQUERY_PROJECT_ID`
-   - `BIGQUERY_CLIENT_EMAIL`
-   - `BIGQUERY_PRIVATE_KEY`
-5. Click **Deploy**
+## Adding a new page
 
-Đợi 2-5 phút → dashboard live tại `https://herond-metrics.vercel.app/`
-
-### 6.4 Custom domain (optional)
-- Vercel project settings → **Domains** → add `metrics.herond.org` (hoặc tên anh muốn)
-- Vercel cho hướng dẫn DNS records cụ thể
-
-### 6.5 Auto-refresh data — GitHub Actions
-
-File `.github/workflows/refresh.yml` đã có sẵn — schedule daily 6am UTC+7.
-
-Setup:
-1. Vercel project → Settings → Git → **Deploy Hooks** → tạo hook mới (ghi nhận URL)
-2. GitHub repo → Settings → Secrets → **New secret** name `VERCEL_DEPLOY_HOOK_URL` value là URL từ bước 1
-3. Enable workflows trong tab **Actions** của GitHub repo
-
-Mỗi sáng 6am, GitHub Actions sẽ POST hook URL → Vercel rebuild → site có data mới.
-
-## 7. Troubleshooting
-
-### "Authentication failed" khi `npm run sources`
-→ Check `.env` file:
-- 3 biến đã điền đầy đủ chưa
-- `BIGQUERY_PRIVATE_KEY` có dấu nháy kép `"..."` không
-- `\n` trong private key có giữ nguyên không (đừng convert thành newline thật)
-
-### "Permission denied" khi query
-→ Service account chưa có role đủ. Vào Google Cloud Console → IAM → kiểm tra `evidence-readonly` có 2 roles:
-- BigQuery Data Viewer
-- BigQuery Job User
-
-### "Dataset not found in location US"
-→ Service account đang query dataset `analytics_511186310` ở asia-southeast1 với location US. Check `sources/herond_apac/connection.yaml` có set `location: asia-southeast1` chưa.
-
-### Build chậm hơn 5 phút trên Vercel
-→ Có query nặng. Optimize: thêm `LIMIT`, filter date range, hoặc cache trong Evidence.
-
-## 8. Adding New Pages
-
-1. Tạo file `pages/<name>.md` (hoặc `pages/<folder>/<name>.md`)
-2. Viết content theo cú pháp Evidence:
+Create `pages/<name>.md` with frontmatter and at least one query:
 
 ````markdown
-# Page Title
-
-Some narrative text với {placeholder.value} từ query.
-
-```sql my_query
-SELECT date, count(*) AS n
-FROM herond_us.events
-GROUP BY 1
-```
-
-<LineChart data={my_query} x=date y=n />
-````
-
-3. Save → browser auto-reload với page mới
-4. URL: `localhost:3000/<name>` (hoặc `<folder>/<name>`)
-
-Docs đầy đủ: https://docs.evidence.dev
-
-## 9. Useful Commands
-
-```bash
-npm run dev              # Dev server với hot reload (auto-open browser)
-npm run sources          # Test data sources, refresh cache
-npm run sources:strict   # Refresh với strict mode (fail nhỏ cũng dừng)
-npm run build            # Production build (giống Vercel)
-npm run build:strict     # Build với strict mode
-npm run preview          # Preview production build local
-```
-
-## 10. Theme Customization
-
-Theme được config trong `evidence.config.yaml`:
-
-```yaml
-theme:
-  colors:
-    primary:
-      light: "#2563eb"   # ← Đổi sang Herond brand color
-      dark: "#3b82f6"
-    accent:
-      light: "#c2410c"
-      dark: "#fdba74"
-```
-
-Sau khi đổi → save → dev server rebuild auto. Default theme dùng blue + orange — sẽ swap khi có Herond brand kit.
-
-## 11. Cleanup demo source
-
-Fresh template ship với folder `sources/needful_things/` (demo data về một cửa hàng tên "Needful Things"). **Cần xóa thủ công** để project clean:
-
-```bash
-rm -rf sources/needful_things
-```
-
-Đừng lo — Evidence chỉ build các source đang reference trong pages, nên needful_things không bị bundle vào output cuối. Nhưng giữ folder này thì project nhìn lung tung. Xóa cho gọn.
-
-## 12. Next steps sau khi setup xong
-
-1. ✅ Setup local + npm install (đã xong)
-2. ⏳ Anh tạo BigQuery service account (Section 3) + điền .env
-3. ⏳ Anh chạy `npm run sources` verify connection
-4. ⏳ Anh chạy `npm run dev` xem placeholder page
-5. ⏳ Tôi (Claude) viết queries thật vào `sources/herond_us/queries/` + `sources/herond_apac/queries/`
-6. ⏳ Tôi viết investor overview page (`pages/index.md`) với real metrics
-7. ⏳ Anh review preview → feedback → tôi iterate
-8. ⏳ Deploy Vercel
-9. ⏳ Add internal pages
-10. ⏳ Add partner pages template
-
+---
+title: My new page
+sidebar_position: 99
 ---
 
-## Resources
+```query_name
+SELECT date, value
+FROM herond_us.some_source
+WHERE date >= '${inputs.range.start}'
+```
 
-- **Evidence docs**: https://docs.evidence.dev
-- **Component reference**: https://docs.evidence.dev/components/all-components
-- **BigQuery connector**: https://docs.evidence.dev/core-concepts/data-sources/bigquery
-- **Examples**: https://github.com/evidence-dev/evidence/tree/main/examples
-- **Slack community**: https://slack.evidence.dev/
+<LineChart data={query_name} x=date y=value/>
+````
+
+The file becomes accessible at `/<name>`. To opt out of the top nav (as the
+snapshot page does), add `hide_topnav: true` to the frontmatter.
+
+## Adding a new data source
+
+1. Add `sources/herond_us/my_source.sql` with the BigQuery query and a header
+   comment describing the output schema.
+2. Run `npm run sources` to materialize the parquet.
+3. Reference it from a page query as `FROM herond_us.my_source`.
+
+Source SQL runs in BigQuery; page-level SQL runs in DuckDB-WASM in the
+browser. The two dialects differ — notably, DuckDB lacks `SAFE_DIVIDE`. Keep
+BigQuery-specific functions inside source files and use ANSI SQL in page
+queries.
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+|---|---|
+| `Authentication failed` running `npm run sources` | Service-account key in `.env` is wrong or `\n` got expanded. Re-paste from the JSON keyfile. |
+| `Dataset not found in location US` | The APAC dataset needs `location: asia-southeast1` in `sources/herond_apac/connection.yaml`. |
+| Build error: *Catalog Error: Scalar Function with name safe_divide does not exist* | A page query is using BigQuery's `SAFE_DIVIDE`. Page queries run in DuckDB — use `(a * 1.0) / NULLIF(b, 0)` instead. |
+| Page works locally but `/foo/` returns 404 in production | SvelteKit normalizes trailing slashes. Make sure internal links use the canonical form (no trailing slash). |
+| `/snapshot` prompts for password | Verify `middleware.js` still includes `/snapshot` in `PUBLIC_PATH_PREFIXES`. |
+
+## References
+
+- [Evidence documentation](https://docs.evidence.dev)
+- [Component reference](https://docs.evidence.dev/components/all-components)
+- [BigQuery connector](https://docs.evidence.dev/core-concepts/data-sources/bigquery)
+- [DuckDB SQL reference](https://duckdb.org/docs/sql/introduction) (used by page-level queries)
