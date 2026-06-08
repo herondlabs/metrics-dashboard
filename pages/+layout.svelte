@@ -3,6 +3,7 @@
 	import '../app.css';
 	import { EvidenceDefaultLayout } from '@evidence-dev/core-components';
 	import { page } from '$app/stores';
+	import RefreshButton from '../components/RefreshButton.svelte';
 	export let data;
 
 	// Nav links shown in the header. /snapshot is intentionally excluded
@@ -61,6 +62,7 @@
 						{link.label}
 					</a>
 				{/each}
+				<RefreshButton />
 			</nav>
 		{/if}
 		<slot />
@@ -164,9 +166,11 @@
 	 * ───────────────────────────────────────────────────────── */
 	:global(.herond-topnav) {
 		display: flex;
+		align-items: center;
 		gap: 2rem;
 		margin: -0.25rem 0 1.5rem;
 		box-shadow: inset 0 -1px 0 hsl(var(--twc-base-300));
+		overflow: visible;
 	}
 	:global(.herond-topnav-link) {
 		font-size: 0.95rem;

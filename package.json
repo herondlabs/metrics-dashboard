@@ -4,7 +4,7 @@
   "description": "Polished investor + internal dashboard for Herond Browser",
   "private": true,
   "scripts": {
-    "build": "evidence build",
+    "build": "node scripts/write-build-info.mjs && evidence build",
     "build:strict": "evidence build:strict",
     "dev": "evidence dev --open /",
     "test": "evidence build",

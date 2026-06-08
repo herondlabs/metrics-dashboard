@@ -4,6 +4,7 @@ build
 node_modules
 .DS_Store
 static/data
+static/build-info.json
 *.options.yaml
 .vscode/settings.json
 .env
