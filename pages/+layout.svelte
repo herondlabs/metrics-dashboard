@@ -3,6 +3,7 @@
 	import '../app.css';
 	import { EvidenceDefaultLayout } from '@evidence-dev/core-components';
 	import { page } from '$app/stores';
+	import RefreshBanner from '../components/RefreshBanner.svelte';
 	export let data;
 
 	// Nav links shown in the header. /snapshot is intentionally excluded
@@ -50,6 +51,7 @@
 >
 	<div slot="content">
 		{#if !hideTopNav}
+			<RefreshBanner />
 			<nav class="herond-topnav">
 				{#each navLinks as link}
 					<a
