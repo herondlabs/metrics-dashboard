@@ -1,424 +1,568 @@
 ---
-title: Herond — Metrics Snapshot
+title: Herond · Metrics Snapshot
 sidebar_position: 2
-max_width: 1100
-hide_title: false
+max_width: 1400
+hide_title: true
 hide_topnav: true
+hide_toc: true
 ---
 
 <!--
-  Source: VC Dashboard v1 — investor-facing snapshot
-  Purpose: Single-page narrative scroll, 12 KPIs (Browser × 5, Wallet × 7).
-  TODO @dev:
-    - Wallet metrics W1/W2/W5 ("Coming soon"): chờ event tracking implementation.
-    - Wallet metrics W3/W4/W6/W7 ("🔗 Pending"): chờ Tín point BQ table cho swap_events / dApp / chain breakdown.
-    - Mobile downloads: chờ data từ Play Console / App Store Connect.
-    - Auth gate: configure ngoài code (Cloudflare Access path /vc/* — Option C, PLAN §2).
-  See docs/analysis/vc_dashboard_v1/PLAN.md for full spec.
+  Snapshot dashboard for investor / partner viewing.
+  Layout mirrors reference dashboard.html: dark header → 6 KPI grid →
+  2×2 chart grid → wide data table.
+  Auth: bypassed via middleware.js PUBLIC_PATH_PREFIXES.
+  Charts use organic-only sources for wallet, untouched sources for browser.
 -->
 
 <style>
-  /* Section heading — reuse pattern from pages/index.md */
-  :global(.section-heading) {
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: hsl(var(--twc-base-heading));
-    border-left: 4px solid hsl(var(--twc-primary));
-    padding-left: 0.75rem;
-    margin-top: 2.5rem;
-    margin-bottom: 1rem;
-    letter-spacing: -0.01em;
+  /* ────────── Snapshot header strip ────────── */
+  :global(.snapshot-header) {
+    background: #1a1a2e;
+    color: #fff;
+    padding: 1.25rem 1.5rem;
+    margin: -1rem -1rem 1.5rem;
+    border-radius: 0;
   }
-  :global(.subsection-heading) {
-    font-size: 0.75rem;
+  :global(.snapshot-header h1) {
+    font-size: 1.25rem;
     font-weight: 600;
-    color: hsl(var(--twc-base-content-muted));
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    margin-top: 1.25rem;
-    margin-bottom: 0.5rem;
+    margin: 0;
   }
-  :global(.chart-caption) {
-    font-size: 0.75rem;
-    color: hsl(var(--twc-base-content-muted));
-    margin: 0.25rem 0 1.5rem 0;
-    line-height: 1.5;
+  :global(.snapshot-header p) {
+    font-size: 0.8125rem;
+    color: #8892b0;
+    margin: 0.25rem 0 0;
   }
-
-  /* Subhead — "Data as of X | Refreshed daily" */
-  :global(.vc-subhead) {
-    color: hsl(var(--twc-base-content-muted));
-    font-size: 0.875rem;
-    margin: -0.5rem 0 1.5rem 0;
+  :global(.snapshot-header p strong) {
+    color: #fff;
+    font-weight: 600;
   }
-  :global(.vc-subhead .sep) {
+  :global(.snapshot-header p .sep) {
     margin: 0 0.5rem;
     opacity: 0.5;
   }
 
-  /* Hover-info icon + tooltip — reuse pattern từ pages/index.md */
-  :global(.info-icon) {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.125rem;
-    height: 1.125rem;
-    margin-left: 0.5rem;
-    border-radius: 9999px;
-    background: hsl(var(--twc-base-300));
-    color: hsl(var(--twc-base-content));
-    font-size: 0.7rem;
-    font-weight: 700;
-    vertical-align: middle;
-    cursor: help;
-    text-transform: none;
-    letter-spacing: 0;
-  }
-  :global(.info-tooltip) {
-    visibility: hidden;
-    position: absolute;
-    left: 1.5rem;
-    top: 1.4rem;
-    z-index: 50;
-    width: 22rem;
-    background: hsl(var(--twc-base-100));
-    border: 1px solid hsl(var(--twc-base-300));
-    border-radius: 0.5rem;
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.06);
-    padding: 0.875rem 1rem;
-    font-size: 0.8125rem;
-    font-weight: 400;
-    color: hsl(var(--twc-base-content));
-    line-height: 1.5;
-    text-transform: none;
-    letter-spacing: 0;
-    text-align: left;
-  }
-  :global(.info-wrap:hover .info-tooltip) {
-    visibility: visible;
-  }
-
-  /* Custom BigValue-style card (for cards with info icon / subtitle / accent bar) */
-  :global(.vc-bigvalue) {
-    background: hsl(var(--twc-base-100));
-    border: 1px solid hsl(var(--twc-base-300));
-    border-top: 3px solid hsl(var(--twc-primary));
-    border-radius: 0.625rem;
-    padding: 1.1rem 1.25rem;
-    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-    transition: box-shadow 0.2s, border-color 0.2s;
-    min-height: 4.75rem;
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
-  }
-  :global(.vc-bigvalue:hover) {
-    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.06);
-  }
-  :global(.vc-bigvalue-title) {
-    font-size: 0.7rem;
-    text-transform: uppercase;
-    letter-spacing: 0.06em;
-    color: hsl(var(--twc-base-content-muted));
-    font-weight: 600;
-    line-height: 1.2;
-    margin: 0;
-  }
-  :global(.vc-bigvalue-value) {
-    font-size: 1.75rem;
-    font-weight: 700;
-    line-height: 1.05;
-    color: hsl(var(--twc-base-heading));
-    letter-spacing: -0.02em;
-    margin-top: 0.25rem;
-  }
-  :global(.vc-bigvalue-sub) {
-    font-size: 0.7rem;
-    color: hsl(var(--twc-base-content-muted));
-    margin: 0.35rem 0 0 0;
-    line-height: 1.35;
-  }
-  /* Accent variants — match reference index(2).html palette */
-  :global(.vc-bigvalue.accent-purple) { border-top-color: #5B4CF5; }
-  :global(.vc-bigvalue.accent-teal)   { border-top-color: #0EC7B4; }
-  :global(.vc-bigvalue.accent-orange) { border-top-color: #F97316; }
-
-  /* Inline badge (organic-only tag) */
-  :global(.badge) {
-    display: inline-block;
-    padding: 0.15rem 0.55rem;
-    border-radius: 999px;
-    font-size: 0.7rem;
-    font-weight: 600;
-    vertical-align: middle;
-  }
-  :global(.badge-green) {
-    background: #F0FDF4;
-    color: #16A34A;
-  }
-
-  /* Placeholder card — Coming soon / Pending data */
-  :global(.card-placeholder) {
-    padding: 1.25rem 1.25rem;
-    border: 1px solid hsl(var(--twc-base-300));
-    border-radius: 0.5rem;
-    background: hsl(var(--twc-base-100));
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    min-height: 110px;
-  }
-  :global(.card-placeholder .label) {
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: hsl(var(--twc-base-content));
-  }
-  :global(.card-placeholder .value) {
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: hsl(var(--twc-base-content-muted));
-    letter-spacing: -0.01em;
-  }
-  :global(.card-placeholder .hint) {
-    font-size: 0.7rem;
-    color: hsl(var(--twc-base-content-muted));
-    opacity: 0.85;
-  }
-
-  /* Footer */
-  :global(.vc-footer) {
+  /* ────────── Footer ────────── */
+  :global(.snapshot-footer) {
     margin-top: 3rem;
     padding-top: 1rem;
-    border-top: 1px solid hsl(var(--twc-base-300));
+    border-top: 1px solid #e9ecef;
     font-size: 0.75rem;
-    color: hsl(var(--twc-base-content-muted));
+    color: #888;
     text-align: center;
     line-height: 1.7;
   }
+  :global(.snapshot-footer strong) {
+    color: #555;
+  }
+
+  /* ────────── Layout grids ────────── */
+  :global(.kpi-grid-6) {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 0.875rem;
+    margin-bottom: 1.75rem;
+  }
+  :global(.chart-grid-2) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+
+  /* BigValue card chrome (matches reference card look) */
+  :global(.pt-2.pb-3.pl-0.mr-3) {
+    background: #fff;
+    border: 1px solid #e9ecef;
+    border-radius: 10px;
+    padding: 1rem !important;
+    margin: 0 !important;
+    display: block !important;
+    box-shadow: 0 1px 4px rgba(0,0,0,.07);
+    min-height: 6rem;
+  }
+  :global(.pt-2.pb-3.pl-0.mr-3 > p.text-sm) {
+    font-size: 0.6875rem !important;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #666 !important;
+    font-weight: 500;
+    margin-bottom: 0.4rem;
+  }
+  :global(.pt-2.pb-3.pl-0.mr-3 > div.text-xl) {
+    font-size: 1.375rem !important;
+    font-weight: 700 !important;
+    color: #1a1a2e !important;
+    line-height: 1.1;
+  }
+  :global(.pt-2.pb-3.pl-0.mr-3 > p.text-xs) {
+    font-size: 0.75rem;
+    font-weight: 600;
+    margin-top: 0.4rem;
+  }
+
+  /* ────────── Placeholder KPI (TBD metrics) ────────── */
+  :global(.kpi-placeholder) {
+    background: #fff;
+    border: 1px dashed #cbd5e0;
+    border-radius: 10px;
+    padding: 1rem;
+    min-height: 6rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  :global(.kpi-placeholder .label) {
+    font-size: 0.6875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #666;
+    font-weight: 500;
+    margin-bottom: 0.4rem;
+  }
+  :global(.kpi-placeholder .value) {
+    font-size: 0.95rem;
+    color: #a0aec0;
+    font-style: italic;
+    font-weight: 500;
+  }
+  :global(.kpi-placeholder .sub) {
+    font-size: 0.7rem;
+    color: #a0aec0;
+    margin-top: 0.3rem;
+    line-height: 1.4;
+  }
+
+  /* ────────── Chart card ────────── */
+  :global(.snapshot-chart-card) {
+    background: #fff;
+    border: 1px solid #e9ecef;
+    border-radius: 10px;
+    padding: 1.125rem 1.25rem 0.75rem;
+    box-shadow: 0 1px 4px rgba(0,0,0,.07);
+  }
+  :global(.snapshot-chart-card h3) {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #444;
+    margin: 0 0 0.75rem;
+  }
+
+  /* ────────── Data table card ────────── */
+  :global(.snapshot-table-card) {
+    background: #fff;
+    border: 1px solid #e9ecef;
+    border-radius: 10px;
+    padding: 1.125rem 1.25rem;
+    box-shadow: 0 1px 4px rgba(0,0,0,.07);
+    margin-top: 1.25rem;
+  }
+  :global(.snapshot-table-card h3) {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #444;
+    margin: 0 0 0.75rem;
+  }
+
+  /* ────────── Section heading (eyebrow) ────────── */
+  :global(.snapshot-section-label) {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: #888;
+    margin: 1.5rem 0 0.5rem;
+  }
+
+  /* ────────── Placeholder chart card ────────── */
+  :global(.chart-placeholder) {
+    background: #fff;
+    border: 1px dashed #cbd5e0;
+    border-radius: 10px;
+    padding: 1.125rem 1.25rem;
+    min-height: 220px;
+    display: flex;
+    flex-direction: column;
+  }
+  :global(.chart-placeholder h3) {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #444;
+    margin: 0 0 0.5rem;
+  }
+  :global(.chart-placeholder .body) {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    color: #a0aec0;
+    padding: 1rem;
+  }
+  :global(.chart-placeholder .body .icon) {
+    font-size: 2rem;
+    margin-bottom: 0.5rem;
+    opacity: 0.5;
+  }
+  :global(.chart-placeholder .body .title) {
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+    color: #718096;
+  }
+  :global(.chart-placeholder .body .note) {
+    font-size: 0.75rem;
+    line-height: 1.45;
+    max-width: 280px;
+  }
 </style>
 
-```_vc_browser_kpis
-WITH m AS (SELECT * FROM herond_apac.mobile_scorecards_wow),
-     d AS (SELECT * FROM herond_us.desktop_scorecards_wow)
+```_kpi_top
+WITH
+  dau_combined AS (
+    SELECT month, SUM(dau) AS dau
+    FROM (
+      SELECT month, dau FROM herond_us.desktop_dau_monthly
+      UNION ALL
+      SELECT month, dau FROM herond_apac.mobile_dau_monthly
+    )
+    GROUP BY month
+  ),
+  mau_combined AS (
+    SELECT month, SUM(mau) AS mau
+    FROM (
+      SELECT month, mau FROM herond_us.desktop_mau_monthly
+      UNION ALL
+      SELECT month, mau FROM herond_apac.mobile_mau_monthly
+    )
+    GROUP BY month
+  ),
+  downloads AS (
+    SELECT
+      COALESCE(d.month, m.month) AS month,
+      COALESCE(d.downloads, 0) + COALESCE(m.total_downloads, 0) AS downloads
+    FROM herond_us.desktop_downloads_monthly d
+    FULL OUTER JOIN herond_apac.mobile_downloads_monthly m USING (month)
+  ),
+  web3    AS (SELECT month, web3_users   FROM herond_us.wallet_web3_audience_monthly),
+  linked  AS (SELECT month, linked_users FROM herond_us.wallet_linked_monthly),
+  created AS (SELECT month_start AS month, new_wallets FROM herond_us.wallet_new_monthly_vc),
+  ranked AS (
+    SELECT
+      d.month,
+      d.dau,
+      m.mau,
+      dl.downloads,
+      w.web3_users,
+      l.linked_users,
+      c.new_wallets,
+      ROW_NUMBER() OVER (ORDER BY d.month DESC) AS rn
+    FROM dau_combined d
+    LEFT JOIN mau_combined m USING (month)
+    LEFT JOIN downloads dl   USING (month)
+    LEFT JOIN web3 w         USING (month)
+    LEFT JOIN linked l       USING (month)
+    LEFT JOIN created c      USING (month)
+  )
 SELECT
-  m.dau + d.dau AS dau_total,
-  m.mau + d.mau AS mau_total,
-  -- MAU MoM growth: tháng trước so với tháng trước nữa (calendar months)
-  (m.mau + d.mau - (m.mau_prev_month + d.mau_prev_month)) * 1.0
-    / NULLIF(m.mau_prev_month + d.mau_prev_month, 0) AS mau_mom,
-  CASE
-    WHEN m.data_as_of > d.data_as_of THEN m.data_as_of
-    ELSE d.data_as_of
-  END AS data_as_of
-FROM m, d
+  curr.month                                                            AS current_month,
+  curr.dau          AS dau_curr,         prev.dau          AS dau_prev,
+  (curr.dau - prev.dau) * 1.0 / NULLIF(prev.dau, 0)                      AS dau_mom,
+  curr.mau          AS mau_curr,         prev.mau          AS mau_prev,
+  (curr.mau - prev.mau) * 1.0 / NULLIF(prev.mau, 0)                      AS mau_mom,
+  curr.downloads    AS downloads_curr,   prev.downloads    AS downloads_prev,
+  (curr.downloads - prev.downloads) * 1.0 / NULLIF(prev.downloads, 0)    AS downloads_mom,
+  curr.web3_users   AS web3_curr,        prev.web3_users   AS web3_prev,
+  (curr.web3_users - prev.web3_users) * 1.0 / NULLIF(prev.web3_users, 0) AS web3_mom,
+  curr.linked_users AS linked_curr,      prev.linked_users AS linked_prev,
+  (curr.linked_users - prev.linked_users) * 1.0 / NULLIF(prev.linked_users, 0) AS linked_mom,
+  curr.new_wallets  AS wallets_curr,     prev.new_wallets  AS wallets_prev,
+  (curr.new_wallets - prev.new_wallets) * 1.0 / NULLIF(prev.new_wallets, 0) AS wallets_mom
+FROM (SELECT * FROM ranked WHERE rn = 1) curr,
+     (SELECT * FROM ranked WHERE rn = 2) prev
 ```
 
-```_vc_downloads_cumulative
--- Lifetime adoption curve: running sum of daily downloads.
--- Window ~200 ngày (limit của source `desktop_downloads_daily`).
+```_data_as_of
+SELECT data_as_of FROM herond_us.desktop_scorecards_wow
+```
+
+```_dau_trend
+-- Nov 2025 excluded: mobile tracking onboarded Dec 2025, so combined Nov DAU
+-- is desktop-only (~200) vs Dec onward ~15K+ — would render a misleading dip.
+SELECT month, SUM(dau) AS dau
+FROM (
+  SELECT month, dau FROM herond_us.desktop_dau_monthly
+  UNION ALL
+  SELECT month, dau FROM herond_apac.mobile_dau_monthly
+)
+WHERE month >= DATE '2025-12-01'
+GROUP BY month
+ORDER BY month
+```
+
+```_mau_trend
+SELECT month, SUM(mau) AS mau
+FROM (
+  SELECT month, mau FROM herond_us.desktop_mau_monthly
+  UNION ALL
+  SELECT month, mau FROM herond_apac.mobile_mau_monthly
+)
+WHERE month >= DATE '2025-12-01'
+GROUP BY month
+ORDER BY month
+```
+
+```_downloads_trend
+-- Stacked chart: desktop click_download + mobile first_open per month.
 SELECT
-  date,
-  SUM(downloads) OVER (ORDER BY date) AS cumulative_downloads
-FROM herond_us.desktop_downloads_daily
-ORDER BY date
+  COALESCE(d.month, m.month)                        AS month,
+  COALESCE(d.downloads, 0)                          AS desktop_downloads,
+  COALESCE(m.total_downloads, 0)                    AS mobile_downloads
+FROM herond_us.desktop_downloads_monthly d
+FULL OUTER JOIN herond_apac.mobile_downloads_monthly m USING (month)
+WHERE COALESCE(d.month, m.month) >= DATE '2025-12-01'
+ORDER BY month
 ```
 
-```_vc_mau_monthly
--- Combined MAU per month (mobile + desktop). Long format cho stacked BarChart.
-SELECT month, 'Mobile' AS platform, SUM(mau) AS mau
-FROM herond_apac.mobile_mau_monthly
-GROUP BY 1
-UNION ALL
-SELECT month, 'Desktop' AS platform, SUM(mau) AS mau
-FROM herond_us.desktop_mau_monthly
-GROUP BY 1
-ORDER BY month, platform
-```
-
-```_vc_dau_trend
--- DAU daily (mobile + desktop sum) với 7-day moving average để smooth noise.
--- Outer join giúp căn date trên cả 2 nguồn (mobile có ~152d, desktop ~192d).
-WITH d AS (
-  SELECT date, (dau_windows + dau_macos) AS desktop_dau
-  FROM herond_us.desktop_daily_metrics
+```_wallet_rates_trend
+-- 3-series grouped bar: MoM growth % of Web3 Audience, Wallet Linked, Wallet Created.
+WITH web3 AS (
+  SELECT month, web3_users AS users, 'Web3 Audience' AS metric
+  FROM herond_us.wallet_web3_audience_monthly
 ),
-m AS (
-  SELECT date, (dau_android + dau_ios) AS mobile_dau
-  FROM herond_apac.mobile_daily_metrics
+linked AS (
+  SELECT month, linked_users AS users, 'Wallet Linked' AS metric
+  FROM herond_us.wallet_linked_monthly
 ),
-joined AS (
+created AS (
+  SELECT month_start AS month, new_wallets AS users, 'Wallet Created' AS metric
+  FROM herond_us.wallet_new_monthly_vc
+),
+unioned AS (
+  SELECT * FROM web3
+  UNION ALL SELECT * FROM linked
+  UNION ALL SELECT * FROM created
+),
+with_mom AS (
   SELECT
-    COALESCE(d.date, m.date) AS date,
-    COALESCE(d.desktop_dau, 0) + COALESCE(m.mobile_dau, 0) AS total_dau
-  FROM d
-  FULL OUTER JOIN m ON d.date = m.date
+    month, metric, users,
+    LAG(users) OVER (PARTITION BY metric ORDER BY month) AS prev_users
+  FROM unioned
 )
 SELECT
-  date,
-  total_dau,
-  AVG(total_dau) OVER (ORDER BY date ROWS BETWEEN 6 PRECEDING AND CURRENT ROW) AS dau_7d_avg
-FROM joined
-ORDER BY date
+  month, metric,
+  ROUND((users - prev_users) * 100.0 / NULLIF(prev_users, 0), 1) AS mom_pct
+FROM with_mom
+WHERE prev_users IS NOT NULL
+ORDER BY month, metric
 ```
 
-```_vc_wallet_lifetime
--- Wallet lifetime KPIs for top-row scorecards.
--- wallets_lifetime + swap_volume_usd pull from the VC variants
--- (`wallet_new_monthly_vc`, `wallet_volume_monthly_vc`) which include
--- the manually-imputed Dec 2025–Apr 2026 counts.
--- success_rate is transaction-level (separate metric), kept as a sub-line.
+```_full_data_table
+WITH
+  dau AS (
+    SELECT month, SUM(dau) AS dau FROM (
+      SELECT month, dau FROM herond_us.desktop_dau_monthly
+      UNION ALL
+      SELECT month, dau FROM herond_apac.mobile_dau_monthly
+    ) GROUP BY month
+  ),
+  mau AS (
+    SELECT month, SUM(mau) AS mau FROM (
+      SELECT month, mau FROM herond_us.desktop_mau_monthly
+      UNION ALL
+      SELECT month, mau FROM herond_apac.mobile_mau_monthly
+    ) GROUP BY month
+  ),
+  downloads AS (
+    SELECT
+      COALESCE(d.month, m.month) AS month,
+      COALESCE(d.downloads, 0) + COALESCE(m.total_downloads, 0) AS downloads
+    FROM herond_us.desktop_downloads_monthly d
+    FULL OUTER JOIN herond_apac.mobile_downloads_monthly m USING (month)
+  ),
+  web3    AS (SELECT month, web3_users   FROM herond_us.wallet_web3_audience_monthly),
+  linked  AS (SELECT month, linked_users FROM herond_us.wallet_linked_monthly),
+  wallets AS (SELECT month_start AS month, new_wallets FROM herond_us.wallet_new_monthly_vc),
+  joined AS (
+    SELECT
+      d.month, d.dau, m.mau, dl.downloads,
+      w.web3_users, l.linked_users, wc.new_wallets
+    FROM dau d
+    LEFT JOIN mau m       USING (month)
+    LEFT JOIN downloads dl USING (month)
+    LEFT JOIN web3 w      USING (month)
+    LEFT JOIN linked l    USING (month)
+    LEFT JOIN wallets wc  USING (month)
+  ),
+  with_mom AS (
+    SELECT
+      *,
+      LAG(web3_users)   OVER (ORDER BY month) AS web3_prev,
+      LAG(linked_users) OVER (ORDER BY month) AS linked_prev,
+      LAG(new_wallets)  OVER (ORDER BY month) AS wallets_prev
+    FROM joined
+  )
 SELECT
-  (SELECT MAX(wallets_cumul)      FROM herond_us.wallet_new_monthly_vc)    AS wallets_lifetime,
-  (SELECT MAX(signing_cumul)      FROM herond_us.wallet_signing_monthly)   AS signing_lifetime,
-  (SELECT MAX(volume_total_cumul) FROM herond_us.wallet_volume_monthly_vc) AS swap_volume_usd,
-  success_rate,
-  as_of_date
-FROM herond_us.wallet_swap_volume_total
+  month,
+  dau                                                                      AS browser_dau,
+  mau                                                                      AS browser_mau,
+  downloads,
+  ROUND((web3_users - web3_prev)     * 100.0 / NULLIF(web3_prev, 0), 1)    AS web3_mom_pct,
+  ROUND((linked_users - linked_prev) * 100.0 / NULLIF(linked_prev, 0), 1)  AS linked_mom_pct,
+  ROUND((new_wallets - wallets_prev) * 100.0 / NULLIF(wallets_prev, 0), 1) AS wallet_created_mom_pct
+FROM with_mom
+WHERE month >= DATE '2025-12-01'
+ORDER BY month DESC
 ```
 
-```_vc_wallet_swap_volume
--- Monthly USD volume: Uniswap Campaign + swap_volume events + imputed gap,
--- with a running cumulative for the overlay line.
-SELECT month_start, volume_total_usd, volume_total_cumul
-FROM herond_us.wallet_volume_monthly_vc
-ORDER BY month_start
-```
+<div class="snapshot-header">
+  <h1>Herond Metrics Snapshot</h1>
+  <p>
+    Data as of <strong><Value data={_data_as_of} column=data_as_of/></strong>
+    <span class="sep">|</span>
+    Refreshed daily
+  </p>
+</div>
 
-```_vc_wallet_signing
-SELECT month_start, signing_monthly, signing_cumul
-FROM herond_us.wallet_signing_monthly
-ORDER BY month_start
-```
+<div class="kpi-grid-6">
+  <BigValue
+    data={_kpi_top}
+    value=dau_curr
+    comparison=dau_mom
+    comparisonFmt=pct1
+    comparisonTitle="MoM"
+    title="Browser DAU (latest full month)"
+    fmt=num0/>
+  <BigValue
+    data={_kpi_top}
+    value=mau_curr
+    comparison=mau_mom
+    comparisonFmt=pct1
+    comparisonTitle="MoM"
+    title="Browser MAU (latest full month)"
+    fmt=num0/>
+  <BigValue
+    data={_kpi_top}
+    value=downloads_curr
+    comparison=downloads_mom
+    comparisonFmt=pct1
+    comparisonTitle="MoM"
+    title="Downloads (latest full month)"
+    fmt=num0/>
 
-```_vc_wallet_new
-SELECT month_start, new_wallets, wallets_cumul
-FROM herond_us.wallet_new_monthly_vc
-ORDER BY month_start
-```
+  <BigValue
+    data={_kpi_top}
+    value=web3_curr
+    comparison=web3_mom
+    comparisonFmt=pct1
+    comparisonTitle="MoM"
+    title="Web3 Audience (latest full month)"
+    fmt=num0/>
+  <BigValue
+    data={_kpi_top}
+    value=linked_curr
+    comparison=linked_mom
+    comparisonFmt=pct1
+    comparisonTitle="MoM"
+    title="Wallet Linked (latest full month)"
+    fmt=num0/>
+  <BigValue
+    data={_kpi_top}
+    value=wallets_curr
+    comparison=wallets_mom
+    comparisonFmt=pct1
+    comparisonTitle="MoM"
+    title="Wallet Created (latest full month)"
+    fmt=num0/>
+</div>
 
-```_vc_wallet_chain
-SELECT month_start, UPPER(chain) AS chain, active_users
-FROM herond_us.wallet_chain_monthly
-ORDER BY month_start, chain
-```
-
-<p class="vc-subhead">
-  Data as of <strong><Value data={_vc_browser_kpis} column=data_as_of/></strong>
-  <span class="sep">|</span> Refreshed daily
-</p>
-
-<h2 class="section-heading">Browser</h2>
-
-<Grid cols=2>
-  <BigValue data={_vc_browser_kpis} value=dau_total title="DAU" fmt=num0/>
-  <BigValue data={_vc_browser_kpis} value=mau_total comparison=mau_mom comparisonFmt=pct1 comparisonTitle="MoM" title="MAU (previous month)" fmt=num0/>
-</Grid>
-
-<h2 class="section-heading">Growth trajectory</h2>
-
-<h3 class="subsection-heading">
-  Total downloads — cumulative (Desktop)
-  <span class="info-wrap relative inline-block">
-    <span class="info-icon">i</span>
-    <span class="info-tooltip">
-      We redesigned the Herond homepage in <strong>November 2025</strong>, which changed how users discover the download CTA. The figure here reflects the click-download events captured under the new funnel — earlier downloads through the legacy homepage are not included.
-    </span>
-  </span>
-</h3>
-
-<AreaChart data={_vc_downloads_cumulative} x=date y=cumulative_downloads yFmt=num0 yAxisTitle="Cumulative downloads" chartAreaHeight=240/>
-
-<h3 class="subsection-heading">MAU — monthly trend</h3>
-
-<BarChart data={_vc_mau_monthly} x=month y=mau series=platform type=stacked yFmt=num0 yAxisTitle="MAU" chartAreaHeight=240/>
-
-<h3 class="subsection-heading">DAU — daily (7-day moving average)</h3>
-
-<LineChart data={_vc_dau_trend} x=date y=dau_7d_avg yFmt=num0 yAxisTitle="DAU" chartAreaHeight=240/>
-
-<h2 class="section-heading">Wallet</h2>
-
-<p class="vc-subhead">
-  BigQuery <code>analytics.events</code> · since 2025-11-01 · monthly buckets, organic-only
-</p>
-
-<Grid cols=4>
-  <div class="vc-bigvalue accent-purple">
-    <p class="vc-bigvalue-title">Wallets Activated (lifetime)</p>
-    <div class="vc-bigvalue-value">
-      <Value data={_vc_wallet_lifetime} column=wallets_lifetime fmt=num0/>
-    </div>
+<div class="chart-grid-2">
+  <div class="snapshot-chart-card">
+    <h3>Browser DAU · monthly average</h3>
+    <AreaChart
+      data={_dau_trend}
+      x=month
+      y=dau
+      yFmt=num0
+      yAxisTitle="DAU"
+      lineColor="#2950da"
+      fillColor="#2950da"
+      fillOpacity={0.18}
+      seriesOptions={{ smooth: 0.5, symbolSize: 6 }}
+      chartAreaHeight=200/>
   </div>
-  <div class="vc-bigvalue accent-teal">
-    <p class="vc-bigvalue-title">Signing Events (lifetime)</p>
-    <div class="vc-bigvalue-value">
-      <Value data={_vc_wallet_lifetime} column=signing_lifetime fmt=num0/>
-    </div>
-    <p class="vc-bigvalue-sub">Send + Swap confirms + Approvals</p>
+  <div class="snapshot-chart-card">
+    <h3>Browser MAU · monthly</h3>
+    <AreaChart
+      data={_mau_trend}
+      x=month
+      y=mau
+      yFmt=num0
+      yAxisTitle="MAU"
+      lineColor="#7c3aed"
+      fillColor="#7c3aed"
+      fillOpacity={0.18}
+      seriesOptions={{ smooth: 0.5, symbolSize: 6 }}
+      chartAreaHeight=200/>
   </div>
-  <div class="vc-bigvalue accent-orange">
-    <p class="vc-bigvalue-title">Swap volume (lifetime, USD)</p>
-    <div class="vc-bigvalue-value">
-      <Value data={_vc_wallet_lifetime} column=swap_volume_usd fmt=usd0/>
-    </div>
-    <p class="vc-bigvalue-sub">
-      <Value data={_vc_wallet_lifetime} column=success_rate fmt=pct1/> success rate
-    </p>
+</div>
+
+<div class="chart-grid-2">
+  <div class="snapshot-chart-card">
+    <h3>Downloads per month · Desktop + Mobile</h3>
+    <BarChart
+      data={_downloads_trend}
+      x=month
+      y={['desktop_downloads','mobile_downloads']}
+      type=stacked
+      yFmt=num0
+      yAxisTitle="Downloads"
+      seriesColors={['#f59e0b','#16a34a']}
+      chartAreaHeight=200/>
   </div>
-  <div class="card-placeholder">
-    <span class="label">Peak WAU</span>
-    <span class="value">— Pending</span>
-    <span class="hint">Connect-dApp session events not yet tracked</span>
+  <div class="snapshot-chart-card">
+    <h3>Web3 / Linked / Created · MoM growth %</h3>
+    <BarChart
+      data={_wallet_rates_trend}
+      x=month
+      y=mom_pct
+      series=metric
+      type=grouped
+      yFmt=num1
+      yAxisTitle="MoM %"
+      seriesColors={['#2950da', '#7c3aed', '#16a34a']}
+      chartAreaHeight=200/>
   </div>
-</Grid>
+</div>
 
-<h3 class="subsection-heading">Active Signing Events / month</h3>
+<div class="snapshot-section-label">Coming soon: additional metrics under definition</div>
 
-<BarChart data={_vc_wallet_signing} x=month_start y=signing_monthly yFmt=num0 yAxisTitle="Events / month" chartAreaHeight=240>
-  <Line y=signing_cumul/>
-</BarChart>
-
-<h3 class="subsection-heading">New Wallets created / month</h3>
-
-<BarChart data={_vc_wallet_new} x=month_start y=new_wallets yFmt=num0 yAxisTitle="New wallets / month" chartAreaHeight=240>
-  <Line y=wallets_cumul/>
-</BarChart>
-
-<h3 class="subsection-heading">Swap volume / month (USD)</h3>
-
-<BarChart data={_vc_wallet_swap_volume} x=month_start y=volume_total_usd yFmt=usd0 yAxisTitle="USD / month" chartAreaHeight=240>
-  <Line y=volume_total_cumul/>
-</BarChart>
-
-<h3 class="subsection-heading">Multi-chain activity (EVM vs Solana)</h3>
-
-<LineChart data={_vc_wallet_chain} x=month_start y=active_users series=chain yFmt=num0 yAxisTitle="Active users / month" chartAreaHeight=240/>
-
-<h3 class="subsection-heading">Still pending — wallet metrics</h3>
-
-<Grid cols=3>
-  <div class="card-placeholder">
-    <span class="label">WAU — Connected Sessions</span>
-    <span class="value">⏳ Coming soon</span>
-    <span class="hint">Connect-dApp handshake events not yet logged to <code>analytics.events</code></span>
+<div class="chart-placeholder">
+  <h3>Wallet · Connected dApp Sessions</h3>
+  <div class="body">
+    <div class="icon">🔗</div>
+    <div class="title">Event not instrumented</div>
+    <div class="note">Needs <code>connect_dapp_session</code> event in the wallet client. Stub source ready at <code>sources/herond_us/wallet_dapp_sessions_monthly.sql</code> with proposed schema (session_id, dapp_origin, chain_id, wallet_tag). Swap the commented live query in when the event ships.</div>
   </div>
-  <div class="card-placeholder">
-    <span class="label">First Transaction Rate</span>
-    <span class="value">⏳ Coming soon</span>
-    <span class="hint">New metric — needs first-tx event spec</span>
-  </div>
-  <div class="card-placeholder">
-    <span class="label">dApp Connection Breadth</span>
-    <span class="value">🔗 Pending data</span>
-    <span class="hint">Avg distinct dApps per active user — depends on Connected Sessions</span>
-  </div>
-</Grid>
+</div>
 
-<div class="vc-footer">
-  Source: BigQuery — analytics, analytics_511186310 datasets<br>
+<div class="snapshot-table-card">
+  <h3>Full Data Table · by month</h3>
+  <DataTable data={_full_data_table} rows=12>
+    <Column id=month                  title="Month"                  fmt="mmm yyyy"/>
+    <Column id=browser_dau            title="Browser DAU"            fmt=num0/>
+    <Column id=browser_mau            title="Browser MAU"            fmt=num0/>
+    <Column id=downloads              title="Downloads"              fmt=num0/>
+    <Column id=web3_mom_pct           title="% Web3 Audience (MoM)"  fmt=num1/>
+    <Column id=linked_mom_pct         title="% Wallet Linked (MoM)"  fmt=num1/>
+    <Column id=wallet_created_mom_pct title="% Wallet Created (MoM)" fmt=num1/>
+  </DataTable>
+</div>
+
+<div class="snapshot-footer">
+  Source: BigQuery (analytics, analytics_511186310 datasets)<br>
   Refresh: daily 06:00 UTC+7 via Vercel build<br>
-  <strong>Confidential — for investor review only</strong>
+  <strong>Confidential. For investor review only.</strong>
 </div>
