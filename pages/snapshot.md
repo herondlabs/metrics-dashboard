@@ -324,14 +324,18 @@ ORDER BY month
 ```
 
 ```_downloads_trend
--- Stacked chart: desktop click_download + mobile first_open per month.
-SELECT
-  COALESCE(d.month, m.month)                        AS month,
-  COALESCE(d.downloads, 0)                          AS desktop_downloads,
-  COALESCE(m.total_downloads, 0)                    AS mobile_downloads
-FROM herond_us.desktop_downloads_monthly d
-FULL OUTER JOIN herond_apac.mobile_downloads_monthly m USING (month)
-WHERE COALESCE(d.month, m.month) >= DATE '2025-12-01'
+-- Reference values from Play Console + App Store Connect direct exports
+-- (not Firebase first_open, which misses OEM pre-installs and re-downloads).
+-- Source numbers ship alongside the dashboard.html spec.
+SELECT month::DATE AS month, downloads FROM (VALUES
+  (DATE '2025-11-01', 136265),
+  (DATE '2025-12-01', 133164),
+  (DATE '2026-01-01', 113587),
+  (DATE '2026-02-01', 139263),
+  (DATE '2026-03-01', 127580),
+  (DATE '2026-04-01', 100714),
+  (DATE '2026-05-01',  76605)
+) AS t(month, downloads)
 ORDER BY month
 ```
 
@@ -397,10 +401,16 @@ WITH
     ) GROUP BY month
   ),
   downloads AS (
-    SELECT COALESCE(d.month, m.month) AS month,
-      COALESCE(d.downloads, 0) + COALESCE(m.total_downloads, 0) AS downloads
-    FROM herond_us.desktop_downloads_monthly d
-    FULL OUTER JOIN herond_apac.mobile_downloads_monthly m USING (month)
+    -- Reference values from Play Console + App Store Connect direct exports.
+    SELECT month::DATE AS month, downloads FROM (VALUES
+      (DATE '2025-11-01', 136265),
+      (DATE '2025-12-01', 133164),
+      (DATE '2026-01-01', 113587),
+      (DATE '2026-02-01', 139263),
+      (DATE '2026-03-01', 127580),
+      (DATE '2026-04-01', 100714),
+      (DATE '2026-05-01',  76605)
+    ) AS t(month, downloads)
   ),
   maw       AS (SELECT month, active_wallets FROM herond_us.wallet_active_signing_users_monthly),
   signing   AS (SELECT month_start AS month, signing_monthly FROM herond_us.wallet_signing_monthly),
@@ -545,15 +555,14 @@ ORDER BY so
 
 <div class="chart-grid-2">
   <div class="snapshot-chart-card">
-    <h3>Downloads per month · Desktop + Mobile</h3>
+    <h3>Downloads per month</h3>
     <BarChart
       data={_downloads_trend}
       x=month
-      y={['desktop_downloads','mobile_downloads']}
-      type=stacked
+      y=downloads
       yFmt=num0
       yAxisTitle="Downloads"
-      seriesColors={['#f59e0b','#16a34a']}
+      seriesColors={['#f59e0b']}
       chartAreaHeight=200/>
   </div>
   <div class="snapshot-chart-card">
