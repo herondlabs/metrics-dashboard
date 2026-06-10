@@ -16,7 +16,11 @@ hide_toc: true
 -->
 
 <style>
-  /* ────────── Snapshot header strip ────────── */
+  /* All chrome reads from Evidence theme tokens (hsl(var(--twc-*))) so the
+     page adapts cleanly to the light/dark switcher. Only the brand header
+     strip stays a fixed dark navy in both themes.  */
+
+  /* ────────── Snapshot header strip (fixed brand color) ────────── */
   :global(.snapshot-header) {
     background: #1a1a2e;
     color: #fff;
@@ -28,6 +32,7 @@ hide_toc: true
     font-size: 1.25rem;
     font-weight: 600;
     margin: 0;
+    color: #fff;
   }
   :global(.snapshot-header p) {
     font-size: 0.8125rem;
@@ -47,14 +52,14 @@ hide_toc: true
   :global(.snapshot-footer) {
     margin-top: 3rem;
     padding-top: 1rem;
-    border-top: 1px solid #e9ecef;
+    border-top: 1px solid hsl(var(--twc-base-300));
     font-size: 0.75rem;
-    color: #888;
+    color: hsl(var(--twc-base-content-muted));
     text-align: center;
     line-height: 1.7;
   }
   :global(.snapshot-footer strong) {
-    color: #555;
+    color: hsl(var(--twc-base-content));
   }
 
   /* ────────── Layout grids ────────── */
@@ -73,27 +78,27 @@ hide_toc: true
 
   /* BigValue card chrome (matches reference card look) */
   :global(.pt-2.pb-3.pl-0.mr-3) {
-    background: #fff;
-    border: 1px solid #e9ecef;
+    background: hsl(var(--twc-base-100));
+    border: 1px solid hsl(var(--twc-base-300));
     border-radius: 10px;
     padding: 1rem !important;
     margin: 0 !important;
     display: block !important;
-    box-shadow: 0 1px 4px rgba(0,0,0,.07);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.07);
     min-height: 6rem;
   }
   :global(.pt-2.pb-3.pl-0.mr-3 > p.text-sm) {
     font-size: 0.6875rem !important;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    color: #666 !important;
+    color: hsl(var(--twc-base-content-muted)) !important;
     font-weight: 500;
     margin-bottom: 0.4rem;
   }
   :global(.pt-2.pb-3.pl-0.mr-3 > div.text-xl) {
     font-size: 1.375rem !important;
     font-weight: 700 !important;
-    color: #1a1a2e !important;
+    color: hsl(var(--twc-base-heading)) !important;
     line-height: 1.1;
   }
   :global(.pt-2.pb-3.pl-0.mr-3 > p.text-xs) {
@@ -105,11 +110,11 @@ hide_toc: true
   /* Custom KPI cards for the wallet-rate row (sub-text below value
      instead of a comparison arrow). */
   :global(.kpi-static-card) {
-    background: #fff;
-    border: 1px solid #e9ecef;
+    background: hsl(var(--twc-base-100));
+    border: 1px solid hsl(var(--twc-base-300));
     border-radius: 10px;
     padding: 1rem;
-    box-shadow: 0 1px 4px rgba(0,0,0,.07);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.07);
     min-height: 6rem;
     display: flex;
     flex-direction: column;
@@ -119,20 +124,20 @@ hide_toc: true
     font-size: 0.6875rem;
     text-transform: uppercase;
     letter-spacing: 0.5px;
-    color: #666;
+    color: hsl(var(--twc-base-content-muted));
     font-weight: 500;
     margin: 0 0 0.4rem;
   }
   :global(.kpi-static-card .value) {
     font-size: 1.375rem;
     font-weight: 700;
-    color: #1a1a2e;
+    color: hsl(var(--twc-base-heading));
     line-height: 1.1;
     margin: 0;
   }
   :global(.kpi-static-card .sub) {
     font-size: 0.75rem;
-    color: #888;
+    color: hsl(var(--twc-base-content-muted));
     font-weight: 500;
     margin: 0.5rem 0 0;
   }
@@ -143,14 +148,14 @@ hide_toc: true
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.08em;
-    color: #888;
+    color: hsl(var(--twc-base-content-muted));
     margin: 1.5rem 0 0.5rem;
   }
 
   /* ────────── Placeholder chart card ────────── */
   :global(.chart-placeholder) {
-    background: #fff;
-    border: 1px dashed #cbd5e0;
+    background: hsl(var(--twc-base-100));
+    border: 1px dashed hsl(var(--twc-base-300));
     border-radius: 10px;
     padding: 1.125rem 1.25rem;
     min-height: 220px;
@@ -160,7 +165,7 @@ hide_toc: true
   :global(.chart-placeholder h3) {
     font-size: 0.8125rem;
     font-weight: 600;
-    color: #444;
+    color: hsl(var(--twc-base-content));
     margin: 0 0 0.5rem;
   }
   :global(.chart-placeholder .body) {
@@ -170,7 +175,7 @@ hide_toc: true
     justify-content: center;
     align-items: center;
     text-align: center;
-    color: #a0aec0;
+    color: hsl(var(--twc-base-content-muted));
     padding: 1rem;
   }
   :global(.chart-placeholder .body .icon) {
@@ -182,7 +187,7 @@ hide_toc: true
     font-size: 0.9rem;
     font-weight: 600;
     margin-bottom: 0.25rem;
-    color: #718096;
+    color: hsl(var(--twc-base-content));
   }
   :global(.chart-placeholder .body .note) {
     font-size: 0.75rem;
@@ -192,35 +197,34 @@ hide_toc: true
 
   /* ────────── Chart card ────────── */
   :global(.snapshot-chart-card) {
-    background: #fff;
-    border: 1px solid #e9ecef;
+    background: hsl(var(--twc-base-100));
+    border: 1px solid hsl(var(--twc-base-300));
     border-radius: 10px;
     padding: 1.125rem 1.25rem 0.75rem;
-    box-shadow: 0 1px 4px rgba(0,0,0,.07);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.07);
   }
   :global(.snapshot-chart-card h3) {
     font-size: 0.8125rem;
     font-weight: 600;
-    color: #444;
+    color: hsl(var(--twc-base-content));
     margin: 0 0 0.75rem;
   }
 
   /* ────────── Data table card ────────── */
   :global(.snapshot-table-card) {
-    background: #fff;
-    border: 1px solid #e9ecef;
+    background: hsl(var(--twc-base-100));
+    border: 1px solid hsl(var(--twc-base-300));
     border-radius: 10px;
     padding: 1.125rem 1.25rem;
-    box-shadow: 0 1px 4px rgba(0,0,0,.07);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.07);
     margin-top: 1.25rem;
   }
   :global(.snapshot-table-card h3) {
     font-size: 0.8125rem;
     font-weight: 600;
-    color: #444;
+    color: hsl(var(--twc-base-content));
     margin: 0 0 0.75rem;
   }
-
 </style>
 
 ```_kpi_top
