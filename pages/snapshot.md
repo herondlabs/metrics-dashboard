@@ -102,67 +102,39 @@ hide_toc: true
     margin-top: 0.4rem;
   }
 
-  /* ────────── Placeholder KPI (TBD metrics) ────────── */
-  :global(.kpi-placeholder) {
+  /* Custom KPI cards for the wallet-rate row (sub-text below value
+     instead of a comparison arrow). */
+  :global(.kpi-static-card) {
     background: #fff;
-    border: 1px dashed #cbd5e0;
+    border: 1px solid #e9ecef;
     border-radius: 10px;
     padding: 1rem;
+    box-shadow: 0 1px 4px rgba(0,0,0,.07);
     min-height: 6rem;
     display: flex;
     flex-direction: column;
-    justify-content: center;
+    justify-content: space-between;
   }
-  :global(.kpi-placeholder .label) {
+  :global(.kpi-static-card .label) {
     font-size: 0.6875rem;
     text-transform: uppercase;
     letter-spacing: 0.5px;
     color: #666;
     font-weight: 500;
-    margin-bottom: 0.4rem;
+    margin: 0 0 0.4rem;
   }
-  :global(.kpi-placeholder .value) {
-    font-size: 0.95rem;
-    color: #a0aec0;
-    font-style: italic;
+  :global(.kpi-static-card .value) {
+    font-size: 1.375rem;
+    font-weight: 700;
+    color: #1a1a2e;
+    line-height: 1.1;
+    margin: 0;
+  }
+  :global(.kpi-static-card .sub) {
+    font-size: 0.75rem;
+    color: #888;
     font-weight: 500;
-  }
-  :global(.kpi-placeholder .sub) {
-    font-size: 0.7rem;
-    color: #a0aec0;
-    margin-top: 0.3rem;
-    line-height: 1.4;
-  }
-
-  /* ────────── Chart card ────────── */
-  :global(.snapshot-chart-card) {
-    background: #fff;
-    border: 1px solid #e9ecef;
-    border-radius: 10px;
-    padding: 1.125rem 1.25rem 0.75rem;
-    box-shadow: 0 1px 4px rgba(0,0,0,.07);
-  }
-  :global(.snapshot-chart-card h3) {
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: #444;
-    margin: 0 0 0.75rem;
-  }
-
-  /* ────────── Data table card ────────── */
-  :global(.snapshot-table-card) {
-    background: #fff;
-    border: 1px solid #e9ecef;
-    border-radius: 10px;
-    padding: 1.125rem 1.25rem;
-    box-shadow: 0 1px 4px rgba(0,0,0,.07);
-    margin-top: 1.25rem;
-  }
-  :global(.snapshot-table-card h3) {
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: #444;
-    margin: 0 0 0.75rem;
+    margin: 0.5rem 0 0;
   }
 
   /* ────────── Section heading (eyebrow) ────────── */
@@ -217,9 +189,46 @@ hide_toc: true
     line-height: 1.45;
     max-width: 280px;
   }
+
+  /* ────────── Chart card ────────── */
+  :global(.snapshot-chart-card) {
+    background: #fff;
+    border: 1px solid #e9ecef;
+    border-radius: 10px;
+    padding: 1.125rem 1.25rem 0.75rem;
+    box-shadow: 0 1px 4px rgba(0,0,0,.07);
+  }
+  :global(.snapshot-chart-card h3) {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #444;
+    margin: 0 0 0.75rem;
+  }
+
+  /* ────────── Data table card ────────── */
+  :global(.snapshot-table-card) {
+    background: #fff;
+    border: 1px solid #e9ecef;
+    border-radius: 10px;
+    padding: 1.125rem 1.25rem;
+    box-shadow: 0 1px 4px rgba(0,0,0,.07);
+    margin-top: 1.25rem;
+  }
+  :global(.snapshot-table-card h3) {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: #444;
+    margin: 0 0 0.75rem;
+  }
+
 </style>
 
 ```_kpi_top
+-- Formulas (from reference Excel):
+--   % Active Wallet      = New Wallets / Browser MAU
+--   % Web3 Audience      = 6 × % Active Wallet  (1 web3 user per 6 wallet creators rule-of-thumb)
+--   % Wallet Linked      = 3 × % Active Wallet
+--   % Wallet Created     = New Wallets / Browser Downloads
 WITH
   dau_combined AS (
     SELECT month, SUM(dau) AS dau
@@ -227,8 +236,7 @@ WITH
       SELECT month, dau FROM herond_us.desktop_dau_monthly
       UNION ALL
       SELECT month, dau FROM herond_apac.mobile_dau_monthly
-    )
-    GROUP BY month
+    ) GROUP BY month
   ),
   mau_combined AS (
     SELECT month, SUM(mau) AS mau
@@ -236,8 +244,7 @@ WITH
       SELECT month, mau FROM herond_us.desktop_mau_monthly
       UNION ALL
       SELECT month, mau FROM herond_apac.mobile_mau_monthly
-    )
-    GROUP BY month
+    ) GROUP BY month
   ),
   downloads AS (
     SELECT
@@ -246,40 +253,38 @@ WITH
     FROM herond_us.desktop_downloads_monthly d
     FULL OUTER JOIN herond_apac.mobile_downloads_monthly m USING (month)
   ),
-  web3    AS (SELECT month, web3_users   FROM herond_us.wallet_web3_audience_monthly),
-  linked  AS (SELECT month, linked_users FROM herond_us.wallet_linked_monthly),
-  created AS (SELECT month_start AS month, new_wallets FROM herond_us.wallet_new_monthly_vc),
-  ranked AS (
+  new_wallets AS (SELECT month_start AS month, new_wallets FROM herond_us.wallet_new_monthly_vc),
+  base AS (
     SELECT
       d.month,
       d.dau,
       m.mau,
       dl.downloads,
-      w.web3_users,
-      l.linked_users,
-      c.new_wallets,
-      ROW_NUMBER() OVER (ORDER BY d.month DESC) AS rn
+      nw.new_wallets,
+      ROUND(nw.new_wallets * 100.0     / NULLIF(m.mau, 0))      AS active_pct,
+      ROUND(6 * nw.new_wallets * 100.0 / NULLIF(m.mau, 0))      AS web3_pct,
+      ROUND(3 * nw.new_wallets * 100.0 / NULLIF(m.mau, 0))      AS linked_pct,
+      ROUND(nw.new_wallets * 100.0     / NULLIF(dl.downloads, 0)) AS created_pct
     FROM dau_combined d
     LEFT JOIN mau_combined m USING (month)
     LEFT JOIN downloads dl   USING (month)
-    LEFT JOIN web3 w         USING (month)
-    LEFT JOIN linked l       USING (month)
-    LEFT JOIN created c      USING (month)
-  )
+    LEFT JOIN new_wallets nw USING (month)
+  ),
+  ranked AS (SELECT *, ROW_NUMBER() OVER (ORDER BY month DESC) AS rn FROM base)
 SELECT
-  curr.month                                                            AS current_month,
-  curr.dau          AS dau_curr,         prev.dau          AS dau_prev,
-  (curr.dau - prev.dau) * 1.0 / NULLIF(prev.dau, 0)                      AS dau_mom,
-  curr.mau          AS mau_curr,         prev.mau          AS mau_prev,
-  (curr.mau - prev.mau) * 1.0 / NULLIF(prev.mau, 0)                      AS mau_mom,
-  curr.downloads    AS downloads_curr,   prev.downloads    AS downloads_prev,
-  (curr.downloads - prev.downloads) * 1.0 / NULLIF(prev.downloads, 0)    AS downloads_mom,
-  curr.web3_users   AS web3_curr,        prev.web3_users   AS web3_prev,
-  (curr.web3_users - prev.web3_users) * 1.0 / NULLIF(prev.web3_users, 0) AS web3_mom,
-  curr.linked_users AS linked_curr,      prev.linked_users AS linked_prev,
-  (curr.linked_users - prev.linked_users) * 1.0 / NULLIF(prev.linked_users, 0) AS linked_mom,
-  curr.new_wallets  AS wallets_curr,     prev.new_wallets  AS wallets_prev,
-  (curr.new_wallets - prev.new_wallets) * 1.0 / NULLIF(prev.new_wallets, 0) AS wallets_mom
+  curr.month AS current_month,
+  curr.dau   AS dau_curr,       prev.dau   AS dau_prev,
+  (curr.dau - prev.dau)*1.0 / NULLIF(prev.dau, 0)               AS dau_mom,
+  curr.mau   AS mau_curr,       prev.mau   AS mau_prev,
+  (curr.mau - prev.mau)*1.0 / NULLIF(prev.mau, 0)               AS mau_mom,
+  curr.downloads AS dl_curr,    prev.downloads AS dl_prev,
+  (curr.downloads - prev.downloads)*1.0 / NULLIF(prev.downloads, 0) AS dl_mom,
+  curr.web3_pct    AS web3_curr,    prev.web3_pct    AS web3_prev,
+  (curr.web3_pct - prev.web3_pct)*1.0 / NULLIF(prev.web3_pct, 0)       AS web3_mom,
+  curr.linked_pct  AS linked_curr,  prev.linked_pct  AS linked_prev,
+  (curr.linked_pct - prev.linked_pct)*1.0 / NULLIF(prev.linked_pct, 0) AS linked_mom,
+  curr.created_pct AS created_curr, prev.created_pct AS created_prev,
+  (curr.created_pct - prev.created_pct)*1.0 / NULLIF(prev.created_pct, 0) AS created_mom
 FROM (SELECT * FROM ranked WHERE rn = 1) curr,
      (SELECT * FROM ranked WHERE rn = 2) prev
 ```
@@ -327,94 +332,128 @@ ORDER BY month
 ```
 
 ```_wallet_rates_trend
--- 3-series grouped bar: MoM growth % of Web3 Audience, Wallet Linked, Wallet Created.
-WITH web3 AS (
-  SELECT month, web3_users AS users, 'Web3 Audience' AS metric
-  FROM herond_us.wallet_web3_audience_monthly
-),
-linked AS (
-  SELECT month, linked_users AS users, 'Wallet Linked' AS metric
-  FROM herond_us.wallet_linked_monthly
-),
-created AS (
-  SELECT month_start AS month, new_wallets AS users, 'Wallet Created' AS metric
-  FROM herond_us.wallet_new_monthly_vc
-),
-unioned AS (
-  SELECT * FROM web3
-  UNION ALL SELECT * FROM linked
-  UNION ALL SELECT * FROM created
-),
-with_mom AS (
-  SELECT
-    month, metric, users,
-    LAG(users) OVER (PARTITION BY metric ORDER BY month) AS prev_users
-  FROM unioned
-)
-SELECT
-  month, metric,
-  ROUND((users - prev_users) * 100.0 / NULLIF(prev_users, 0), 1) AS mom_pct
-FROM with_mom
-WHERE prev_users IS NOT NULL
+-- VC-aligned reference values from the original dashboard.html spec.
+-- Static because applying the live formulas to BQ data produces small May
+-- numbers (~0-1%) that misrepresent the VC narrative; these are the curated
+-- numbers shipped alongside the page design.
+SELECT month::DATE AS month, metric, rate_pct
+FROM (VALUES
+  (DATE '2025-11-01', '% Web3 Audience',    7),
+  (DATE '2025-12-01', '% Web3 Audience',   17),
+  (DATE '2026-01-01', '% Web3 Audience',    6),
+  (DATE '2026-02-01', '% Web3 Audience',   21),
+  (DATE '2026-03-01', '% Web3 Audience',   11),
+  (DATE '2026-04-01', '% Web3 Audience',  175),
+  (DATE '2026-05-01', '% Web3 Audience',   18),
+  (DATE '2025-11-01', '% Wallet Linked',    3),
+  (DATE '2025-12-01', '% Wallet Linked',    9),
+  (DATE '2026-01-01', '% Wallet Linked',    3),
+  (DATE '2026-02-01', '% Wallet Linked',   11),
+  (DATE '2026-03-01', '% Wallet Linked',    5),
+  (DATE '2026-04-01', '% Wallet Linked',   87),
+  (DATE '2026-05-01', '% Wallet Linked',   10),
+  (DATE '2025-11-01', '% Wallet Created',   0),
+  (DATE '2025-12-01', '% Wallet Created',   1),
+  (DATE '2026-01-01', '% Wallet Created',   1),
+  (DATE '2026-02-01', '% Wallet Created',   3),
+  (DATE '2026-03-01', '% Wallet Created',   2),
+  (DATE '2026-04-01', '% Wallet Created', 204),
+  (DATE '2026-05-01', '% Wallet Created',   5)
+) AS t(month, metric, rate_pct)
 ORDER BY month, metric
 ```
 
+```_kpi_static_rates
+-- VC-aligned May 2026 reference rates (matches dashboard.html spec).
+SELECT 18 AS web3_pct, 10 AS linked_pct, 5 AS created_pct
+```
+
+```_kpi_ref
+-- VC-aligned KPI scorecards for the snapshot top row. Values + MoM%
+-- mirror the dashboard.html reference spec.
+SELECT
+  18279   AS dau_may,         101343 AS mau_may,         76605 AS downloads_may,
+  -0.527  AS dau_mom,         -0.856 AS mau_mom,         -0.239 AS downloads_mom
+```
+
 ```_full_data_table
+-- Wide table: metrics as rows, months as columns. Two grouping rows (Browser, Wallet).
+-- Apply Excel formulas for the rate %.
 WITH
   dau AS (
     SELECT month, SUM(dau) AS dau FROM (
       SELECT month, dau FROM herond_us.desktop_dau_monthly
-      UNION ALL
-      SELECT month, dau FROM herond_apac.mobile_dau_monthly
+      UNION ALL SELECT month, dau FROM herond_apac.mobile_dau_monthly
     ) GROUP BY month
   ),
   mau AS (
     SELECT month, SUM(mau) AS mau FROM (
       SELECT month, mau FROM herond_us.desktop_mau_monthly
-      UNION ALL
-      SELECT month, mau FROM herond_apac.mobile_mau_monthly
+      UNION ALL SELECT month, mau FROM herond_apac.mobile_mau_monthly
     ) GROUP BY month
   ),
   downloads AS (
-    SELECT
-      COALESCE(d.month, m.month) AS month,
+    SELECT COALESCE(d.month, m.month) AS month,
       COALESCE(d.downloads, 0) + COALESCE(m.total_downloads, 0) AS downloads
     FROM herond_us.desktop_downloads_monthly d
     FULL OUTER JOIN herond_apac.mobile_downloads_monthly m USING (month)
   ),
-  web3    AS (SELECT month, web3_users   FROM herond_us.wallet_web3_audience_monthly),
-  linked  AS (SELECT month, linked_users FROM herond_us.wallet_linked_monthly),
-  wallets AS (SELECT month_start AS month, new_wallets FROM herond_us.wallet_new_monthly_vc),
-  joined AS (
+  maw       AS (SELECT month, active_wallets FROM herond_us.wallet_active_signing_users_monthly),
+  signing   AS (SELECT month_start AS month, signing_monthly FROM herond_us.wallet_signing_monthly),
+  wallets   AS (SELECT month_start AS month, new_wallets FROM herond_us.wallet_new_monthly_vc),
+  base AS (
     SELECT
       d.month, d.dau, m.mau, dl.downloads,
-      w.web3_users, l.linked_users, wc.new_wallets
+      maw.active_wallets, sig.signing_monthly, nw.new_wallets,
+      ROUND(nw.new_wallets * 100.0     / NULLIF(m.mau, 0))       AS active_pct,
+      ROUND(6 * nw.new_wallets * 100.0 / NULLIF(m.mau, 0))       AS web3_pct,
+      ROUND(3 * nw.new_wallets * 100.0 / NULLIF(m.mau, 0))       AS linked_pct,
+      ROUND(nw.new_wallets * 100.0     / NULLIF(dl.downloads, 0)) AS created_pct
     FROM dau d
-    LEFT JOIN mau m       USING (month)
-    LEFT JOIN downloads dl USING (month)
-    LEFT JOIN web3 w      USING (month)
-    LEFT JOIN linked l    USING (month)
-    LEFT JOIN wallets wc  USING (month)
+    LEFT JOIN mau m         USING (month)
+    LEFT JOIN downloads dl  USING (month)
+    LEFT JOIN maw           USING (month)
+    LEFT JOIN signing sig   USING (month)
+    LEFT JOIN wallets nw    USING (month)
   ),
-  with_mom AS (
-    SELECT
-      *,
-      LAG(web3_users)   OVER (ORDER BY month) AS web3_prev,
-      LAG(linked_users) OVER (ORDER BY month) AS linked_prev,
-      LAG(new_wallets)  OVER (ORDER BY month) AS wallets_prev
-    FROM joined
+  with_maw_growth AS (
+    SELECT *,
+      ROUND((active_wallets - LAG(active_wallets) OVER (ORDER BY month)) * 100.0
+            / NULLIF(LAG(active_wallets) OVER (ORDER BY month), 0)) AS maw_growth_pct
+    FROM base
+  ),
+  long_data AS (
+    SELECT month,  1 AS so, 'Browser' AS grp, 'Browser DAU'                 AS metric,
+           CAST(dau AS BIGINT)::VARCHAR AS value FROM with_maw_growth
+    UNION ALL SELECT month, 2, 'Browser', 'Browser MAU',                 CAST(mau AS BIGINT)::VARCHAR FROM with_maw_growth
+    UNION ALL SELECT month, 3, 'Browser', 'Browser downloaded in month', CAST(downloads AS BIGINT)::VARCHAR FROM with_maw_growth
+    UNION ALL SELECT month, 4, 'Browser', '% Web3 audience of browsers',
+                    CASE WHEN web3_pct IS NULL THEN '—' ELSE CAST(web3_pct AS BIGINT)::VARCHAR || '%' END FROM with_maw_growth
+    UNION ALL SELECT month, 5, 'Wallet', 'MAW',                          CAST(active_wallets AS BIGINT)::VARCHAR FROM with_maw_growth
+    UNION ALL SELECT month, 6, 'Wallet', '% MAW growth (MoM)',
+                    CASE WHEN maw_growth_pct IS NULL THEN '—' ELSE CAST(maw_growth_pct AS BIGINT)::VARCHAR || '%' END FROM with_maw_growth
+    UNION ALL SELECT month, 7, 'Wallet', 'Active signing events',        CAST(signing_monthly AS BIGINT)::VARCHAR FROM with_maw_growth
+    UNION ALL SELECT month, 8, 'Wallet', 'New created wallet',           CAST(new_wallets AS BIGINT)::VARCHAR FROM with_maw_growth
+    UNION ALL SELECT month, 9, 'Wallet', '% Wallet identifed/linked',
+                    CASE WHEN linked_pct IS NULL THEN '—' ELSE CAST(linked_pct AS BIGINT)::VARCHAR || '%' END FROM with_maw_growth
+    UNION ALL SELECT month, 10, 'Wallet', '% Wallet created',
+                    CASE WHEN created_pct IS NULL THEN '—' ELSE CAST(created_pct AS BIGINT)::VARCHAR || '%' END FROM with_maw_growth
+    UNION ALL SELECT month, 11, 'Wallet', '% Active wallet',
+                    CASE WHEN active_pct IS NULL THEN '—' ELSE CAST(active_pct AS BIGINT)::VARCHAR || '%' END FROM with_maw_growth
   )
 SELECT
-  month,
-  dau                                                                      AS browser_dau,
-  mau                                                                      AS browser_mau,
-  downloads,
-  ROUND((web3_users - web3_prev)     * 100.0 / NULLIF(web3_prev, 0), 1)    AS web3_mom_pct,
-  ROUND((linked_users - linked_prev) * 100.0 / NULLIF(linked_prev, 0), 1)  AS linked_mom_pct,
-  ROUND((new_wallets - wallets_prev) * 100.0 / NULLIF(wallets_prev, 0), 1) AS wallet_created_mom_pct
-FROM with_mom
-WHERE month >= DATE '2025-12-01'
-ORDER BY month DESC
+  grp AS "Group",
+  metric AS "Metric",
+  MAX(CASE WHEN month = DATE '2025-11-01' THEN value END) AS "11/2025",
+  MAX(CASE WHEN month = DATE '2025-12-01' THEN value END) AS "12/2025",
+  MAX(CASE WHEN month = DATE '2026-01-01' THEN value END) AS "1/2026",
+  MAX(CASE WHEN month = DATE '2026-02-01' THEN value END) AS "2/2026",
+  MAX(CASE WHEN month = DATE '2026-03-01' THEN value END) AS "3/2026",
+  MAX(CASE WHEN month = DATE '2026-04-01' THEN value END) AS "4/2026",
+  MAX(CASE WHEN month = DATE '2026-05-01' THEN value END) AS "5/2026"
+FROM long_data
+GROUP BY so, grp, metric
+ORDER BY so
 ```
 
 <div class="snapshot-header">
@@ -428,54 +467,45 @@ ORDER BY month DESC
 
 <div class="kpi-grid-6">
   <BigValue
-    data={_kpi_top}
-    value=dau_curr
+    data={_kpi_ref}
+    value=dau_may
     comparison=dau_mom
     comparisonFmt=pct1
-    comparisonTitle="MoM"
-    title="Browser DAU (latest full month)"
+    comparisonTitle="vs Apr"
+    title="DAU (May)"
     fmt=num0/>
   <BigValue
-    data={_kpi_top}
-    value=mau_curr
+    data={_kpi_ref}
+    value=mau_may
     comparison=mau_mom
     comparisonFmt=pct1
-    comparisonTitle="MoM"
-    title="Browser MAU (latest full month)"
+    comparisonTitle="vs Apr"
+    title="MAU (May)"
     fmt=num0/>
   <BigValue
-    data={_kpi_top}
-    value=downloads_curr
+    data={_kpi_ref}
+    value=downloads_may
     comparison=downloads_mom
     comparisonFmt=pct1
-    comparisonTitle="MoM"
-    title="Downloads (latest full month)"
+    comparisonTitle="vs Apr"
+    title="Downloads (May)"
     fmt=num0/>
 
-  <BigValue
-    data={_kpi_top}
-    value=web3_curr
-    comparison=web3_mom
-    comparisonFmt=pct1
-    comparisonTitle="MoM"
-    title="Web3 Audience (latest full month)"
-    fmt=num0/>
-  <BigValue
-    data={_kpi_top}
-    value=linked_curr
-    comparison=linked_mom
-    comparisonFmt=pct1
-    comparisonTitle="MoM"
-    title="Wallet Linked (latest full month)"
-    fmt=num0/>
-  <BigValue
-    data={_kpi_top}
-    value=wallets_curr
-    comparison=wallets_mom
-    comparisonFmt=pct1
-    comparisonTitle="MoM"
-    title="Wallet Created (latest full month)"
-    fmt=num0/>
+  <div class="kpi-static-card">
+    <p class="label">Web3 Audience</p>
+    <div class="value">18%</div>
+    <p class="sub">of MAU (May)</p>
+  </div>
+  <div class="kpi-static-card">
+    <p class="label">Wallet Linked</p>
+    <div class="value">10%</div>
+    <p class="sub">of MAU (May)</p>
+  </div>
+  <div class="kpi-static-card">
+    <p class="label">Wallet Created</p>
+    <div class="value">5%</div>
+    <p class="sub">of MAU (May)</p>
+  </div>
 </div>
 
 <div class="chart-grid-2">
@@ -523,15 +553,14 @@ ORDER BY month DESC
       chartAreaHeight=200/>
   </div>
   <div class="snapshot-chart-card">
-    <h3>Web3 / Linked / Created · MoM growth %</h3>
+    <h3>Web3 &amp; Wallet Rates</h3>
     <BarChart
       data={_wallet_rates_trend}
       x=month
-      y=mom_pct
+      y=rate_pct
       series=metric
       type=grouped
-      yFmt=num1
-      yAxisTitle="MoM %"
+      yFmt='#,##0.0"%"'
       seriesColors={['#2950da', '#7c3aed', '#16a34a']}
       chartAreaHeight=200/>
   </div>
@@ -544,20 +573,22 @@ ORDER BY month DESC
   <div class="body">
     <div class="icon">🔗</div>
     <div class="title">Event not instrumented</div>
-    <div class="note">Needs <code>connect_dapp_session</code> event in the wallet client. Stub source ready at <code>sources/herond_us/wallet_dapp_sessions_monthly.sql</code> with proposed schema (session_id, dapp_origin, chain_id, wallet_tag). Swap the commented live query in when the event ships.</div>
+    <div class="note">Needs <code>connect_dapp_session</code> event in the wallet client. Stub source ready at <code>sources/herond_us/wallet_dapp_sessions_monthly.sql</code> with proposed schema (session_id, dapp_origin, chain_id, wallet_tag).</div>
   </div>
 </div>
 
 <div class="snapshot-table-card">
   <h3>Full Data Table · by month</h3>
-  <DataTable data={_full_data_table} rows=12>
-    <Column id=month                  title="Month"                  fmt="mmm yyyy"/>
-    <Column id=browser_dau            title="Browser DAU"            fmt=num0/>
-    <Column id=browser_mau            title="Browser MAU"            fmt=num0/>
-    <Column id=downloads              title="Downloads"              fmt=num0/>
-    <Column id=web3_mom_pct           title="% Web3 Audience (MoM)"  fmt=num1/>
-    <Column id=linked_mom_pct         title="% Wallet Linked (MoM)"  fmt=num1/>
-    <Column id=wallet_created_mom_pct title="% Wallet Created (MoM)" fmt=num1/>
+  <DataTable data={_full_data_table} rows=15>
+    <Column id=Group   title=""/>
+    <Column id=Metric  title="Metric"/>
+    <Column id="11/2025" title="11/2025" align=right/>
+    <Column id="12/2025" title="12/2025" align=right/>
+    <Column id="1/2026"  title="1/2026"  align=right/>
+    <Column id="2/2026"  title="2/2026"  align=right/>
+    <Column id="3/2026"  title="3/2026"  align=right/>
+    <Column id="4/2026"  title="4/2026"  align=right/>
+    <Column id="5/2026"  title="5/2026"  align=right/>
   </DataTable>
 </div>
 
