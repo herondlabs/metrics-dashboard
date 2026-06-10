@@ -17,18 +17,32 @@ export const config = {
 };
 
 // Paths exempt from Basic Auth — accessible without password.
-// `/snapshot` là public-facing metrics snapshot, public-by-design để link gửi
-// cho investor / partner / press không cần credential. Match cả `/snapshot/`,
-// `/snapshot.html` và `/snapshot/sub/page` nếu sau này có sub-route.
+//
+// `/snapshot` là public-facing metrics snapshot (investor / partner / press
+// nhận link không cần credential). Để trang render hoàn toàn không bị popup
+// xin password trên các sub-resource (JS chunks, WASM, parquet, manifests,
+// images), middleware cũng bypass mọi đường dẫn asset bên dưới — Evidence
+// emit chúng dưới `/_app/`, `/data/`, `/api/` và mọi extension tĩnh quen
+// thuộc. Browser tải `/`, `/wallet`, hoặc bất kỳ route HTML nào khác vẫn
+// đụng auth gate.
 const PUBLIC_PATH_PREFIXES = ['/snapshot'];
+const PUBLIC_ASSET_PREFIXES = ['/_app/', '/data/', '/api/'];
+const PUBLIC_ASSET_EXTENSIONS =
+	/\.(svg|png|jpg|jpeg|gif|ico|webp|wasm|json|css|js|map|parquet|txt|woff|woff2|ttf|eot)$/i;
 
 function isPublicPath(pathname) {
-	return PUBLIC_PATH_PREFIXES.some(
+	const matchesSnapshot = PUBLIC_PATH_PREFIXES.some(
 		(prefix) =>
 			pathname === prefix ||
 			pathname.startsWith(prefix + '/') ||
 			pathname.startsWith(prefix + '.')
 	);
+	if (matchesSnapshot) return true;
+
+	if (PUBLIC_ASSET_PREFIXES.some((p) => pathname.startsWith(p))) return true;
+	if (PUBLIC_ASSET_EXTENSIONS.test(pathname)) return true;
+
+	return false;
 }
 
 export default function middleware(request) {
