@@ -1,5 +1,5 @@
--- Mobile MAU 6 tháng theo platform (Android, iOS) từ Firebase user_engagement
--- Aggregate-only — output chỉ có month + platform + count
+-- Mobile MAU over 6 months by platform (Android, iOS) from Firebase user_engagement
+-- Aggregate-only — output has only month + platform + count
 
 SELECT
   DATE_TRUNC(PARSE_DATE('%Y%m%d', event_date), MONTH) AS month,

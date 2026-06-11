@@ -51,7 +51,7 @@ theme:
     negative:
       light: "#ff3b30"
       dark: "#FF453A"
-    # Herond chưa define — Evidence fallback
+    # Not defined by Herond — Evidence fallback
     positive:
       light: "#16a34a"
       dark: "#4ade80"
@@ -70,8 +70,8 @@ plugins:
     "@evidence-dev/core-components": {}
 
   datasources:
-    # You can add additional datasources here by adding npm packages. 
-    # Make to also add them to `package.json`.
+    # You can add additional datasources here by adding npm packages.
+    # Make sure to also add them to `package.json`.
     "@evidence-dev/bigquery": { }
     "@evidence-dev/csv": { }
     "@evidence-dev/databricks": { }

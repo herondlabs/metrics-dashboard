@@ -2,54 +2,54 @@
 -- Page: 3 — Retention
 --
 -- ===== COHORT FIX v1 — merged 2026-05-14 =====
--- Backup version cũ tại: _backup/cohort_fix_v1_pre_merge_<timestamp>/desktop_retention_cohort_weekly.sql.bak
+-- Old version backup at: _backup/cohort_fix_v1_pre_merge_<timestamp>/desktop_retention_cohort_weekly.sql.bak
 -- Audit pack: docs/analysis/cohort_fix_v1/
 --
--- BUG CŨ:
---   cohort_date dùng `first_seen_date` (user property tĩnh, có thể bị
---   back-date xa) trong khi activity dùng DATE(event_timestamp) (event
---   time thực). Hai trục thời gian không đồng bộ:
---     - User có first_seen_date = Mar 30 nhưng first event_timestamp
---       = Apr 20 -> gán vào cohort_week Mar 30 nhưng days_since = 21
---       -> KHÔNG vào Week 0 (rơi vào Week 3).
---   Hệ quả: W0 nhảy 0-100% giữa các tuần. Mar 30-Apr 13 tụt 87% -> 62%.
+-- OLD BUG:
+--   cohort_date used `first_seen_date` (static user property, can be
+--   back-dated far) while activity used DATE(event_timestamp) (real event
+--   time). The two time axes were not in sync:
+--     - User with first_seen_date = Mar 30 but first event_timestamp
+--       = Apr 20 -> assigned to cohort_week Mar 30 but days_since = 21
+--       -> NOT in Week 0 (falls into Week 3).
+--   Consequence: W0 jumps 0-100% between weeks. Mar 30-Apr 13 dropped 87% -> 62%.
 --
 -- FIX:
---   1. cohort_date = MIN(DATE(event_timestamp)) trong window 60 ngày.
+--   1. cohort_date = MIN(DATE(event_timestamp)) within the 60-day window.
 --   2. HAVING MIN(active_date) = MIN(first_seen_date)
---      -> chỉ giữ user có first activity khớp first_seen_date claim
---      -> loại user có SDK inconsistency / device_id reuse / back-dated.
+--      -> keep only users whose first activity matches the first_seen_date claim
+--      -> exclude users with SDK inconsistency / device_id reuse / back-dated.
 --   3. W0 = 100% by construction.
---   4. Maturity guard cho W0: cohort_week < 7 ngày tuổi -> NULL.
+--   4. Maturity guard for W0: cohort_week younger than 7 days -> NULL.
 --
--- IMPACT đo được (audit ngày 2026-05-14):
---   - W0 từ 0-100% nhảy -> 100% ổn định trên cohort đã chín.
---   - cohort_size GIẢM đáng kể ở vài tuần (loại noise).
+-- Measured IMPACT (audit on 2026-05-14):
+--   - W0 jumping 0-100% -> stable 100% on matured cohorts.
+--   - cohort_size DROPPED significantly in some weeks (noise removed).
 --
--- ⚠️ DATA QUALITY WARNINGS sau khi fix (phơi ra bởi audit, KHÔNG do fix tạo):
---   (1) Cohort tuần 2026-04-06 cực lớn bất thường (Windows: 16,678 user;
---       macOS: 2,418) nhưng W1 chỉ 0.1-0.3%. Khả năng cao: install farm /
+-- ⚠️ DATA QUALITY WARNINGS after the fix (exposed by the audit, NOT created by the fix):
+--   (1) Cohort week 2026-04-06 abnormally large (Windows: 16,678 users;
+--       macOS: 2,418) but W1 only 0.1-0.3%. Likely: install farm /
 --       bot traffic / bundled installer / regression release Apr 06.
---       → Cần điều tra source acquisition + review build release notes.
---   (2) Audit thấy ~37% user trong cohort Apr 06 bị loại do
+--       → Need to investigate acquisition source + review build release notes.
+--   (2) Audit found ~37% of users in cohort Apr 06 excluded due to
 --       MIN(active_date) ≠ MIN(first_seen_date) — SDK reporting
---       inconsistency ở quy mô lớn. Cần audit SDK lifecycle + device_id
---       stability cho Windows/macOS build.
---   (3) Cohort tuần 2026-03-23 retention cao bất thường (W1 = 61.5%
---       Windows, 47.9% macOS) — survivorship bias từ window 60-day, không
---       phải retention thật. Không nên dùng để benchmark.
+--       inconsistency at large scale. Need to audit SDK lifecycle + device_id
+--       stability for the Windows/macOS build.
+--   (3) Cohort week 2026-03-23 abnormally high retention (W1 = 61.5%
+--       Windows, 47.9% macOS) — survivorship bias from the 60-day window, not
+--       real retention. Should not be used for benchmarking.
 --
--- Notes (giữ từ version cũ):
---   * Weekly cohort retention (week_0 → week_5) với conditional NULL khi cohort chưa đủ tuổi.
---   * Pair với Cohort week (mobile_retention_cohort_weekly).
---   * Cohort: vẫn dùng `is_new_user` + `first_seen_date` để cross-check, KHÔNG dùng làm cohort_date.
---   * `winia32-bc` ĐÃ THÊM vào platform filter + Windows CASE branch.
+-- Notes (kept from the old version):
+--   * Weekly cohort retention (week_0 → week_5) with conditional NULL when the cohort is not old enough.
+--   * Pair with Cohort week (mobile_retention_cohort_weekly).
+--   * Cohort: still uses `is_new_user` + `first_seen_date` to cross-check, NOT used as cohort_date.
+--   * `winia32-bc` ADDED to the platform filter + Windows CASE branch.
 --   * Observation date ALIGNED to DATE_SUB(CURRENT_DATE(), INTERVAL 2 DAY) — was INTERVAL 1 DAY,
---     standardize cohort age threshold = 2 days theo convention với daily cohort queries.
+--     standardize cohort age threshold = 2 days per convention with daily cohort queries.
 -- ===============================================
 
 WITH events_in_window AS (
-  -- Pre-extract & normalize columns (tránh UNNEST lặp lại)
+  -- Pre-extract & normalize columns (avoid repeated UNNEST)
   SELECT
     CASE
       WHEN platform IN ('winx64-bc', 'winia32-bc') THEN 'Windows'
@@ -75,11 +75,11 @@ activity AS (
   WHERE uid IS NOT NULL
 ),
 
--- ⭐ cohort_date = MIN(active_date) thay vì first_seen_date.
+-- ⭐ cohort_date = MIN(active_date) instead of first_seen_date.
 -- HAVING:
---   (a) first_seen_date >= window_start -> loại user back-dated xa.
---   (b) MIN(active_date) = MIN(first_seen_date) -> first event của user
---       khớp với first_seen_date claim, đảm bảo user thực sự mới.
+--   (a) first_seen_date >= window_start -> exclude far back-dated users.
+--   (b) MIN(active_date) = MIN(first_seen_date) -> the user's first event
+--       matches the first_seen_date claim, ensuring the user is truly new.
 cohorts AS (
   SELECT
     platform,
@@ -124,7 +124,7 @@ SELECT
   w.cohort_week,
   w.cohort_size,
 
-  -- Week 0 maturity guard: cohort_week phải >= 7 ngày tuổi mới show.
+  -- Week 0 maturity guard: cohort_week must be >= 7 days old to show.
   CASE
     WHEN DATE_DIFF(DATE_SUB(CURRENT_DATE(), INTERVAL 2 DAY), w.cohort_week, DAY) >= 6
     THEN ROUND(SAFE_DIVIDE(w.week_0, w.cohort_size), 3)

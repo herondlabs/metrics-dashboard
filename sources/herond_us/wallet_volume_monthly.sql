@@ -39,10 +39,9 @@ events AS (
 -- absent from the chart's x-axis and tooltips snap to the nearest bar instead
 -- of reading "$0" for the empty months.
 --
--- Organic-only. The VC narrative needs the gap filled with manual counts;
--- that variant lives in `wallet_volume_monthly_vc.sql` and is referenced
--- only from `pages/vc.md`. Internal wallet page reads from this file
--- unmodified.
+-- Organic-only; the internal wallet page reads from this file unmodified.
+-- (A `wallet_volume_monthly_vc.sql` imputed variant for the snapshot page
+-- once existed but was never wired up, and has been removed.)
 month_series AS (
   SELECT month_start
   FROM UNNEST(GENERATE_DATE_ARRAY(

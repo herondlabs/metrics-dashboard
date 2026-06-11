@@ -6,8 +6,11 @@
 // screen customization in app.html would be lost every build.
 //
 // Evidence's own sync mechanism (see node_modules/@evidence-dev/evidence/cli.js)
-// already overlays ./pages/, ./static/, ./components/, ./partials/, and app.css,
-// so those don't need patching here.
+// already overlays ./pages/, ./static/, ./components/, ./partials/, and a
+// project-root app.css *when one is present* — so those don't need patching
+// here. This project ships no root app.css today, so +layout.svelte's
+// `../app.css` import resolves to Evidence's stock template app.css; all
+// custom styling lives in the <style> blocks of +layout.svelte and the pages.
 
 import fs from 'node:fs';
 import path from 'node:path';

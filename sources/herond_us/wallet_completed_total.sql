@@ -1,6 +1,6 @@
--- Tổng wallets tạo thành công 30 ngày
--- Tách "total" (gồm campaign airdrop bots) vs "real users" (có browser engagement event)
--- Note: filter `script` param đã bỏ vì audit cho thấy mọi wallet event đều có `script` param
+-- Total wallets successfully created in the last 30 days
+-- Split "total" (includes campaign airdrop bots) vs "real users" (have a browser engagement event)
+-- Note: the `script` param filter was removed because the audit showed every wallet event has a `script` param
 
 WITH wallet_creators AS (
   SELECT DISTINCT (SELECT value FROM UNNEST(parameters) WHERE key = 'device_id') AS device_id

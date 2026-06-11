@@ -1,5 +1,5 @@
 # BigQuery connection — dataset `analytics_511186310` (Firebase, asia-southeast1)
-# Credentials được pull từ env vars EVIDENCE_SOURCE__herond_apac__*
+# Credentials are pulled from env vars EVIDENCE_SOURCE__herond_apac__*
 
 name: herond_apac
 type: bigquery

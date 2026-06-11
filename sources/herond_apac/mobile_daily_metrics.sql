@@ -1,10 +1,10 @@
 -- Source: DS-C1 — Mobile Daily Metrics (Eden's Browser Dashboard 2.0)
 -- Page: 1 — Overview
 -- Notes:
---   * Time series daily với pivot Android/iOS thành column riêng (DAU + Sessions + New Users).
+--   * Daily time series pivoting Android/iOS into separate columns (DAU + Sessions + New Users).
 --   * Sessions count via CONCAT(user_id, ga_session_id) — mobile-only pattern (Desktop session_id NULL).
---   * New users dùng `first_open` event (Firebase auto) — Desktop dùng `is_new_user` flag thay thế.
---   * @DS_START_DATE / @DS_END_DATE đã thay bằng last 30 days từ CURRENT_DATE.
+--   * New users use the `first_open` event (Firebase auto) — Desktop uses the `is_new_user` flag instead.
+--   * @DS_START_DATE / @DS_END_DATE replaced with last 200 days from CURRENT_DATE.
 
 SELECT
   PARSE_DATE('%Y%m%d', event_date) AS date,

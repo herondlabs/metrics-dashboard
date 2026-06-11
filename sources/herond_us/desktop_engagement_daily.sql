@@ -2,23 +2,23 @@
 -- Page: 2 — Engagement
 --
 -- ===== MODIFIED 2026-05-14 (v2): COALESCE(user_id, device_id) identity =====
--- Backup version cũ: _backup/scorecards_user_id_20260514_083855/desktop_engagement_daily.sql.bak
+-- Backup of old version: _backup/scorecards_user_id_20260514_083855/desktop_engagement_daily.sql.bak
 --
 -- Identity rule (denominator):
---   - user_id nếu có (logged-in account, bao gồm wallet),
---   - else device_id từ engagement event (anonymous browser user).
---   → Bao gồm cả users CHƯA login mà vẫn engage browser.
+--   - user_id if present (logged-in account, including wallet),
+--   - else device_id from engagement event (anonymous browser user).
+--   → Includes users NOT yet logged in who still engage with the browser.
 --
--- WHERE giữ event_name='user_engagement' + browser platforms vì
--- engagement_time_msec là signal browser-specific (wallet events không có).
+-- WHERE keeps event_name='user_engagement' + browser platforms because
+-- engagement_time_msec is a browser-specific signal (wallet events do not have it).
 --
 -- Notes:
---   * Time series daily với median engagement seconds + sessions/DAU ratio per platform (Win/Mac).
---   * Engagement_time_msec từ event_params, P50 via APPROX_QUANTILES, convert ms → sec.
---   * `winia32-bc` ĐÃ THÊM vào platform filter và Windows CASE branch.
---   * Date range: 200 ngày, exclude ngày đang chạy.
+--   * Daily time series with median engagement seconds + sessions/DAU ratio per platform (Win/Mac).
+--   * Engagement_time_msec from event_params, P50 via APPROX_QUANTILES, convert ms → sec.
+--   * `winia32-bc` ADDED to the platform filter and Windows CASE branch.
+--   * Date range: 200 days, exclude the currently running day.
 --   * ⚠️ sessions_per_dau FALLBACK: session_id top-level NULL,
---     dùng COUNTIF(event_name='user_engagement') như proxy (over-counts vs true sessions ~10x).
+--     use COUNTIF(event_name='user_engagement') as a proxy (over-counts vs true sessions ~10x).
 -- ===========================================================================
 
 SELECT

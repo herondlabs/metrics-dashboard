@@ -510,7 +510,7 @@ GROUP BY platform_group ORDER BY downloads DESC
 </h2>
 
 <Grid cols=4>
-  <BigValue data={_total_kpi} value=total_mau comparison=wow_growth comparisonFmt=pct1 comparisonTitle="WoW" title="Total MAU" fmt=num0/>
+  <BigValue data={_total_kpi} value=total_mau comparison=wow_growth comparisonFmt=pct1 comparisonTitle="WAU WoW" title="Total MAU" fmt=num0/>
   <BigValue data={_stickiness_kpi} value=dau_mau_ratio title="Mobile DAU/MAU" fmt=pct1/>
   <BigValue data={_retention_kpi} value=d1_rate title="Mobile D1 retention" fmt=pct1/>
   <BigValue data={_downloads_kpi} value=total_downloads title="Desktop downloads (30d)" fmt=num0/>

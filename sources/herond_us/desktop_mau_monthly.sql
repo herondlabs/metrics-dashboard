@@ -1,12 +1,12 @@
--- Desktop MAU 6 tháng — tất cả platform, breakdown Windows/macOS/Other
+-- Desktop MAU 6 months — all platforms, breakdown Windows/macOS/Other
 --
 -- ===== MODIFIED 2026-05-21: include 'Other' bucket =====
--- Trước đó filter platform IN (Win/Mac) → chart tổng KHÔNG match scorecard
--- (scorecard `mau` count tất cả active_id bất kể platform). Giờ thêm 'Other'
--- bucket cho mọi platform khác → chart total = scorecard total.
+-- Previously filtered platform IN (Win/Mac) → chart total did NOT match scorecard
+-- (scorecard `mau` counts all active_id regardless of platform). Now add the 'Other'
+-- bucket for every other platform → chart total = scorecard total.
 -- =======================================================
 --
--- Identity rule (COALESCE user_id, device_id-from-engagement) giữ nguyên.
+-- Identity rule (COALESCE user_id, device_id-from-engagement) unchanged.
 
 SELECT
   DATE_TRUNC(DATE(event_timestamp), MONTH) AS month,

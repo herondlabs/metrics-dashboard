@@ -2,11 +2,11 @@
 -- Page: 0 — Homepage
 -- Notes:
 --   * Aggregate click_download events by platform_group + browser_version.
---   * ⚠️ Platform field này KHÁC với user_engagement queries:
+--   * ⚠️ This platform field DIFFERS from the user_engagement queries:
 --       - click_download events: platform = OS string ("Windows 10", "Mac OS X", ...) detected from UA
 --       - user_engagement events: platform = browser build code ("winx64-bc", "osxarm64-bc", ...)
---     → Vẫn giữ LIKE 'Windows%' / 'Mac%' (không thêm 'winia32-bc' — không phù hợp ở đây).
---   * Original event_timestamp BETWEEN TIMESTAMP(...) đã thay bằng DATE(event_timestamp) BETWEEN
+--     → Still keep LIKE 'Windows%' / 'Mac%' (do not add 'winia32-bc' — not appropriate here).
+--   * Original event_timestamp BETWEEN TIMESTAMP(...) was replaced with DATE(event_timestamp) BETWEEN
 --     DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY) AND DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY).
 
 SELECT

@@ -1,10 +1,10 @@
 -- Source: DS9-Retention Mobile (Android + iOS) (Eden's Browser Dashboard 2.0)
 -- Page: 3 — Retention
 -- Notes:
---   * Cohort daily với D1/D7/D14/D30 retention rates.
---   * Cohort identification: `first_open` event (Firebase auto) — Desktop counterpart dùng `is_new_user='true'` flag.
---   * 60-day window relative tới latest data day; cohort_age_days exposed cho conditional NULL filtering.
---   * Không dùng @DS_START_DATE/@DS_END_DATE — date logic tự include trong query.
+--   * Daily cohort with D1/D7/D14/D30 retention rates.
+--   * Cohort identification: `first_open` event (Firebase auto) — Desktop counterpart uses the `is_new_user='true'` flag.
+--   * 60-day window relative to the latest data day; cohort_age_days exposed for conditional NULL filtering.
+--   * Does not use @DS_START_DATE/@DS_END_DATE — date logic is self-included in the query.
 
 WITH latest AS (
   SELECT MAX(_TABLE_SUFFIX) AS last_date

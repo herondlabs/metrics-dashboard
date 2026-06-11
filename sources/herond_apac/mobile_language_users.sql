@@ -1,9 +1,9 @@
 -- Source: DS9 — Device Language by Users (Eden's Browser Dashboard 2.0)
 -- Page: 4 — Demographics
 -- Notes:
---   * Top 10 languages by mobile MAU. CASE statement maps `device.language` codes (en%, vi%, ...) thành full names.
+--   * Top 10 languages by mobile MAU. CASE statement maps `device.language` codes (en%, vi%, ...) to full names.
 --   * Indonesian merged 'in%' + 'id%' (legacy iso code).
---   * @DS_START_DATE / @DS_END_DATE đã thay bằng last 30 days.
+--   * @DS_START_DATE / @DS_END_DATE replaced with last 30 days.
 
 SELECT
   CASE

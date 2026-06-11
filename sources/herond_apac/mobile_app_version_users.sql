@@ -1,8 +1,8 @@
 -- Source: DS7 — App Version Adoption (Eden's Browser Dashboard 2.0)
 -- Page: 4 — Demographics
 -- Notes:
---   * Users by app version. Spec không LIMIT — output có thể nhiều hàng nếu nhiều minor versions.
---   * @DS_START_DATE / @DS_END_DATE đã thay bằng last 30 days.
+--   * Users by app version. Spec has no LIMIT — output may have many rows if there are many minor versions.
+--   * @DS_START_DATE / @DS_END_DATE replaced with last 30 days.
 
 SELECT
   app_info.version AS app_version,

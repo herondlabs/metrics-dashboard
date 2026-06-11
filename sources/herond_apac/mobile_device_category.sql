@@ -2,7 +2,7 @@
 -- Page: 4 — Demographics
 -- Notes:
 --   * mobile / tablet / smart_tv split. Donut chart input.
---   * @DS_START_DATE / @DS_END_DATE đã thay bằng last 30 days.
+--   * @DS_START_DATE / @DS_END_DATE replaced with last 30 days.
 
 SELECT
   device.category AS category,

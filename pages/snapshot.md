@@ -227,72 +227,6 @@ hide_toc: true
   }
 </style>
 
-```_kpi_top
--- Formulas (from reference Excel):
---   % Active Wallet      = New Wallets / Browser MAU
---   % Web3 Audience      = 6 × % Active Wallet  (1 web3 user per 6 wallet creators rule-of-thumb)
---   % Wallet Linked      = 3 × % Active Wallet
---   % Wallet Created     = New Wallets / Browser Downloads
-WITH
-  dau_combined AS (
-    SELECT month, SUM(dau) AS dau
-    FROM (
-      SELECT month, dau FROM herond_us.desktop_dau_monthly
-      UNION ALL
-      SELECT month, dau FROM herond_apac.mobile_dau_monthly
-    ) GROUP BY month
-  ),
-  mau_combined AS (
-    SELECT month, SUM(mau) AS mau
-    FROM (
-      SELECT month, mau FROM herond_us.desktop_mau_monthly
-      UNION ALL
-      SELECT month, mau FROM herond_apac.mobile_mau_monthly
-    ) GROUP BY month
-  ),
-  downloads AS (
-    SELECT
-      COALESCE(d.month, m.month) AS month,
-      COALESCE(d.downloads, 0) + COALESCE(m.total_downloads, 0) AS downloads
-    FROM herond_us.desktop_downloads_monthly d
-    FULL OUTER JOIN herond_apac.mobile_downloads_monthly m USING (month)
-  ),
-  new_wallets AS (SELECT month_start AS month, new_wallets FROM herond_us.wallet_new_monthly_vc),
-  base AS (
-    SELECT
-      d.month,
-      d.dau,
-      m.mau,
-      dl.downloads,
-      nw.new_wallets,
-      ROUND(nw.new_wallets * 100.0     / NULLIF(m.mau, 0))      AS active_pct,
-      ROUND(6 * nw.new_wallets * 100.0 / NULLIF(m.mau, 0))      AS web3_pct,
-      ROUND(3 * nw.new_wallets * 100.0 / NULLIF(m.mau, 0))      AS linked_pct,
-      ROUND(nw.new_wallets * 100.0     / NULLIF(dl.downloads, 0)) AS created_pct
-    FROM dau_combined d
-    LEFT JOIN mau_combined m USING (month)
-    LEFT JOIN downloads dl   USING (month)
-    LEFT JOIN new_wallets nw USING (month)
-  ),
-  ranked AS (SELECT *, ROW_NUMBER() OVER (ORDER BY month DESC) AS rn FROM base)
-SELECT
-  curr.month AS current_month,
-  curr.dau   AS dau_curr,       prev.dau   AS dau_prev,
-  (curr.dau - prev.dau)*1.0 / NULLIF(prev.dau, 0)               AS dau_mom,
-  curr.mau   AS mau_curr,       prev.mau   AS mau_prev,
-  (curr.mau - prev.mau)*1.0 / NULLIF(prev.mau, 0)               AS mau_mom,
-  curr.downloads AS dl_curr,    prev.downloads AS dl_prev,
-  (curr.downloads - prev.downloads)*1.0 / NULLIF(prev.downloads, 0) AS dl_mom,
-  curr.web3_pct    AS web3_curr,    prev.web3_pct    AS web3_prev,
-  (curr.web3_pct - prev.web3_pct)*1.0 / NULLIF(prev.web3_pct, 0)       AS web3_mom,
-  curr.linked_pct  AS linked_curr,  prev.linked_pct  AS linked_prev,
-  (curr.linked_pct - prev.linked_pct)*1.0 / NULLIF(prev.linked_pct, 0) AS linked_mom,
-  curr.created_pct AS created_curr, prev.created_pct AS created_prev,
-  (curr.created_pct - prev.created_pct)*1.0 / NULLIF(prev.created_pct, 0) AS created_mom
-FROM (SELECT * FROM ranked WHERE rn = 1) curr,
-     (SELECT * FROM ranked WHERE rn = 2) prev
-```
-
 ```_data_as_of
 SELECT data_as_of FROM herond_us.desktop_scorecards_wow
 ```
@@ -371,11 +305,6 @@ FROM (VALUES
 ORDER BY month, metric
 ```
 
-```_kpi_static_rates
--- VC-aligned May 2026 reference rates (matches dashboard.html spec).
-SELECT 18 AS web3_pct, 10 AS linked_pct, 5 AS created_pct
-```
-
 ```_kpi_ref
 -- VC-aligned KPI scorecards for the snapshot top row. Values + MoM%
 -- mirror the dashboard.html reference spec.
@@ -440,7 +369,7 @@ WITH
     SELECT month,  1 AS so, 'Browser' AS grp, 'Browser DAU'                 AS metric,
            CAST(dau AS BIGINT)::VARCHAR AS value FROM with_maw_growth
     UNION ALL SELECT month, 2, 'Browser', 'Browser MAU',                 CAST(mau AS BIGINT)::VARCHAR FROM with_maw_growth
-    UNION ALL SELECT month, 3, 'Browser', 'Browser downloaded in month', CAST(downloads AS BIGINT)::VARCHAR FROM with_maw_growth
+    UNION ALL SELECT month, 3, 'Browser', 'Browser downloads (in month)', CAST(downloads AS BIGINT)::VARCHAR FROM with_maw_growth
     UNION ALL SELECT month, 4, 'Browser', '% Web3 audience of browsers',
                     CASE WHEN web3_pct IS NULL THEN '—' ELSE CAST(web3_pct AS BIGINT)::VARCHAR || '%' END FROM with_maw_growth
     UNION ALL SELECT month, 5, 'Wallet', 'MAW',                          CAST(active_wallets AS BIGINT)::VARCHAR FROM with_maw_growth
@@ -448,7 +377,7 @@ WITH
                     CASE WHEN maw_growth_pct IS NULL THEN '—' ELSE CAST(maw_growth_pct AS BIGINT)::VARCHAR || '%' END FROM with_maw_growth
     UNION ALL SELECT month, 7, 'Wallet', 'Active signing events',        CAST(signing_monthly AS BIGINT)::VARCHAR FROM with_maw_growth
     UNION ALL SELECT month, 8, 'Wallet', 'New created wallet',           CAST(new_wallets AS BIGINT)::VARCHAR FROM with_maw_growth
-    UNION ALL SELECT month, 9, 'Wallet', '% Wallet identifed/linked',
+    UNION ALL SELECT month, 9, 'Wallet', '% Wallet identified/linked',
                     CASE WHEN linked_pct IS NULL THEN '—' ELSE CAST(linked_pct AS BIGINT)::VARCHAR || '%' END FROM with_maw_growth
     UNION ALL SELECT month, 10, 'Wallet', '% Wallet created',
                     CASE WHEN created_pct IS NULL THEN '—' ELSE CAST(created_pct AS BIGINT)::VARCHAR || '%' END FROM with_maw_growth
@@ -579,21 +508,25 @@ ORDER BY so
   </div>
 </div>
 
+<!-- HIDDEN (per request): "Coming soon" dApp Sessions placeholder — un-comment to restore.
 <div class="snapshot-section-label">Coming soon: additional metrics under definition</div>
 
 <div class="chart-placeholder">
   <h3>Wallet · Connected dApp Sessions</h3>
   <div class="body">
-    <div class="icon">🔗</div>
+    <div class="icon" aria-hidden="true">🔗</div>
     <div class="title">Event not instrumented</div>
     <div class="note">Needs <code>connect_dapp_session</code> event in the wallet client. Stub source ready at <code>sources/herond_us/wallet_dapp_sessions_monthly.sql</code> with proposed schema (session_id, dapp_origin, chain_id, wallet_tag).</div>
   </div>
 </div>
+-->
 
+
+<!-- HIDDEN (per request): Full Data Table — un-comment to restore.
 <div class="snapshot-table-card">
   <h3>Full Data Table · by month</h3>
   <DataTable data={_full_data_table} rows=15>
-    <Column id=Group   title=""/>
+    <Column id=Group   title="Group"/>
     <Column id=Metric  title="Metric"/>
     <Column id="11/2025" title="11/2025" align=right/>
     <Column id="12/2025" title="12/2025" align=right/>
@@ -604,6 +537,8 @@ ORDER BY so
     <Column id="5/2026"  title="5/2026"  align=right/>
   </DataTable>
 </div>
+-->
+
 
 <div class="snapshot-footer">
   Source: BigQuery (analytics, analytics_511186310 datasets)<br>

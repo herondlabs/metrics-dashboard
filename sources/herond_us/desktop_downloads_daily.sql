@@ -2,7 +2,7 @@
 -- Page: 0 — Homepage
 -- Notes:
 --   * Time series daily click_download events.
---   * Original event_timestamp BETWEEN TIMESTAMP(...) đã thay bằng DATE(event_timestamp) BETWEEN
+--   * Original event_timestamp BETWEEN TIMESTAMP(...) was replaced with DATE(event_timestamp) BETWEEN
 --     DATE_SUB(CURRENT_DATE(), INTERVAL 200 DAY) AND DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY).
 
 SELECT

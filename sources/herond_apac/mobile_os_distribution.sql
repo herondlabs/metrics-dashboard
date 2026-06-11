@@ -2,7 +2,7 @@
 -- Page: 4 — Demographics
 -- Notes:
 --   * Aggregate by operating_system (Android vs iOS) — donut/pie chart input.
---   * @DS_START_DATE / @DS_END_DATE đã thay bằng last 30 days.
+--   * @DS_START_DATE / @DS_END_DATE replaced with last 30 days.
 
 SELECT
   device.operating_system AS os,

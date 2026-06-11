@@ -73,7 +73,7 @@
 	 * Defined here so every page (Browser, Wallet, future
 	 * pages) gets a consistent look without duplicating CSS.
 	 * Individual pages may override specific rules locally
-	 * (vc.md does this for its tighter subhead spacing).
+	 * (snapshot.md does this for its tighter subhead spacing).
 	 * ───────────────────────────────────────────────────────── */
 
 	/* Tighten Evidence's outer padding (default px-6/8/12) */
