@@ -505,6 +505,26 @@ FROM herond_us.desktop_downloads_by_version
 GROUP BY platform_group ORDER BY downloads DESC
 ```
 
+```_crash_android
+SELECT crash_free_users_rate, active_users, crashed_users
+FROM herond_apac.mobile_crash_free_30d WHERE platform = 'Android'
+```
+
+```_crash_ios
+SELECT crash_free_users_rate, active_users, crashed_users
+FROM herond_apac.mobile_crash_free_30d WHERE platform = 'iOS'
+```
+
+```_crash_daily
+SELECT date, platform, crash_free_users_rate, crashed_users, active_users
+FROM herond_apac.mobile_crash_free_daily ORDER BY date
+```
+
+```_crash_by_version
+SELECT app_version, crash_events, crashed_users, crash_free_users_rate
+FROM herond_apac.mobile_crash_by_version ORDER BY crash_events DESC
+```
+
 <h2 class="section-heading">
   Headline KPIs<span class="relative inline-block info-wrap"><span class="info-icon">i</span><span class="info-tooltip"><strong>DAU/MAU</strong> measures how many of the month's users open the browser on a given day.<br/><br/><strong>D1 retention</strong> is the share of new installs that return the next day. The current figure includes campaign-driven devices and does not yet isolate organic users.</span></span>
 </h2>
@@ -790,6 +810,33 @@ Sessions per day and median time spent, by platform. Mobile is measured precisel
 
 </Tab>
 
+<Tab label="Stability" id="stability">
+
+<p class="text-sm text-gray-600 mb-3">Mobile app stability from Firebase <code>app_exception</code> (fatal crashes). <strong>Crash-free users %</strong> = 1 − users who hit a crash ÷ active users. Desktop crash tracking is not yet instrumented.</p>
+
+<Grid cols=2>
+  <BigValue data={_crash_android} value=crash_free_users_rate title="Android crash-free users (30d)" fmt=pct2/>
+  <BigValue data={_crash_ios} value=crash_free_users_rate title="iOS crash-free users (30d)" fmt=pct2/>
+</Grid>
+
+<Grid cols=2>
+<div>
+  <h3 class="subsection-heading">Crash-free users · daily (60d)</h3>
+  <LineChart data={_crash_daily} x=date y=crash_free_users_rate series=platform yAxisTitle="Crash-free users" yFmt=pct2 yMin=0.95/>
+</div>
+<div>
+  <h3 class="subsection-heading">Top crashing app versions (30d)</h3>
+  <DataTable data={_crash_by_version} rows=8>
+    <Column id=app_version title="Version"/>
+    <Column id=crash_events title="Crashes" align=right/>
+    <Column id=crashed_users title="Users hit" align=right/>
+    <Column id=crash_free_users_rate title="Crash-free" fmt=pct2 align=right/>
+  </DataTable>
+</div>
+</Grid>
+
+</Tab>
+
 </Tabs>
 
 <details class="mt-8 border-t border-gray-200 pt-4">
@@ -803,5 +850,6 @@ Sessions per day and median time spent, by platform. Mobile is measured precisel
   <li>Threshold suppression: mobile cohorts shown only with at least 100 users. Desktop is exempt due to small sample size.</li>
   <li>WoW growth: change in WAU compared with the prior week.</li>
   <li>Desktop sessions are estimated from <code>user_engagement</code> event counts; Mobile sessions use Firebase <code>ga_session_id</code>.</li>
+  <li>App stability (mobile): crash-free users % from Firebase <code>app_exception</code> (fatal crashes); crashed users ÷ active users over the window. Desktop crash tracking is not yet instrumented.</li>
 </ul>
 </details>

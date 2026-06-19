@@ -14,3 +14,6 @@ Logo
 _backup
 Tài liệu tham khảo
 
+# generated Word exports of the markdown docs (regenerate from the .md)
+*.docx
+
