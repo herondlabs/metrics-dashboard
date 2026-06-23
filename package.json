@@ -10,6 +10,7 @@
     "sources": "evidence sources",
     "sources:strict": "evidence sources --strict",
     "preview": "evidence preview",
+    "build:event-catalog": "node scripts/event-tracking/build.mjs && python3 scripts/event-tracking/to-xlsx.py",
     "postinstall": "node scripts/patch-evidence-template.mjs"
   },
   "engines": {

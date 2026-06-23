@@ -17,3 +17,12 @@ Tài liệu tham khảo
 # generated Word exports of the markdown docs (regenerate from the .md)
 *.docx
 
+# Herond design-system skill — local design reference, not part of the deployed app
+herond-design/
+
+
+# generated spreadsheet exports
+*.xlsx
+
+# generated event-catalog intermediate (regenerate via npm run build:event-catalog)
+scripts/event-tracking/catalog.json
