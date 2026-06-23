@@ -167,7 +167,7 @@ hide_title: true
     letter-spacing: -0.02em;
   }
 
-  /* BigValue comparison (WoW arrow + value) — smaller, muted */
+  /* BigValue comparison (delta arrow + value) — smaller, muted */
   :global(.pt-2.pb-3.pl-0.mr-3 > p.text-xs) {
     font-size: 0.75rem;
     margin-top: 0.5rem !important;
@@ -264,8 +264,8 @@ WITH m AS (SELECT * FROM herond_apac.mobile_scorecards_wow),
      d AS (SELECT * FROM herond_us.desktop_scorecards_wow)
 SELECT
   m.mau + d.mau AS total_mau,
-  (m.wau + d.wau - m.wau_prev_week - d.wau_prev_week) * 1.0
-    / NULLIF(m.wau_prev_week + d.wau_prev_week, 0) AS wow_growth
+  (m.mau + d.mau - m.mau_prev_month - d.mau_prev_month) * 1.0
+    / NULLIF(m.mau_prev_month + d.mau_prev_month, 0) AS mom_growth
 FROM m, d
 ```
 
@@ -530,7 +530,7 @@ FROM herond_apac.mobile_crash_by_version ORDER BY crash_events DESC
 </h2>
 
 <Grid cols=4>
-  <BigValue data={_total_kpi} value=total_mau comparison=wow_growth comparisonFmt=pct1 comparisonTitle="WAU WoW" title="Total MAU" fmt=num0/>
+  <BigValue data={_total_kpi} value=total_mau comparison=mom_growth comparisonFmt=pct1 comparisonTitle="MoM" title="Total MAU" fmt=num0/>
   <BigValue data={_stickiness_kpi} value=dau_mau_ratio title="Mobile DAU/MAU" fmt=pct1/>
   <BigValue data={_retention_kpi} value=d1_rate title="Mobile D1 retention" fmt=pct1/>
   <BigValue data={_downloads_kpi} value=total_downloads title="Desktop downloads (30d)" fmt=num0/>
@@ -848,7 +848,7 @@ Sessions per day and median time spent, by platform. Mobile is measured precisel
   <li>Wallet "real users": devices with both a wallet event and a user_engagement event in the last 30 days.</li>
   <li>D1 retention is averaged over cohorts aged 2 to 8 days to reduce single-day noise.</li>
   <li>Threshold suppression: mobile cohorts shown only with at least 100 users. Desktop is exempt due to small sample size.</li>
-  <li>WoW growth: change in WAU compared with the prior week.</li>
+  <li>Total MAU MoM growth: change in total MAU versus the previous calendar month.</li>
   <li>Desktop sessions are estimated from <code>user_engagement</code> event counts; Mobile sessions use Firebase <code>ga_session_id</code>.</li>
   <li>App stability (mobile): crash-free users % from Firebase <code>app_exception</code> (fatal crashes); crashed users ÷ active users over the window. Desktop crash tracking is not yet instrumented.</li>
 </ul>
