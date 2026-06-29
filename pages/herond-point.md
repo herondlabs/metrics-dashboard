@@ -56,6 +56,12 @@ SELECT action, events FROM herond_us.hp_tooltip_actions ORDER BY events DESC
 ```_hp_event_volume
 SELECT event_name, events, identified_users, first_seen FROM herond_us.hp_event_volume ORDER BY events DESC
 ```
+```_hp_newtab
+SELECT impressions, clicks, dismisses, ctr, dismiss_rate FROM herond_us.hp_newtab_banner
+```
+```_hp_newtab_daily
+SELECT date, metric, events FROM herond_us.hp_newtab_banner_daily ORDER BY date, metric
+```
 
 <h1 class="text-2xl font-bold mb-1">Herond Point</h1>
 <p class="text-sm text-gray-500 mb-4">Browse-to-earn rewards — sessions, daily check-in, browse cycles, quests, lottery &amp; referral. KPIs over the last 30 days; trends &amp; breakdowns over the last 60 days. Hover the <span class="info-icon">i</span> on any heading for a full explanation.</p>
@@ -179,6 +185,18 @@ SELECT event_name, events, identified_users, first_seen FROM herond_us.hp_event_
   <BarChart data={_hp_tooltip} x=action y=events yAxisTitle="Events"/>
 </div>
 </Grid>
+
+<h2 class="section-heading">New-tab banner · Herond Point promo · Last 60 days<span class="relative inline-block info-wrap"><span class="info-icon">i</span><span class="info-tooltip">The Herond Point promo banner on the browser <strong>new-tab page</strong> (the "Building your Proof of Contribution" card), tracked by <code>load_new_tab_banner</code> → <code>click_new_tab_banner</code> / <code>dismiss_new_tab_banner</code>.<br/><br/><strong>Separate surface:</strong> these events do <em>not</em> carry <code>hp_session_id</code>, so they sit outside the 19 HP events and aren't yet linked into the HP session funnel.<br/><strong>CTR is computable here</strong> (unlike the in-HP sidebar banner above) because an impression event (<code>load</code>) exists.<br/>Counts <em>all</em> new-tab banners — no <code>banner_id</code> is available to isolate the HP promo. Shipped 2026-06-22 (staged rollout), so volumes are small and mostly anonymous.</span></span></h2>
+
+<Grid cols=4>
+  <BigValue data={_hp_newtab} value=impressions  title="Impressions (loads)" fmt=num0/>
+  <BigValue data={_hp_newtab} value=clicks       title="Clicks" fmt=num0/>
+  <BigValue data={_hp_newtab} value=ctr          title="Click-through rate" fmt='#,##0.0"%"'/>
+  <BigValue data={_hp_newtab} value=dismisses    title="Dismisses" fmt=num0/>
+</Grid>
+
+<h3 class="subsection-heading">New-tab banner daily (impressions vs clicks vs dismisses)<span class="relative inline-block info-wrap"><span class="info-icon">i</span><span class="info-tooltip">Daily volume of <code>load_new_tab_banner</code> (impressions), <code>click_new_tab_banner</code> and <code>dismiss_new_tab_banner</code> over the last 60 days. Shows the staged-rollout ramp since 2026-06-22.</span></span></h3>
+<LineChart data={_hp_newtab_daily} x=date y=events series=metric yAxisTitle="Events"/>
 
 <h2 class="section-heading">All Herond Point events · Last 60 days<span class="relative inline-block info-wrap"><span class="info-icon">i</span><span class="info-tooltip">Every HP event (those carrying <code>hp_session_id</code>) by total volume. "Identified users" = distinct <code>user_id</code> — a floor, since most events lack <code>user_id</code>.</span></span></h2>
 
