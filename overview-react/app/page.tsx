@@ -167,6 +167,7 @@ export default function Page() {
             </ToggleGroup>
           </div>
         </div>
+        <p className="mt-3 text-xs text-muted-foreground">Period scopes the active-users metric, trend &amp; platform mix. Other panels use their own fixed windows (weekly flow · matured cohorts · 30-day crash · monthly downloads).</p>
       </header>
 
       {!data || !view ? (
@@ -205,7 +206,9 @@ export default function Page() {
             <Section title="North-star" aside={<span className="text-sm text-muted-foreground">the numbers the whole team moves</span>}>
               <div className="grid gap-4 lg:grid-cols-3">
                 <Kpi title="Weekly Engaged Attention" value={`${fmtCompact(engNow / 60)} h`} delta={engWow} deltaLabel="WoW · all platforms" ok={engWow >= 0} />
-                <Kpi title="Total WAU (all platforms)" value={fmtNum(f.wau)} delta={f.wau / f.wau_prev - 1} deltaLabel="WoW" ok={f.wau >= f.wau_prev} />
+                {grain === "week"
+                  ? <Kpi title="Total WAU" value={fmtNum(view.total)} delta={view.totalDelta} deltaLabel="WoW" ok={view.totalDelta >= 0} />
+                  : <Kpi title={`Total ${view.metric}`} value={fmtNum(view.total)} hint="monthly · MoM hidden (Apr 2026 anomaly)" />}
                 <Kpi title="Weekly Habitual Users (≥3 days)" value={fmtNum(data.pulse.total_whu)} delta={data.pulse.whu_wow} deltaLabel="WoW" ok={data.pulse.whu_wow >= 0} />
               </div>
             </Section>
