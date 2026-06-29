@@ -13,8 +13,7 @@ import {
   ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent,
   type ChartConfig,
 } from "@/components/ui/chart";
-import { AppWindow } from "lucide-react";
-import { SiAndroid, SiIos, SiMacos } from "@icons-pack/react-simple-icons";
+import { SiAndroid, SiApple } from "@icons-pack/react-simple-icons";
 import { cn } from "@/lib/utils";
 import { loadOverview, pivotSeries, type Overview } from "@/lib/data";
 
@@ -25,10 +24,21 @@ type Os = (typeof OS_ALL)[number];
 const OS_COLOR: Record<Os, string> = {
   Windows: "#3373f6", macOS: "#a855f7", Android: "#16c784", iOS: "#f59e0b",
 };
-// Real brand logos via simple-icons; Windows keeps a lucide glyph (its logo was
-// removed from simple-icons for trademark reasons).
+// Official Microsoft 4-square logo, self-hosted (not in simple-icons for trademark
+// reasons). Keeps its brand colors regardless of the chip tint.
+function MicrosoftIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 23 23" {...props}>
+      <path fill="#f25022" d="M1 1h10v10H1z" />
+      <path fill="#7fba00" d="M12 1h10v10H12z" />
+      <path fill="#00a4ef" d="M1 12h10v10H1z" />
+      <path fill="#ffb900" d="M12 12h10v10H12z" />
+    </svg>
+  );
+}
+// Windows: Microsoft logo. macOS & iOS: Apple logo. Android: Android logo.
 const OS_ICON: Record<Os, React.ComponentType<React.SVGProps<SVGSVGElement>>> = {
-  Windows: AppWindow, macOS: SiMacos, Android: SiAndroid, iOS: SiIos,
+  Windows: MicrosoftIcon, macOS: SiApple, Android: SiAndroid, iOS: SiApple,
 };
 
 function OsIcon({ os, className }: { os: Os; className?: string }) {
