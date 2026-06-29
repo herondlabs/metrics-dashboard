@@ -13,7 +13,8 @@ import {
   ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent,
   type ChartConfig,
 } from "@/components/ui/chart";
-import { AppWindow, Bot, Command, Smartphone, type LucideIcon } from "lucide-react";
+import { AppWindow } from "lucide-react";
+import { SiAndroid, SiIos, SiMacos } from "@icons-pack/react-simple-icons";
 import { cn } from "@/lib/utils";
 import { loadOverview, pivotSeries, type Overview } from "@/lib/data";
 
@@ -24,7 +25,11 @@ type Os = (typeof OS_ALL)[number];
 const OS_COLOR: Record<Os, string> = {
   Windows: "#3373f6", macOS: "#a855f7", Android: "#16c784", iOS: "#f59e0b",
 };
-const OS_ICON: Record<Os, LucideIcon> = { Windows: AppWindow, macOS: Command, Android: Bot, iOS: Smartphone };
+// Real brand logos via simple-icons; Windows keeps a lucide glyph (its logo was
+// removed from simple-icons for trademark reasons).
+const OS_ICON: Record<Os, React.ComponentType<React.SVGProps<SVGSVGElement>>> = {
+  Windows: AppWindow, macOS: SiMacos, Android: SiAndroid, iOS: SiIos,
+};
 
 function OsIcon({ os, className }: { os: Os; className?: string }) {
   const Icon = OS_ICON[os];

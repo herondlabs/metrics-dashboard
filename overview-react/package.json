@@ -12,6 +12,7 @@
   "dependencies": {
     "@duckdb/duckdb-wasm": "^1.29.0",
     "@floating-ui/react": "^0.27.19",
+    "@icons-pack/react-simple-icons": "^13.13.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.21.0",
