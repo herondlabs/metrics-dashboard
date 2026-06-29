@@ -14,6 +14,7 @@ const TABLES: { schema: string; name: string }[] = [
   { schema: "herond_us", name: "wallet_full_funnel" },
   { schema: "herond_us", name: "wallet_chain_breakdown" },
   { schema: "herond_us", name: "desktop_retention_cohort_weekly" },
+  { schema: "herond_us", name: "desktop_retention_cohort" },
   { schema: "herond_us", name: "wallet_lifetime_totals" },
   { schema: "herond_us", name: "wallet_active_users_monthly" },
   { schema: "herond_us", name: "wallet_new_monthly" },

@@ -188,6 +188,17 @@ export default function Page() {
           iOS: { label: "iOS", color: "#f59e0b" },
           Desktop: { label: "Desktop", color: "#3373f6" },
         };
+        const retMap = new Map(data.retOs.map((r) => [r.platform, r]));
+        const retRows = view.os.map((o) => {
+          const r = retMap.get(o);
+          const cohort = r?.cohort ?? 0;
+          return { os: o, has: !!r && cohort > 0, cohort, d1: cohort ? r!.d1r / cohort : 0, d7: cohort ? r!.d7r / cohort : 0, d30: cohort ? r!.d30r / cohort : 0 };
+        });
+        const retSel = view.os.map((o) => retMap.get(o)).filter((r): r is NonNullable<typeof r> => !!r);
+        const cohortSum = retSel.reduce((s, r) => s + r.cohort, 0);
+        const totD1 = cohortSum ? retSel.reduce((s, r) => s + r.d1r, 0) / cohortSum : 0;
+        const totD7 = cohortSum ? retSel.reduce((s, r) => s + r.d7r, 0) / cohortSum : 0;
+        const totD30 = cohortSum ? retSel.reduce((s, r) => s + r.d30r, 0) / cohortSum : 0;
         return (
           <>
             {/* North-star band */}
@@ -243,13 +254,53 @@ export default function Page() {
             </Section>
 
             {/* Leading indicators */}
-            <Section title="Leading indicators" aside={<span className="text-sm text-muted-foreground">predict future WAU · all platforms</span>}>
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+            <Section title="Leading indicators" aside={<span className="text-sm text-muted-foreground">predict future WAU</span>}>
+              <div className="grid grid-cols-2 gap-4">
                 <Kpi title="New users / week" value={fmtNum(data.newUsers.new_cur)} delta={data.newUsers.new_wow} deltaLabel="WoW" ok={data.newUsers.new_wow >= 0} />
-                <Kpi title="D1 retention (Android)" value={fmtPct(data.retDepth.d1)} hint="matured cohorts" />
-                <Kpi title="D7 retention (Android)" value={fmtPct(data.retDepth.d7)} ok={data.retDepth.d7 >= TARGET.d7} hint={`target ≥ ${fmtPct0(TARGET.d7)}`} />
                 <Kpi title="Stickiness (DAU/WAU)" value={fmtPct(data.pulse.stickiness)} hint="depth of weekly use" />
               </div>
+              <Card className="mt-4 p-5">
+                <h3 className="mb-3 text-sm font-semibold">Retention by platform <span className="font-normal text-muted-foreground">· matured cohorts (30–60d) · D1 / D7 / D30</span></h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b text-left text-xs uppercase tracking-wider text-muted-foreground">
+                        <th className="py-2 font-medium">Platform</th>
+                        <th className="py-2 text-right font-medium">Cohort</th>
+                        <th className="py-2 text-right font-medium">D1</th>
+                        <th className="py-2 text-right font-medium">D7</th>
+                        <th className="py-2 text-right font-medium">D30</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {retRows.map((r) => (
+                        <tr key={r.os} className="border-b last:border-0">
+                          <td className="py-2"><span className="flex items-center gap-2"><OsIcon os={r.os} className="size-3.5" />{r.os}</span></td>
+                          <td className="py-2 text-right tabular-nums text-muted-foreground">{r.has ? fmtNum(r.cohort) : "—"}</td>
+                          <td className="py-2 text-right tabular-nums">{r.has ? fmtPct(r.d1) : "—"}</td>
+                          <td className={cn("py-2 text-right font-medium tabular-nums", r.has ? (r.d7 >= TARGET.d7 ? "text-emerald-600" : "text-amber-600") : "")}>{r.has ? fmtPct(r.d7) : "—"}</td>
+                          <td className="py-2 text-right tabular-nums">{r.has ? fmtPct(r.d30) : "—"}</td>
+                        </tr>
+                      ))}
+                      <tr className="border-t-2 font-semibold">
+                        <td className="py-2">Total · {view.os.length}/4</td>
+                        <td className="py-2 text-right tabular-nums">{fmtNum(cohortSum)}</td>
+                        <td className="py-2 text-right tabular-nums">{fmtPct(totD1)}</td>
+                        <td className={cn("py-2 text-right tabular-nums", totD7 >= TARGET.d7 ? "text-emerald-600" : "text-amber-600")}>{fmtPct(totD7)}</td>
+                        <td className="py-2 text-right tabular-nums">{fmtPct(totD30)}</td>
+                      </tr>
+                      <tr className="text-muted-foreground">
+                        <td className="py-2">Industry avg (mobile apps)*</td>
+                        <td className="py-2 text-right">—</td>
+                        <td className="py-2 text-right tabular-nums">~25%</td>
+                        <td className="py-2 text-right tabular-nums">~11%</td>
+                        <td className="py-2 text-right tabular-nums">~6%</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground">D7 target ≥ {fmtPct0(TARGET.d7)}. *Per-browser retention (Brave / Edge / Chrome / Firefox) is not publicly available, so we benchmark against general mobile-app retention. macOS cohort is tiny (~84) — read with caution.</p>
+              </Card>
             </Section>
 
             {/* Downloads & acquisition */}

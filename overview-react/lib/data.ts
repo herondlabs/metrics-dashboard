@@ -10,7 +10,7 @@ export type Pulse = {
 };
 export type NewUsers = { new_cur: number; new_prev: number; new_wow: number };
 export type WalletKpi = { wallet_mau: number; new_wallets: number };
-export type RetDepth = { d1: number; d7: number; d30: number };
+export type RetOs = { platform: string; d1r: number; d7r: number; d30r: number; cohort: number };
 export type WauFlow = { retained: number; churned: number; resurrected: number; new_active: number; wau: number; wau_prev: number };
 export type Market = { country: string; wau: number; wow: number };
 export type EngagedPoint = { period: string; engaged_minutes: number };
@@ -36,7 +36,7 @@ export type Overview = {
   crash: Crash;
   crashVersion: CrashVersion | null;
   walletKpi: WalletKpi;
-  retDepth: RetDepth;
+  retOs: RetOs[];
   wauFlow: WauFlow;
   markets: Market[];
   engaged: EngagedPoint[];
@@ -146,18 +146,22 @@ const SQL = {
       UNION ALL
       SELECT strftime(week_start, '%Y-%m-%d') AS period, engaged_minutes FROM herond_us.overview_engaged_attention
     ) GROUP BY period ORDER BY period`,
-  // Android D1/D7/D30 from fully-matured cohorts (30–60 days old), size-weighted.
-  retDepth: `
-    SELECT
-      SUM(d1_retained) * 1.0 / NULLIF(SUM(cohort_size), 0) AS d1,
-      SUM(d7_retained) * 1.0 / NULLIF(SUM(cohort_size), 0) AS d7,
-      SUM(d30_retained) * 1.0 / NULLIF(SUM(cohort_size), 0) AS d30
-    FROM herond_apac.mobile_retention_cohort
-    WHERE platform = 'Android' AND cohort_age_days BETWEEN 30 AND 60`,
+  // D1/D7/D30 per OS from fully-matured cohorts (30–60 days old). Returns retained
+  // sums + cohort so the page can show each OS and an exact size-weighted Total.
+  retOs: `
+    SELECT platform,
+      SUM(d1_retained) AS d1r, SUM(d7_retained) AS d7r, SUM(d30_retained) AS d30r, SUM(cohort_size) AS cohort
+    FROM (
+      SELECT platform, cohort_size, d1_retained, d7_retained, d30_retained, cohort_age_days FROM herond_apac.mobile_retention_cohort
+      UNION ALL
+      SELECT platform, cohort_size, d1_retained, d7_retained, d30_retained, cohort_age_days FROM herond_us.desktop_retention_cohort
+    )
+    WHERE cohort_age_days BETWEEN 30 AND 60
+    GROUP BY platform`,
 };
 
 export async function loadOverview(): Promise<Overview> {
-  const [pulse, newUsers, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, walletKpi, retDepth, wauFlow, markets, engaged, downloads] =
+  const [pulse, newUsers, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, walletKpi, retOs, wauFlow, markets, engaged, downloads] =
     await Promise.all([
       query<Pulse>(SQL.pulse),
       query<NewUsers>(SQL.newUsers),
@@ -171,7 +175,7 @@ export async function loadOverview(): Promise<Overview> {
       query<Crash>(SQL.crash),
       query<CrashVersion>(SQL.crashVersion),
       query<WalletKpi>(SQL.walletKpi),
-      query<RetDepth>(SQL.retDepth),
+      query<RetOs>(SQL.retOs),
       query<WauFlow>(SQL.wauFlow),
       query<Market>(SQL.markets),
       query<EngagedPoint>(SQL.engaged),
@@ -180,7 +184,7 @@ export async function loadOverview(): Promise<Overview> {
   return {
     pulse: pulse[0], newUsers: newUsers[0], weekly, monthly, geo, funnel, chain,
     retention, totals: totals[0], crash: crash[0], crashVersion: crashVersion[0] ?? null,
-    walletKpi: walletKpi[0], retDepth: retDepth[0],
+    walletKpi: walletKpi[0], retOs,
     wauFlow: wauFlow[0], markets, engaged, downloads,
   };
 }
