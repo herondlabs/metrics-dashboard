@@ -3,7 +3,16 @@
 	import '../app.css';
 	import { EvidenceDefaultLayout } from '@evidence-dev/core-components';
 	import { page } from '$app/stores';
+	import { onMount } from 'svelte';
+	import { showQueries } from '@evidence-dev/component-utilities/stores';
 	export let data;
+
+	// Hide Evidence's per-query result previews by default. In dev the store
+	// defaults to `true` (and localStorageStore persists that), which clutters
+	// the page with "N records with N properties" rows. Force it off on each full
+	// load; the kebab ⋮ → "Show Queries" toggle still re-enables them, and the
+	// choice survives client-side navigation (only a full reload resets to hidden).
+	onMount(() => showQueries.set(false));
 
 	// Nav links shown in the header. /snapshot is intentionally excluded
 	// from the menu (the page itself also opts out via `hide_topnav: true`).
