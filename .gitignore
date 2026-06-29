@@ -26,3 +26,4 @@ herond-design/
 
 # generated event-catalog intermediate (regenerate via npm run build:event-catalog)
 scripts/event-tracking/catalog.json
+.gstack/
