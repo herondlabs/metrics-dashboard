@@ -178,6 +178,16 @@ export default function Page() {
         const engWow = engPrev ? engNow / engPrev - 1 : 0;
         const f = data.wauFlow;
         const net = f.wau - f.wau_prev;
+        const dlSum = (r?: { Android: number; iOS: number; Desktop: number }) => (r ? r.Android + r.iOS + r.Desktop : 0);
+        const dlNow = data.downloads.at(-1);
+        const dlTotal = dlSum(dlNow);
+        const dlPrev = dlSum(data.downloads.at(-2));
+        const dlMom = dlPrev ? dlTotal / dlPrev - 1 : 0;
+        const dlConfig: ChartConfig = {
+          Android: { label: "Android", color: "#16c784" },
+          iOS: { label: "iOS", color: "#f59e0b" },
+          Desktop: { label: "Desktop", color: "#3373f6" },
+        };
         return (
           <>
             {/* North-star band */}
@@ -240,6 +250,32 @@ export default function Page() {
                 <Kpi title="D7 retention (Android)" value={fmtPct(data.retDepth.d7)} ok={data.retDepth.d7 >= TARGET.d7} hint={`target ≥ ${fmtPct0(TARGET.d7)}`} />
                 <Kpi title="Stickiness (DAU/WAU)" value={fmtPct(data.pulse.stickiness)} hint="depth of weekly use" />
               </div>
+            </Section>
+
+            {/* Downloads & acquisition */}
+            <Section title="Downloads &amp; acquisition" aside={<span className="text-sm text-muted-foreground">monthly installs · all platforms</span>}>
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                <Kpi title="Downloads / month" value={fmtNum(dlTotal)} delta={dlMom} deltaLabel="MoM" ok={dlMom >= 0} />
+                <Kpi title="Android" value={fmtNum(dlNow?.Android ?? 0)} hint="latest month" />
+                <Kpi title="iOS" value={fmtNum(dlNow?.iOS ?? 0)} hint="latest month" />
+                <Kpi title="Desktop" value={fmtNum(dlNow?.Desktop ?? 0)} hint="Win + macOS" />
+              </div>
+              <Card className="mt-4 p-5">
+                <h3 className="mb-3 text-sm font-semibold">Monthly downloads by platform</h3>
+                <ChartContainer config={dlConfig} className="h-[260px] w-full">
+                  <BarChart data={data.downloads} margin={{ left: 4, right: 8, top: 8 }}>
+                    <CartesianGrid vertical={false} />
+                    <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} minTickGap={20} />
+                    <YAxis tickLine={false} axisLine={false} width={44} tickFormatter={(v) => fmtCompact(v as number)} />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <ChartLegend content={<ChartLegendContent />} />
+                    <Bar dataKey="Android" stackId="d" fill="var(--color-Android)" radius={[0, 0, 0, 0]} />
+                    <Bar dataKey="iOS" stackId="d" fill="var(--color-iOS)" radius={[0, 0, 0, 0]} />
+                    <Bar dataKey="Desktop" stackId="d" fill="var(--color-Desktop)" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ChartContainer>
+                <p className="mt-2 text-xs text-muted-foreground">Acquisition is mobile-led (Android ≫ iOS, desktop small) and cooling off the Feb peak (~83K → ~41K/mo). Downloads feed the &ldquo;new users&rdquo; leading indicator above.</p>
+              </Card>
             </Section>
 
             {/* Stability */}

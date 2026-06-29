@@ -14,6 +14,7 @@ export type RetDepth = { d1: number; d7: number; d30: number };
 export type WauFlow = { retained: number; churned: number; resurrected: number; new_active: number; wau: number; wau_prev: number };
 export type Market = { country: string; wau: number; wow: number };
 export type EngagedPoint = { period: string; engaged_minutes: number };
+export type DownloadRow = { period: string; Android: number; iOS: number; Desktop: number };
 export type SeriesRow = { period: string; platform: string; active_users: number };
 export type Totals = { swap_volume: number; wallets: number; markets: number };
 export type Crash = {
@@ -39,6 +40,7 @@ export type Overview = {
   wauFlow: WauFlow;
   markets: Market[];
   engaged: EngagedPoint[];
+  downloads: DownloadRow[];
 };
 
 const SQL = {
@@ -130,6 +132,14 @@ const SQL = {
       (SELECT wau FROM herond_us.overview_wau_flow) + (SELECT wau FROM herond_apac.overview_wau_flow) AS wau,
       (SELECT wau_prev FROM herond_us.overview_wau_flow) + (SELECT wau_prev FROM herond_apac.overview_wau_flow) AS wau_prev`,
   markets: `SELECT country, wau, wow FROM herond_apac.overview_market_quality ORDER BY wau DESC`,
+  downloads: `
+    SELECT period, SUM(android) AS "Android", SUM(ios) AS "iOS", SUM(desktop) AS "Desktop" FROM (
+      SELECT strftime(month, '%Y-%m') AS period, android_downloads AS android, ios_downloads AS ios, 0 AS desktop
+      FROM herond_apac.mobile_downloads_monthly
+      UNION ALL
+      SELECT strftime(month, '%Y-%m') AS period, 0, 0, downloads
+      FROM herond_us.desktop_downloads_monthly
+    ) GROUP BY period ORDER BY period`,
   engaged: `
     SELECT period, SUM(engaged_minutes) AS engaged_minutes FROM (
       SELECT strftime(week_start, '%Y-%m-%d') AS period, engaged_minutes FROM herond_apac.overview_engaged_attention
@@ -147,7 +157,7 @@ const SQL = {
 };
 
 export async function loadOverview(): Promise<Overview> {
-  const [pulse, newUsers, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, walletKpi, retDepth, wauFlow, markets, engaged] =
+  const [pulse, newUsers, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, walletKpi, retDepth, wauFlow, markets, engaged, downloads] =
     await Promise.all([
       query<Pulse>(SQL.pulse),
       query<NewUsers>(SQL.newUsers),
@@ -165,12 +175,13 @@ export async function loadOverview(): Promise<Overview> {
       query<WauFlow>(SQL.wauFlow),
       query<Market>(SQL.markets),
       query<EngagedPoint>(SQL.engaged),
+      query<DownloadRow>(SQL.downloads),
     ]);
   return {
     pulse: pulse[0], newUsers: newUsers[0], weekly, monthly, geo, funnel, chain,
     retention, totals: totals[0], crash: crash[0], crashVersion: crashVersion[0] ?? null,
     walletKpi: walletKpi[0], retDepth: retDepth[0],
-    wauFlow: wauFlow[0], markets, engaged,
+    wauFlow: wauFlow[0], markets, engaged, downloads,
   };
 }
 
