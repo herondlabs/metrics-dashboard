@@ -1,0 +1,1 @@
+[{"name":"chain_id","evidenceType":"string","typeFidelity":"precise"},{"name":"chain_name","evidenceType":"string","typeFidelity":"precise"},{"name":"swap_count","evidenceType":"number","typeFidelity":"precise"},{"name":"volume_usd","evidenceType":"number","typeFidelity":"precise"}]

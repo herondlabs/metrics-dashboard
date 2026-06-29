@@ -1,0 +1,1 @@
+[{"name":"country","evidenceType":"string","typeFidelity":"precise"},{"name":"users","evidenceType":"number","typeFidelity":"precise"},{"name":"pct_share","evidenceType":"number","typeFidelity":"precise"}]

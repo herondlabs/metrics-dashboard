@@ -1,0 +1,124 @@
+"use client";
+
+import { query } from "./duckdb";
+
+export type Pulse = {
+  total_wau: number; wau_wow: number; total_dau: number; stickiness: number;
+  total_whu: number; whu_wow: number; mobile_wau: number; desktop_wau: number;
+  mobile_wow: number; desktop_wow: number; mobile_mau: number; mobile_mau_mom: number;
+  data_as_of: string;
+};
+export type NewUsers = { new_cur: number; new_prev: number; new_wow: number };
+export type SeriesRow = { period: string; platform: string; active_users: number };
+export type Totals = { swap_volume: number; wallets: number; markets: number };
+export type Crash = { android_cf: number; ios_cf: number };
+
+export type Overview = {
+  pulse: Pulse;
+  newUsers: NewUsers;
+  weekly: SeriesRow[];
+  monthly: SeriesRow[];
+  geo: { country: string; users: number; pct_share: number }[];
+  funnel: { step_label: string; unique_users: number }[];
+  chain: { chain_name: string; volume_usd: number }[];
+  retention: { cohort: string; week_1_rate: number }[];
+  totals: Totals;
+  crash: Crash;
+};
+
+const SQL = {
+  pulse: `
+    WITH d AS (SELECT * FROM herond_us.desktop_scorecards_wow),
+         m AS (SELECT * FROM herond_apac.mobile_scorecards_wow),
+         wu AS (SELECT * FROM herond_us.overview_whu),
+         wm AS (SELECT * FROM herond_apac.overview_whu)
+    SELECT
+      d.wau + m.wau AS total_wau,
+      ((d.wau + m.wau) * 1.0 / NULLIF(d.wau_prev_week + m.wau_prev_week, 0)) - 1 AS wau_wow,
+      d.dau + m.dau AS total_dau,
+      (d.dau + m.dau) * 1.0 / NULLIF(d.wau + m.wau, 0) AS stickiness,
+      wu.whu + wm.whu AS total_whu,
+      ((wu.whu + wm.whu) * 1.0 / NULLIF(wu.whu_prev_week + wm.whu_prev_week, 0)) - 1 AS whu_wow,
+      m.wau AS mobile_wau, d.wau AS desktop_wau,
+      (m.wau * 1.0 / NULLIF(m.wau_prev_week, 0)) - 1 AS mobile_wow,
+      (d.wau * 1.0 / NULLIF(d.wau_prev_week, 0)) - 1 AS desktop_wow,
+      m.mau AS mobile_mau,
+      (m.mau * 1.0 / NULLIF(m.mau_prev_month, 0)) - 1 AS mobile_mau_mom,
+      d.data_as_of AS data_as_of
+    FROM d, m, wu, wm`,
+  newUsers: `
+    WITH dd AS (
+      SELECT date, (new_users_windows + new_users_macos) AS n FROM herond_us.desktop_daily_metrics
+      UNION ALL
+      SELECT date, (new_users_android + new_users_ios) AS n FROM herond_apac.mobile_daily_metrics
+    ), mx AS (SELECT MAX(date) AS last_date FROM dd)
+    SELECT
+      SUM(CASE WHEN date > last_date - INTERVAL 7 DAY THEN n ELSE 0 END) AS new_cur,
+      SUM(CASE WHEN date > last_date - INTERVAL 14 DAY AND date <= last_date - INTERVAL 7 DAY THEN n ELSE 0 END) AS new_prev,
+      (SUM(CASE WHEN date > last_date - INTERVAL 7 DAY THEN n ELSE 0 END) * 1.0
+        / NULLIF(SUM(CASE WHEN date > last_date - INTERVAL 14 DAY AND date <= last_date - INTERVAL 7 DAY THEN n ELSE 0 END), 0)) - 1 AS new_wow
+    FROM dd, mx`,
+  weekly: `
+    SELECT strftime(week_start, '%Y-%m-%d') AS period, os AS platform, active_users
+    FROM (
+      SELECT week_start, os, active_users FROM herond_us.overview_active_weekly
+      UNION ALL
+      SELECT week_start, os, active_users FROM herond_apac.overview_active_weekly
+    )
+    WHERE week_start >= DATE '2026-04-20'
+    ORDER BY week_start, os`,
+  monthly: `
+    SELECT period, platform, active_users FROM (
+      SELECT strftime(month, '%Y-%m') AS period, platform, mau AS active_users
+      FROM herond_us.desktop_mau_monthly WHERE platform IN ('Windows', 'macOS')
+      UNION ALL
+      SELECT strftime(month, '%Y-%m') AS period, platform, mau AS active_users
+      FROM herond_apac.mobile_mau_monthly
+    ) ORDER BY period, platform`,
+  geo: `SELECT country, users, pct_share FROM herond_apac.mobile_geo_top ORDER BY users DESC LIMIT 8`,
+  funnel: `SELECT step_label, unique_users FROM herond_us.wallet_full_funnel WHERE step_order IN (2,3,5,6,8) ORDER BY step_order`,
+  chain: `SELECT chain_name, volume_usd FROM herond_us.wallet_chain_breakdown ORDER BY volume_usd DESC`,
+  retention: `SELECT strftime(cohort_week, '%b %d') AS cohort, week_1_rate FROM herond_us.desktop_retention_cohort_weekly WHERE platform = 'Windows' AND week_1_rate IS NOT NULL ORDER BY cohort_week`,
+  totals: `
+    SELECT
+      (SELECT total_volume_usd FROM herond_us.wallet_lifetime_totals) AS swap_volume,
+      (SELECT total_wallets FROM herond_us.wallet_lifetime_totals) AS wallets,
+      (SELECT COUNT(*) FROM herond_apac.mobile_geo_top) AS markets`,
+  crash: `
+    SELECT
+      MAX(CASE WHEN platform = 'Android' THEN crash_free_users_rate END) AS android_cf,
+      MAX(CASE WHEN platform = 'iOS' THEN crash_free_users_rate END) AS ios_cf
+    FROM herond_apac.mobile_crash_free_30d`,
+};
+
+export async function loadOverview(): Promise<Overview> {
+  const [pulse, newUsers, weekly, monthly, geo, funnel, chain, retention, totals, crash] =
+    await Promise.all([
+      query<Pulse>(SQL.pulse),
+      query<NewUsers>(SQL.newUsers),
+      query<SeriesRow>(SQL.weekly),
+      query<SeriesRow>(SQL.monthly),
+      query<{ country: string; users: number; pct_share: number }>(SQL.geo),
+      query<{ step_label: string; unique_users: number }>(SQL.funnel),
+      query<{ chain_name: string; volume_usd: number }>(SQL.chain),
+      query<{ cohort: string; week_1_rate: number }>(SQL.retention),
+      query<Totals>(SQL.totals),
+      query<Crash>(SQL.crash),
+    ]);
+  return {
+    pulse: pulse[0], newUsers: newUsers[0], weekly, monthly, geo, funnel, chain,
+    retention, totals: totals[0], crash: crash[0],
+  };
+}
+
+// Pivot long [{period, platform, active_users}] → [{period, <platform>: n, ...}] for Recharts.
+export function pivotSeries(rows: SeriesRow[]): { data: Record<string, number | string>[]; platforms: string[] } {
+  const platforms = Array.from(new Set(rows.map((r) => r.platform)));
+  const byPeriod = new Map<string, Record<string, number | string>>();
+  for (const r of rows) {
+    const e = byPeriod.get(r.period) ?? { period: r.period };
+    e[r.platform] = r.active_users;
+    byPeriod.set(r.period, e);
+  }
+  return { data: Array.from(byPeriod.values()), platforms };
+}

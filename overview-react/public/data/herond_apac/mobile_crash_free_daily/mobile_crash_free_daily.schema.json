@@ -1,0 +1,1 @@
+[{"name":"date","evidenceType":"date","typeFidelity":"precise"},{"name":"platform","evidenceType":"string","typeFidelity":"precise"},{"name":"active_users","evidenceType":"number","typeFidelity":"precise"},{"name":"crashed_users","evidenceType":"number","typeFidelity":"precise"},{"name":"crash_free_users_rate","evidenceType":"number","typeFidelity":"precise"}]

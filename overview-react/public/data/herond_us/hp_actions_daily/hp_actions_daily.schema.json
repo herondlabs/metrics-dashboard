@@ -1,0 +1,1 @@
+[{"name":"date","evidenceType":"date","typeFidelity":"precise"},{"name":"action","evidenceType":"string","typeFidelity":"precise"},{"name":"events","evidenceType":"number","typeFidelity":"precise"}]

@@ -1,0 +1,1 @@
+[{"name":"date","evidenceType":"date","typeFidelity":"precise"},{"name":"platform","evidenceType":"string","typeFidelity":"precise"},{"name":"median_engagement_sec","evidenceType":"number","typeFidelity":"precise"},{"name":"sessions_per_dau","evidenceType":"number","typeFidelity":"precise"}]

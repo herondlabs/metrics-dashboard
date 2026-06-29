@@ -1,0 +1,1 @@
+[{"name":"os","evidenceType":"string","typeFidelity":"precise"},{"name":"os_version","evidenceType":"string","typeFidelity":"precise"},{"name":"users","evidenceType":"number","typeFidelity":"precise"}]
