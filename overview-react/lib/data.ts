@@ -5,10 +5,12 @@ import { query } from "./duckdb";
 export type Pulse = {
   total_wau: number; wau_wow: number; total_dau: number; stickiness: number;
   total_whu: number; whu_wow: number; mobile_wau: number; desktop_wau: number;
-  mobile_wow: number; desktop_wow: number; mobile_mau: number; mobile_mau_mom: number;
-  data_as_of: string;
+  mobile_wow: number; desktop_wow: number; mobile_mau: number; desktop_mau: number;
+  mobile_mau_mom: number; data_as_of: string;
 };
 export type NewUsers = { new_cur: number; new_prev: number; new_wow: number };
+export type WalletKpi = { wallet_mau: number; new_wallets: number };
+export type RetDepth = { d1: number; d7: number; d30: number };
 export type SeriesRow = { period: string; platform: string; active_users: number };
 export type Totals = { swap_volume: number; wallets: number; markets: number };
 export type Crash = { android_cf: number; ios_cf: number };
@@ -24,6 +26,8 @@ export type Overview = {
   retention: { cohort: string; week_1_rate: number }[];
   totals: Totals;
   crash: Crash;
+  walletKpi: WalletKpi;
+  retDepth: RetDepth;
 };
 
 const SQL = {
@@ -42,7 +46,7 @@ const SQL = {
       m.wau AS mobile_wau, d.wau AS desktop_wau,
       (m.wau * 1.0 / NULLIF(m.wau_prev_week, 0)) - 1 AS mobile_wow,
       (d.wau * 1.0 / NULLIF(d.wau_prev_week, 0)) - 1 AS desktop_wow,
-      m.mau AS mobile_mau,
+      m.mau AS mobile_mau, d.mau AS desktop_mau,
       (m.mau * 1.0 / NULLIF(m.mau_prev_month, 0)) - 1 AS mobile_mau_mom,
       d.data_as_of AS data_as_of
     FROM d, m, wu, wm`,
@@ -89,10 +93,22 @@ const SQL = {
       MAX(CASE WHEN platform = 'Android' THEN crash_free_users_rate END) AS android_cf,
       MAX(CASE WHEN platform = 'iOS' THEN crash_free_users_rate END) AS ios_cf
     FROM herond_apac.mobile_crash_free_30d`,
+  walletKpi: `
+    SELECT
+      (SELECT mau FROM herond_us.wallet_active_users_monthly ORDER BY month_start DESC LIMIT 1) AS wallet_mau,
+      (SELECT new_wallets FROM herond_us.wallet_new_monthly ORDER BY month_start DESC LIMIT 1) AS new_wallets`,
+  // Android D1/D7/D30 from fully-matured cohorts (30–60 days old), size-weighted.
+  retDepth: `
+    SELECT
+      SUM(d1_retained) * 1.0 / NULLIF(SUM(cohort_size), 0) AS d1,
+      SUM(d7_retained) * 1.0 / NULLIF(SUM(cohort_size), 0) AS d7,
+      SUM(d30_retained) * 1.0 / NULLIF(SUM(cohort_size), 0) AS d30
+    FROM herond_apac.mobile_retention_cohort
+    WHERE platform = 'Android' AND cohort_age_days BETWEEN 30 AND 60`,
 };
 
 export async function loadOverview(): Promise<Overview> {
-  const [pulse, newUsers, weekly, monthly, geo, funnel, chain, retention, totals, crash] =
+  const [pulse, newUsers, weekly, monthly, geo, funnel, chain, retention, totals, crash, walletKpi, retDepth] =
     await Promise.all([
       query<Pulse>(SQL.pulse),
       query<NewUsers>(SQL.newUsers),
@@ -104,10 +120,12 @@ export async function loadOverview(): Promise<Overview> {
       query<{ cohort: string; week_1_rate: number }>(SQL.retention),
       query<Totals>(SQL.totals),
       query<Crash>(SQL.crash),
+      query<WalletKpi>(SQL.walletKpi),
+      query<RetDepth>(SQL.retDepth),
     ]);
   return {
     pulse: pulse[0], newUsers: newUsers[0], weekly, monthly, geo, funnel, chain,
-    retention, totals: totals[0], crash: crash[0],
+    retention, totals: totals[0], crash: crash[0], walletKpi: walletKpi[0], retDepth: retDepth[0],
   };
 }
 

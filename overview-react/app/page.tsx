@@ -183,13 +183,6 @@ export default function Page() {
                 Shield / VPN / search / set-default have no events yet — we can&rsquo;t see what users actually do in the browser. Instrumenting them is the biggest unlock.
               </Insight>
             </div>
-
-            <h3 className="mt-6 mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Lifetime totals</h3>
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-              <Kpi title="Markets (≥100 users)" value={fmtNum(data.totals.markets)} hint="SEA / South Asia led" />
-              <Kpi title="Wallets created*" value={fmtCompact(data.totals.wallets)} hint="*in-browser feature · incl. April bot spike" />
-              <Kpi title="Cumulative swap volume" value={fmtUsd(data.totals.swap_volume)} hint="wallet feature · 98.5% on BSC" />
-            </div>
           </Section>
 
           {/* C. Trend */}
@@ -219,9 +212,15 @@ export default function Page() {
             </Card>
           </Section>
 
-          {/* D. Graphs */}
-          <Section title="Where it's happening">
-            <div className="grid gap-4 lg:grid-cols-2">
+          {/* D. Reach & retention (Browser) */}
+          <Section title="Reach & retention">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <Kpi title="D1 retention (Android)" value={fmtPct(data.retDepth.d1)} hint="matured cohorts" />
+              <Kpi title="D7 retention (Android)" value={fmtPct(data.retDepth.d7)} hint="matured cohorts" />
+              <Kpi title="D30 retention (Android)" value={fmtPct(data.retDepth.d30)} hint="matured cohorts" />
+              <Kpi title="Markets (≥100 users)" value={fmtNum(data.totals.markets)} hint="SEA / South Asia led" />
+            </div>
+            <div className="mt-4 grid gap-4 lg:grid-cols-2">
               <Card className="p-5">
                 <h3 className="mb-3 text-sm font-semibold">Top markets (mobile)</h3>
                 <ChartContainer config={{ users: { label: "Users", color: "var(--chart-2)" } }} className="h-[260px] w-full">
@@ -235,6 +234,33 @@ export default function Page() {
                 </ChartContainer>
               </Card>
 
+              <Card className="p-5">
+                <h3 className="mb-3 text-sm font-semibold">Windows week-1 retention <span className="font-normal text-emerald-600">· 9% → 27%</span></h3>
+                <ChartContainer config={{ week_1_rate: { label: "Week-1", color: "var(--primary)" } }} className="h-[260px] w-full">
+                  <LineChart data={data.retention} margin={{ left: 4, right: 12, top: 8 }}>
+                    <CartesianGrid vertical={false} />
+                    <XAxis dataKey="cohort" tickLine={false} axisLine={false} tickMargin={8} minTickGap={20} />
+                    <YAxis tickFormatter={(v) => fmtPct0(v as number)} tickLine={false} axisLine={false} width={40} />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <Line type="monotone" dataKey="week_1_rate" stroke="var(--color-week_1_rate)" strokeWidth={2.5} dot={{ r: 3 }} />
+                  </LineChart>
+                </ChartContainer>
+              </Card>
+            </div>
+          </Section>
+
+          {/* E. Wallet — in-browser Web3 feature */}
+          <Section
+            title="Wallet · in-browser Web3 feature"
+            aside={<span className="text-sm text-muted-foreground">a feature of the browser, not a separate product</span>}
+          >
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <Kpi title="Wallet penetration" value={fmtPct(data.walletKpi.wallet_mau / (data.pulse.mobile_mau + data.pulse.desktop_mau))} hint="wallet MAU ÷ browser MAU" />
+              <Kpi title="Wallet MAU" value={fmtNum(data.walletKpi.wallet_mau)} hint="monthly active wallets" />
+              <Kpi title="New wallets / mo" value={fmtNum(data.walletKpi.new_wallets)} hint="latest month, organic" />
+              <Kpi title="Cumulative swap volume" value={fmtUsd(data.totals.swap_volume)} hint="98.5% on BSC" />
+            </div>
+            <div className="mt-4 grid gap-4 lg:grid-cols-2">
               <Card className="p-5">
                 <h3 className="mb-3 text-sm font-semibold">Wallet creation funnel <span className="font-normal text-muted-foreground">· ~38% leak</span></h3>
                 <ChartContainer config={{ unique_users: { label: "Users", color: "var(--chart-3)" } }} className="h-[260px] w-full">
@@ -258,19 +284,6 @@ export default function Page() {
                     <ChartTooltip content={<ChartTooltipContent />} />
                     <Bar dataKey="volume_usd" fill="var(--color-volume_usd)" radius={4} />
                   </BarChart>
-                </ChartContainer>
-              </Card>
-
-              <Card className="p-5">
-                <h3 className="mb-3 text-sm font-semibold">Windows week-1 retention <span className="font-normal text-emerald-600">· 9% → 27%</span></h3>
-                <ChartContainer config={{ week_1_rate: { label: "Week-1", color: "var(--primary)" } }} className="h-[260px] w-full">
-                  <LineChart data={data.retention} margin={{ left: 4, right: 12, top: 8 }}>
-                    <CartesianGrid vertical={false} />
-                    <XAxis dataKey="cohort" tickLine={false} axisLine={false} tickMargin={8} minTickGap={20} />
-                    <YAxis tickFormatter={(v) => fmtPct0(v as number)} tickLine={false} axisLine={false} width={40} />
-                    <ChartTooltip content={<ChartTooltipContent />} />
-                    <Line type="monotone" dataKey="week_1_rate" stroke="var(--color-week_1_rate)" strokeWidth={2.5} dot={{ r: 3 }} />
-                  </LineChart>
                 </ChartContainer>
               </Card>
             </div>
