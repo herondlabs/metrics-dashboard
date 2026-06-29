@@ -24,6 +24,7 @@ const TABLES: { schema: string; name: string }[] = [
   { schema: "herond_apac", name: "mobile_mau_monthly" },
   { schema: "herond_apac", name: "mobile_daily_metrics" },
   { schema: "herond_apac", name: "mobile_crash_free_30d" },
+  { schema: "herond_apac", name: "mobile_crash_by_version" },
   { schema: "herond_apac", name: "mobile_geo_top" },
 ];
 

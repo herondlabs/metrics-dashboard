@@ -13,7 +13,11 @@ export type WalletKpi = { wallet_mau: number; new_wallets: number };
 export type RetDepth = { d1: number; d7: number; d30: number };
 export type SeriesRow = { period: string; platform: string; active_users: number };
 export type Totals = { swap_volume: number; wallets: number; markets: number };
-export type Crash = { android_cf: number; ios_cf: number };
+export type Crash = {
+  android_cf: number; android_crashed: number; android_active: number; android_events: number;
+  ios_cf: number; ios_crashed: number; ios_active: number; ios_events: number;
+};
+export type CrashVersion = { app_version: string; cf: number; au: number; cu: number; ce: number };
 
 export type Overview = {
   pulse: Pulse;
@@ -26,6 +30,7 @@ export type Overview = {
   retention: { cohort: string; week_1_rate: number }[];
   totals: Totals;
   crash: Crash;
+  crashVersion: CrashVersion | null;
   walletKpi: WalletKpi;
   retDepth: RetDepth;
 };
@@ -91,8 +96,21 @@ const SQL = {
   crash: `
     SELECT
       MAX(CASE WHEN platform = 'Android' THEN crash_free_users_rate END) AS android_cf,
-      MAX(CASE WHEN platform = 'iOS' THEN crash_free_users_rate END) AS ios_cf
+      MAX(CASE WHEN platform = 'Android' THEN crashed_users END) AS android_crashed,
+      MAX(CASE WHEN platform = 'Android' THEN active_users END) AS android_active,
+      MAX(CASE WHEN platform = 'Android' THEN crash_events END) AS android_events,
+      MAX(CASE WHEN platform = 'iOS' THEN crash_free_users_rate END) AS ios_cf,
+      MAX(CASE WHEN platform = 'iOS' THEN crashed_users END) AS ios_crashed,
+      MAX(CASE WHEN platform = 'iOS' THEN active_users END) AS ios_active,
+      MAX(CASE WHEN platform = 'iOS' THEN crash_events END) AS ios_events
     FROM herond_apac.mobile_crash_free_30d`,
+  // Worst-crashing release with a meaningful install base (bad-release radar).
+  crashVersion: `
+    SELECT app_version, crash_free_users_rate AS cf, active_users AS au, crashed_users AS cu, crash_events AS ce
+    FROM herond_apac.mobile_crash_by_version
+    WHERE active_users >= 5000
+    ORDER BY crash_free_users_rate ASC
+    LIMIT 1`,
   walletKpi: `
     SELECT
       (SELECT mau FROM herond_us.wallet_active_users_monthly ORDER BY month_start DESC LIMIT 1) AS wallet_mau,
@@ -108,7 +126,7 @@ const SQL = {
 };
 
 export async function loadOverview(): Promise<Overview> {
-  const [pulse, newUsers, weekly, monthly, geo, funnel, chain, retention, totals, crash, walletKpi, retDepth] =
+  const [pulse, newUsers, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, walletKpi, retDepth] =
     await Promise.all([
       query<Pulse>(SQL.pulse),
       query<NewUsers>(SQL.newUsers),
@@ -120,12 +138,14 @@ export async function loadOverview(): Promise<Overview> {
       query<{ cohort: string; week_1_rate: number }>(SQL.retention),
       query<Totals>(SQL.totals),
       query<Crash>(SQL.crash),
+      query<CrashVersion>(SQL.crashVersion),
       query<WalletKpi>(SQL.walletKpi),
       query<RetDepth>(SQL.retDepth),
     ]);
   return {
     pulse: pulse[0], newUsers: newUsers[0], weekly, monthly, geo, funnel, chain,
-    retention, totals: totals[0], crash: crash[0], walletKpi: walletKpi[0], retDepth: retDepth[0],
+    retention, totals: totals[0], crash: crash[0], crashVersion: crashVersion[0] ?? null,
+    walletKpi: walletKpi[0], retDepth: retDepth[0],
   };
 }
 

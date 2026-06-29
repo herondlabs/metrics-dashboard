@@ -19,9 +19,11 @@ import { loadOverview, pivotSeries, type Overview } from "@/lib/data";
 type Grain = "week" | "month" | "all";
 const OS_ALL = ["Windows", "macOS", "Android", "iOS"] as const;
 type Os = (typeof OS_ALL)[number];
+// Four distinct hues so the donut/legend are easy to tell apart.
 const OS_COLOR: Record<Os, string> = {
-  Windows: "var(--chart-1)", Android: "var(--chart-2)", iOS: "var(--chart-4)", macOS: "var(--chart-5)",
+  Windows: "#3373f6", macOS: "#a855f7", Android: "#16c784", iOS: "#f59e0b",
 };
+const OS_ICON: Record<Os, string> = { Windows: "🪟", macOS: "🍎", Android: "🤖", iOS: "📱" };
 
 const nf = new Intl.NumberFormat("en-US");
 const cf = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
@@ -96,7 +98,7 @@ export default function Page() {
     );
     const pivot = pivotSeries(grain === "week" ? data.weekly : data.monthly);
     const cfg: ChartConfig = {};
-    for (const k of os) cfg[k] = { label: k, color: OS_COLOR[k] };
+    for (const k of os) cfg[k] = { label: `${OS_ICON[k]} ${k}`, color: OS_COLOR[k] };
 
     // last two points where every selected OS has a value (handles ragged month edge)
     const complete = pivot.data.filter((p) => os.every((k) => typeof p[k] === "number"));
@@ -147,7 +149,7 @@ export default function Page() {
           <div className="flex items-center gap-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Platform</span>
             <ToggleGroup type="multiple" value={osSel} onValueChange={(v) => setOsSel(v.length ? (v as Os[]) : [...OS_ALL])} variant="outline" size="sm">
-              {OS_ALL.map((o) => <ToggleGroupItem key={o} value={o} className="px-3">{o}</ToggleGroupItem>)}
+              {OS_ALL.map((o) => <ToggleGroupItem key={o} value={o} className="gap-1.5 px-3"><span aria-hidden>{OS_ICON[o]}</span>{o}</ToggleGroupItem>)}
             </ToggleGroup>
           </div>
           <div className="flex items-center gap-3">
@@ -196,6 +198,7 @@ export default function Page() {
                 {view.perOs.map((d) => (
                   <Card key={d.os} className="gap-0 p-5">
                     <div className="flex items-center gap-2">
+                      <span className="text-base leading-none" aria-hidden>{OS_ICON[d.os]}</span>
                       <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: d.fill }} />
                       <span className="text-sm font-semibold">{d.os}</span>
                       <span className="ml-auto text-xs text-muted-foreground tabular-nums">{Math.round((d.value / view.total) * 100)}%</span>
@@ -208,54 +211,6 @@ export default function Page() {
             </div>
           </Section>
 
-          {/* Insights (rule-based) */}
-          <Section title="What the numbers say">
-            <div className="grid gap-3">
-              {view.totalDelta < 0 ? (
-                <Insight tone="bad" title="▼ Reach down.">
-                  Total {view.metric} {fmtPct(view.totalDelta)} {view.deltaLabel} — biggest drag is {view.drag.os} ({fmtPct(view.drag.wow)}).
-                </Insight>
-              ) : (
-                <Insight tone="good" title="▲ Reach up.">
-                  Total {view.metric} {fmtPct(view.totalDelta)} {view.deltaLabel} — led by {view.lead.os} ({fmtPct(view.lead.wow)}).
-                </Insight>
-              )}
-              {data.pulse.whu_wow < 0 ? (
-                <Insight tone="warn" title="🟡 Habit softening.">
-                  Weekly Habitual Users (≥3 days/wk) {fmtPct(data.pulse.whu_wow)} WoW — the leading indicator of future WAU.
-                </Insight>
-              ) : (
-                <Insight tone="good" title="🟢 Habit building.">
-                  Weekly Habitual Users (≥3 days/wk) {fmtPct(data.pulse.whu_wow)} WoW.
-                </Insight>
-              )}
-              <Insight tone="info" title="ℹ️ Core browser features are dark.">
-                Shield / VPN / search / set-default have no events yet — we can&rsquo;t see what users actually do in the browser. Instrumenting them is the biggest unlock.
-              </Insight>
-            </div>
-          </Section>
-
-          {/* Stability — crash-free per OS */}
-          <Section title="Stability · crash-free users" aside={<span className="text-sm text-muted-foreground">from app_exception</span>}>
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              {view.os.map((o) => {
-                const cf2 = o === "Android" ? data.crash.android_cf : o === "iOS" ? data.crash.ios_cf : null;
-                return (
-                  <Card key={o} className="gap-0 p-5">
-                    <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{o}</div>
-                    {cf2 != null ? (
-                      <><div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{fmtPct(cf2)}</div>
-                        <div className={cn("mt-1.5 text-sm font-medium", cf2 >= 0.995 ? "text-emerald-600" : "text-amber-600")}>{cf2 >= 0.995 ? "healthy" : "below 99.5% target"}</div></>
-                    ) : (
-                      <><div className="mt-1.5 text-2xl font-semibold text-muted-foreground">—</div>
-                        <div className="mt-1.5 text-sm text-muted-foreground">desktop crash not tracked yet</div></>
-                    )}
-                  </Card>
-                );
-              })}
-            </div>
-          </Section>
-
           {/* Habit & acquisition context (all platforms) */}
           <Section title="Habit & acquisition" aside={<span className="text-sm text-muted-foreground">all platforms</span>}>
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
@@ -264,6 +219,49 @@ export default function Page() {
               <Kpi title="Total DAU" value={fmtNum(data.pulse.total_dau)} hint="most recent day" />
               <Kpi title="Stickiness (DAU/WAU)" value={fmtPct(data.pulse.stickiness)} hint="depth of weekly use" />
             </div>
+          </Section>
+
+          {/* Stability — crash-free %, crash rate, notable version */}
+          <Section title="Stability · crash-free &amp; crash rate" aside={<span className="text-sm text-muted-foreground">mobile · 30-day · from app_exception</span>}>
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {view.os.map((o) => {
+                const m = o === "Android"
+                  ? { cf: data.crash.android_cf, cu: data.crash.android_crashed, ce: data.crash.android_events }
+                  : o === "iOS"
+                    ? { cf: data.crash.ios_cf, cu: data.crash.ios_crashed, ce: data.crash.ios_events }
+                    : null;
+                return (
+                  <Card key={o} className="gap-0 p-5">
+                    <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground"><span aria-hidden>{OS_ICON[o]}</span>{o}</div>
+                    {m ? (
+                      <>
+                        <div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{fmtPct(m.cf)}</div>
+                        <div className={cn("mt-1.5 text-sm font-medium", m.cf >= 0.995 ? "text-emerald-600" : "text-amber-600")}>
+                          crash rate {fmtPct(1 - m.cf)}{m.cf >= 0.995 ? "" : " · below 99.5% target"}
+                        </div>
+                        <div className="mt-1 text-xs text-muted-foreground tabular-nums">{fmtNum(m.cu)} users · {fmtNum(m.ce)} events</div>
+                      </>
+                    ) : (
+                      <>
+                        <div className="mt-1.5 text-2xl font-semibold text-muted-foreground">—</div>
+                        <div className="mt-1.5 text-sm text-muted-foreground">desktop crash not tracked yet</div>
+                      </>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+            {data.crashVersion && (
+              <div className="mt-4 rounded-lg border-l-[3px] border-l-amber-500 bg-amber-500/10 px-4 py-3">
+                <p className="text-sm">
+                  <span className="font-bold">⚠ Watch this release.</span> v{data.crashVersion.app_version} is only {fmtPct(data.crashVersion.cf)} crash-free —{" "}
+                  {fmtNum(data.crashVersion.cu)} of {fmtNum(data.crashVersion.au)} users crashed ({fmtNum(data.crashVersion.ce)} events), far below the ~99% of other builds.
+                </p>
+              </div>
+            )}
+            <p className="mt-2 text-xs text-muted-foreground">
+              <code>app_exception</code> (GA4) gives the <strong>rate</strong> and the <strong>app version</strong> — not the stack trace or crash location. Root-cause needs Firebase Crashlytics → BigQuery export (not enabled). Desktop (Windows / macOS) has no crash signal yet.
+            </p>
           </Section>
 
           {/* Trend */}
