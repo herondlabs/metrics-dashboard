@@ -11,6 +11,9 @@ export type Pulse = {
 export type NewUsers = { new_cur: number; new_prev: number; new_wow: number };
 export type WalletKpi = { wallet_mau: number; new_wallets: number };
 export type RetDepth = { d1: number; d7: number; d30: number };
+export type WauFlow = { retained: number; churned: number; resurrected: number; new_active: number; wau: number; wau_prev: number };
+export type Market = { country: string; wau: number; wow: number };
+export type EngagedPoint = { period: string; engaged_minutes: number };
 export type SeriesRow = { period: string; platform: string; active_users: number };
 export type Totals = { swap_volume: number; wallets: number; markets: number };
 export type Crash = {
@@ -33,6 +36,9 @@ export type Overview = {
   crashVersion: CrashVersion | null;
   walletKpi: WalletKpi;
   retDepth: RetDepth;
+  wauFlow: WauFlow;
+  markets: Market[];
+  engaged: EngagedPoint[];
 };
 
 const SQL = {
@@ -115,6 +121,16 @@ const SQL = {
     SELECT
       (SELECT mau FROM herond_us.wallet_active_users_monthly ORDER BY month_start DESC LIMIT 1) AS wallet_mau,
       (SELECT new_wallets FROM herond_us.wallet_new_monthly ORDER BY month_start DESC LIMIT 1) AS new_wallets`,
+  wauFlow: `
+    SELECT
+      (SELECT retained FROM herond_us.overview_wau_flow) + (SELECT retained FROM herond_apac.overview_wau_flow) AS retained,
+      (SELECT churned FROM herond_us.overview_wau_flow) + (SELECT churned FROM herond_apac.overview_wau_flow) AS churned,
+      (SELECT resurrected FROM herond_us.overview_wau_flow) + (SELECT resurrected FROM herond_apac.overview_wau_flow) AS resurrected,
+      (SELECT new_active FROM herond_us.overview_wau_flow) + (SELECT new_active FROM herond_apac.overview_wau_flow) AS new_active,
+      (SELECT wau FROM herond_us.overview_wau_flow) + (SELECT wau FROM herond_apac.overview_wau_flow) AS wau,
+      (SELECT wau_prev FROM herond_us.overview_wau_flow) + (SELECT wau_prev FROM herond_apac.overview_wau_flow) AS wau_prev`,
+  markets: `SELECT country, wau, wow FROM herond_apac.overview_market_quality ORDER BY wau DESC`,
+  engaged: `SELECT strftime(week_start, '%Y-%m-%d') AS period, engaged_minutes FROM herond_apac.overview_engaged_attention ORDER BY week_start`,
   // Android D1/D7/D30 from fully-matured cohorts (30–60 days old), size-weighted.
   retDepth: `
     SELECT
@@ -126,7 +142,7 @@ const SQL = {
 };
 
 export async function loadOverview(): Promise<Overview> {
-  const [pulse, newUsers, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, walletKpi, retDepth] =
+  const [pulse, newUsers, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, walletKpi, retDepth, wauFlow, markets, engaged] =
     await Promise.all([
       query<Pulse>(SQL.pulse),
       query<NewUsers>(SQL.newUsers),
@@ -141,11 +157,15 @@ export async function loadOverview(): Promise<Overview> {
       query<CrashVersion>(SQL.crashVersion),
       query<WalletKpi>(SQL.walletKpi),
       query<RetDepth>(SQL.retDepth),
+      query<WauFlow>(SQL.wauFlow),
+      query<Market>(SQL.markets),
+      query<EngagedPoint>(SQL.engaged),
     ]);
   return {
     pulse: pulse[0], newUsers: newUsers[0], weekly, monthly, geo, funnel, chain,
     retention, totals: totals[0], crash: crash[0], crashVersion: crashVersion[0] ?? null,
     walletKpi: walletKpi[0], retDepth: retDepth[0],
+    wauFlow: wauFlow[0], markets, engaged,
   };
 }
 
