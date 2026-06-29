@@ -110,16 +110,22 @@ export default function Page() {
             </ToggleGroup>
           </div>
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">Period scopes the active-users metric, trend &amp; platform mix. Other panels use their own fixed windows (weekly flow · matured cohorts · 30-day crash · monthly downloads).</p>
+        <p className="mt-3 text-xs text-muted-foreground">Switching to Month re-scopes active users, engaged attention, habitual users, new users, markets &amp; the trend to monthly — MoM deltas are hidden because the prior month is the April-2026 bot-spike anomaly. Retention cohorts, crash (30-day) and downloads are window-based.</p>
       </header>
 
       {!data || !view ? (
         <div className="mt-8 grid gap-4 lg:grid-cols-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-xl" />)}</div>
       ) : (() => {
-        const eng = data.engaged;
+        const isMonth = grain !== "week";
+        // In Month mode every figure is monthly; MoM deltas are hidden because the
+        // prior month is the April-2026 bot-spike anomaly.
+        const eng = isMonth ? data.engagedMonthly : data.engaged;
         const engNow = eng.at(-1)?.engaged_minutes ?? 0;
         const engPrev = eng.at(-2)?.engaged_minutes ?? 0;
         const engWow = engPrev ? engNow / engPrev - 1 : 0;
+        const habitValue = isMonth ? data.mhu : data.pulse.total_whu;
+        const habitTitle = isMonth ? "Monthly Habitual Users (≥10 days)" : "Weekly Habitual Users (≥3 days)";
+        const newUsersValue = isMonth ? data.newUsersMonthly : data.newUsers.new_cur;
         const f = data.wauFlow;
         const net = f.wau - f.wau_prev;
         const dlSum = (r?: { Android: number; iOS: number; Desktop: number }) => (r ? r.Android + r.iOS + r.Desktop : 0);
@@ -143,6 +149,10 @@ export default function Page() {
         const totD1 = cohortSum ? retSel.reduce((s, r) => s + r.d1r, 0) / cohortSum : 0;
         const totD7 = cohortSum ? retSel.reduce((s, r) => s + r.d7r, 0) / cohortSum : 0;
         const totD30 = cohortSum ? retSel.reduce((s, r) => s + r.d30r, 0) / cohortSum : 0;
+        const mq = isMonth
+          ? data.marketsMonthly.map((m) => ({ country: m.country, value: m.mau, wow: null as number | null }))
+          : data.markets.map((m) => ({ country: m.country, value: m.wau, wow: m.wow as number | null }));
+        const mqMax = mq[0]?.value ?? 1;
         return (
           <>
             {/* North-star band */}
@@ -150,13 +160,15 @@ export default function Page() {
               <div className="grid gap-4 lg:grid-cols-3">
                 <Card className="gap-0 p-5">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Weekly Engaged Attention</span>
-                    <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide", engWow >= 0 ? "bg-emerald-500/15 text-emerald-600" : "bg-amber-500/15 text-amber-600")}>{engWow >= 0 ? "on track" : "watch"}</span>
+                    <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{isMonth ? "Monthly" : "Weekly"} Engaged Attention</span>
+                    {!isMonth && <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide", engWow >= 0 ? "bg-emerald-500/15 text-emerald-600" : "bg-amber-500/15 text-amber-600")}>{engWow >= 0 ? "on track" : "watch"}</span>}
                   </div>
                   <div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{fmtCompact(engNow / 60)} h</div>
-                  <div className="mt-1.5"><Delta value={engWow} label="WoW · all platforms" /></div>
+                  {isMonth
+                    ? <div className="mt-1.5 text-sm text-muted-foreground">monthly · all platforms</div>
+                    : <div className="mt-1.5"><Delta value={engWow} label="WoW · all platforms" /></div>}
                   <ChartContainer config={{ engaged_minutes: { label: "Engaged min", color: "var(--primary)" } }} className="mt-2 h-12 w-full">
-                    <LineChart data={data.engaged} margin={{ top: 2, bottom: 2, left: 0, right: 0 }}>
+                    <LineChart data={eng} margin={{ top: 2, bottom: 2, left: 0, right: 0 }}>
                       <Line type="monotone" dataKey="engaged_minutes" stroke="var(--color-engaged_minutes)" strokeWidth={2} dot={false} />
                     </LineChart>
                   </ChartContainer>
@@ -164,33 +176,45 @@ export default function Page() {
                 {grain === "week"
                   ? <Kpi title="Total WAU" value={fmtNum(view.total)} delta={view.totalDelta} deltaLabel="WoW" ok={view.totalDelta >= 0} />
                   : <Kpi title={`Total ${view.metric}`} value={fmtNum(view.total)} hint="monthly · MoM hidden (Apr 2026 anomaly)" />}
-                <Kpi title="Weekly Habitual Users (≥3 days)" value={fmtNum(data.pulse.total_whu)} delta={data.pulse.whu_wow} deltaLabel="WoW" ok={data.pulse.whu_wow >= 0} />
+                {grain === "week"
+                  ? <Kpi title={habitTitle} value={fmtNum(habitValue)} delta={data.pulse.whu_wow} deltaLabel="WoW" ok={data.pulse.whu_wow >= 0} />
+                  : <Kpi title={habitTitle} value={fmtNum(habitValue)} hint="monthly · MoM hidden (Apr 2026 anomaly)" />}
               </div>
             </Section>
 
             {/* Growth — what changed (decomposition + trend) */}
-            <Section title="Growth — what changed" aside={<span className="text-sm text-muted-foreground">WAU flow · all platforms · WoW</span>}>
-              <Card className="p-5">
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="text-2xl font-bold tabular-nums">{fmtNum(f.wau)}</span>
-                  <span className="text-sm text-muted-foreground">this week</span>
-                  <span className={cn("text-sm font-semibold tabular-nums", net >= 0 ? "text-emerald-600" : "text-red-600")}>{net >= 0 ? "▲" : "▼"} {fmtNum(Math.abs(net))} vs last week</span>
-                </div>
-                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {[
-                    { l: "Retained", v: f.retained, c: "text-foreground", s: "" },
-                    { l: "New", v: f.new_active, c: "text-emerald-600", s: "+" },
-                    { l: "Resurrected", v: f.resurrected, c: "text-emerald-600", s: "+" },
-                    { l: "Churned", v: f.churned, c: "text-red-600", s: "−" },
-                  ].map((x) => (
-                    <div key={x.l} className="rounded-lg border p-3">
-                      <div className="text-xs text-muted-foreground">{x.l}</div>
-                      <div className={cn("mt-0.5 text-lg font-bold tabular-nums", x.c)}>{x.s}{fmtNum(x.v)}</div>
-                    </div>
-                  ))}
-                </div>
-                <p className="mt-3 text-xs text-muted-foreground">Churn ({fmtNum(f.churned)}) {f.churned > f.new_active + f.resurrected ? "outpaces" : "is below"} acquisition ({fmtNum(f.new_active + f.resurrected)} new + resurrected) → net {net >= 0 ? "+" : "−"}{fmtNum(Math.abs(net))}.</p>
-              </Card>
+            <Section title="Growth — what changed" aside={<span className="text-sm text-muted-foreground">{isMonth ? "monthly active users" : "WAU flow · all platforms · WoW"}</span>}>
+              {isMonth ? (
+                <Card className="p-5">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="text-2xl font-bold tabular-nums">{fmtNum(view.total)}</span>
+                    <span className="text-sm text-muted-foreground">{view.metric} this month</span>
+                  </div>
+                  <p className="mt-3 text-sm text-muted-foreground">The per-user flow (new / resurrected / churned) is a <strong>weekly</strong> diagnostic — a monthly comparison is distorted because the prior month is the April-2026 bot-spike anomaly. Switch to <strong>Week</strong> for the decomposition; the monthly trend is below.</p>
+                </Card>
+              ) : (
+                <Card className="p-5">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                    <span className="text-2xl font-bold tabular-nums">{fmtNum(f.wau)}</span>
+                    <span className="text-sm text-muted-foreground">this week</span>
+                    <span className={cn("text-sm font-semibold tabular-nums", net >= 0 ? "text-emerald-600" : "text-red-600")}>{net >= 0 ? "▲" : "▼"} {fmtNum(Math.abs(net))} vs last week</span>
+                  </div>
+                  <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    {[
+                      { l: "Retained", v: f.retained, c: "text-foreground", s: "" },
+                      { l: "New", v: f.new_active, c: "text-emerald-600", s: "+" },
+                      { l: "Resurrected", v: f.resurrected, c: "text-emerald-600", s: "+" },
+                      { l: "Churned", v: f.churned, c: "text-red-600", s: "−" },
+                    ].map((x) => (
+                      <div key={x.l} className="rounded-lg border p-3">
+                        <div className="text-xs text-muted-foreground">{x.l}</div>
+                        <div className={cn("mt-0.5 text-lg font-bold tabular-nums", x.c)}>{x.s}{fmtNum(x.v)}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-xs text-muted-foreground">Churn ({fmtNum(f.churned)}) {f.churned > f.new_active + f.resurrected ? "outpaces" : "is below"} acquisition ({fmtNum(f.new_active + f.resurrected)} new + resurrected) → net {net >= 0 ? "+" : "−"}{fmtNum(Math.abs(net))}.</p>
+                </Card>
+              )}
 
               <Card className="mt-4 p-5">
                 <h3 className="mb-3 text-sm font-semibold">{view.metric} trend — by platform</h3>
@@ -214,7 +238,9 @@ export default function Page() {
             {/* Leading indicators */}
             <Section title="Leading indicators" aside={<span className="text-sm text-muted-foreground">predict future WAU</span>}>
               <div className="grid grid-cols-2 gap-4">
-                <Kpi title="New users / week" value={fmtNum(data.newUsers.new_cur)} delta={data.newUsers.new_wow} deltaLabel="WoW" ok={data.newUsers.new_wow >= 0} />
+                {grain === "week"
+                  ? <Kpi title="New users / week" value={fmtNum(newUsersValue)} delta={data.newUsers.new_wow} deltaLabel="WoW" ok={data.newUsers.new_wow >= 0} />
+                  : <Kpi title="New users / month" value={fmtNum(newUsersValue)} hint="monthly · MoM hidden (Apr 2026 anomaly)" />}
                 <Kpi title="Stickiness (DAU/WAU)" value={fmtPct(data.pulse.stickiness)} hint="depth of weekly use" />
               </div>
               <Card className="mt-4 p-5">
@@ -349,23 +375,25 @@ export default function Page() {
             </Section>
 
             {/* Market quality */}
-            <Section title="Market quality" aside={<span className="text-sm text-muted-foreground">top mobile markets · WoW WAU</span>}>
+            <Section title="Market quality" aside={<span className="text-sm text-muted-foreground">top mobile markets · {isMonth ? "MAU (month)" : "WoW WAU"}</span>}>
               <Card className="p-5">
                 <div className="flex flex-col">
-                  {data.markets.map((m, i) => (
+                  {mq.map((m, i) => (
                     <div key={m.country} className={cn("flex items-center gap-3 py-2.5", i > 0 && "border-t")}>
                       <span className="w-28 shrink-0 text-sm font-medium">{m.country}</span>
                       <div className="flex-1">
                         <div className="h-2 rounded-full bg-muted">
-                          <div className="h-2 rounded-full bg-primary" style={{ width: `${(m.wau / data.markets[0].wau) * 100}%` }} />
+                          <div className="h-2 rounded-full bg-primary" style={{ width: `${(m.value / mqMax) * 100}%` }} />
                         </div>
                       </div>
-                      <span className="w-16 shrink-0 text-right text-sm tabular-nums">{fmtCompact(m.wau)}</span>
-                      <span className={cn("w-16 shrink-0 text-right text-sm font-semibold tabular-nums", m.wow >= 0 ? "text-emerald-600" : "text-red-600")}>{m.wow >= 0 ? "▲" : "▼"}{fmtPct(Math.abs(m.wow))}</span>
+                      <span className="w-16 shrink-0 text-right text-sm tabular-nums">{fmtCompact(m.value)}</span>
+                      {m.wow !== null
+                        ? <span className={cn("w-16 shrink-0 text-right text-sm font-semibold tabular-nums", m.wow >= 0 ? "text-emerald-600" : "text-red-600")}>{m.wow >= 0 ? "▲" : "▼"}{fmtPct(Math.abs(m.wow))}</span>
+                        : <span className="w-16 shrink-0" />}
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 text-xs text-muted-foreground">Every top market is flat-to-shrinking WoW — reach is concentrated (Indonesia + India ≈ 40%) but not growing; a reactivation lever, not just acquisition.</p>
+                <p className="mt-3 text-xs text-muted-foreground">{isMonth ? "Monthly active users by market — reach is concentrated (Indonesia + India ≈ 40%)." : "Every top market is flat-to-shrinking WoW — reach is concentrated (Indonesia + India ≈ 40%) but not growing; a reactivation lever, not just acquisition."}</p>
               </Card>
             </Section>
 
