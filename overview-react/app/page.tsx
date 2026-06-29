@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent,
   type ChartConfig,
@@ -71,8 +72,9 @@ export default function Page() {
       for (const k of os) o[k] = (p[k] as number) ?? 0;
       return o;
     });
+    const totalSeries = trendData.map((p) => ({ period: p.period as string, total: os.reduce((s, k) => s + (Number(p[k]) || 0), 0) }));
     return {
-      os, cfg, perOs, total, totalDelta: prevTotal ? total / prevTotal - 1 : 0, trendData,
+      os, cfg, perOs, total, totalDelta: prevTotal ? total / prevTotal - 1 : 0, trendData, totalSeries,
       metric: grain === "week" ? "WAU" : "MAU", deltaLabel: grain === "week" ? "WoW" : "MoM",
     };
   }, [data, grain, osSel]);
@@ -161,7 +163,7 @@ export default function Page() {
                 <Card className="gap-0 p-5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{isMonth ? "Monthly" : "Weekly"} Engaged Attention</span>
-                    {!isMonth && <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide", engWow >= 0 ? "bg-emerald-500/15 text-emerald-600" : "bg-amber-500/15 text-amber-600")}>{engWow >= 0 ? "on track" : "watch"}</span>}
+                    {!isMonth && <StatusPill ok={engWow >= 0} />}
                   </div>
                   <div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{fmtCompact(engNow / 60)} h</div>
                   {isMonth
@@ -173,9 +175,21 @@ export default function Page() {
                     </LineChart>
                   </ChartContainer>
                 </Card>
-                {grain === "week"
-                  ? <Kpi title="Total WAU" value={fmtNum(view.total)} delta={view.totalDelta} deltaLabel="WoW" ok={view.totalDelta >= 0} />
-                  : <Kpi title={`Total ${view.metric}`} value={fmtNum(view.total)} hint="monthly · MoM hidden (Apr 2026 anomaly)" />}
+                <Card className="gap-0 p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Total {view.metric}</span>
+                    {!isMonth && <StatusPill ok={view.totalDelta >= 0} />}
+                  </div>
+                  <div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{fmtNum(view.total)}</div>
+                  {isMonth
+                    ? <div className="mt-1.5 text-sm text-muted-foreground">monthly · MoM hidden (Apr 2026 anomaly)</div>
+                    : <div className="mt-1.5"><Delta value={view.totalDelta} label="WoW" /></div>}
+                  <ChartContainer config={{ total: { label: view.metric, color: "var(--primary)" } }} className="mt-2 h-12 w-full">
+                    <LineChart data={view.totalSeries} margin={{ top: 2, bottom: 2, left: 0, right: 0 }}>
+                      <Line type="monotone" dataKey="total" stroke="var(--color-total)" strokeWidth={2} dot={false} />
+                    </LineChart>
+                  </ChartContainer>
+                </Card>
                 {grain === "week"
                   ? <Kpi title={habitTitle} value={fmtNum(habitValue)} delta={data.pulse.whu_wow} deltaLabel="WoW" ok={data.pulse.whu_wow >= 0} />
                   : <Kpi title={habitTitle} value={fmtNum(habitValue)} hint="monthly · MoM hidden (Apr 2026 anomaly)" />}
@@ -245,45 +259,43 @@ export default function Page() {
               </div>
               <Card className="mt-4 p-5">
                 <h3 className="mb-3 text-sm font-semibold">Retention by platform <span className="font-normal text-muted-foreground">· matured cohorts (30–60d) · D1 / D7 / D30</span></h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b text-left text-xs uppercase tracking-wider text-muted-foreground">
-                        <th className="py-2 font-medium">Platform</th>
-                        <th className="py-2 text-right font-medium">Cohort</th>
-                        <th className="py-2 text-right font-medium">D1</th>
-                        <th className="py-2 text-right font-medium">D7</th>
-                        <th className="py-2 text-right font-medium">D30</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {retRows.map((r) => (
-                        <tr key={r.os} className="border-b last:border-0">
-                          <td className="py-2"><span className="flex items-center gap-2"><OsIcon os={r.os} className="size-3.5" />{r.os}</span></td>
-                          <td className="py-2 text-right tabular-nums text-muted-foreground">{r.has ? fmtNum(r.cohort) : "—"}</td>
-                          <td className="py-2 text-right tabular-nums">{r.has ? fmtPct(r.d1) : "—"}</td>
-                          <td className={cn("py-2 text-right font-medium tabular-nums", r.has ? (r.d7 >= TARGET.d7 ? "text-emerald-600" : "text-amber-600") : "")}>{r.has ? fmtPct(r.d7) : "—"}</td>
-                          <td className="py-2 text-right tabular-nums">{r.has ? fmtPct(r.d30) : "—"}</td>
-                        </tr>
-                      ))}
-                      <tr className="border-t-2 font-semibold">
-                        <td className="py-2">Total · {view.os.length}/4</td>
-                        <td className="py-2 text-right tabular-nums">{fmtNum(cohortSum)}</td>
-                        <td className="py-2 text-right tabular-nums">{fmtPct(totD1)}</td>
-                        <td className={cn("py-2 text-right tabular-nums", totD7 >= TARGET.d7 ? "text-emerald-600" : "text-amber-600")}>{fmtPct(totD7)}</td>
-                        <td className="py-2 text-right tabular-nums">{fmtPct(totD30)}</td>
-                      </tr>
-                      <tr className="text-muted-foreground">
-                        <td className="py-2">Industry avg (mobile apps)*</td>
-                        <td className="py-2 text-right">—</td>
-                        <td className="py-2 text-right tabular-nums">~25%</td>
-                        <td className="py-2 text-right tabular-nums">~11%</td>
-                        <td className="py-2 text-right tabular-nums">~6%</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-                <p className="mt-3 text-xs text-muted-foreground">D7 target ≥ {fmtPct0(TARGET.d7)}. *Per-browser retention (Brave / Edge / Chrome / Firefox) is not publicly available, so we benchmark against general mobile-app retention. macOS cohort is tiny (~84) — read with caution.</p>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Platform</TableHead>
+                      <TableHead className="text-right">Cohort</TableHead>
+                      <TableHead className="text-right">D1</TableHead>
+                      <TableHead className="text-right">D7</TableHead>
+                      <TableHead className="text-right">D30</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {retRows.map((r) => (
+                      <TableRow key={r.os}>
+                        <TableCell><span className="flex items-center gap-2"><OsIcon os={r.os} className="size-3.5" />{r.os}</span></TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground">{r.has ? fmtNum(r.cohort) : "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums">{r.has ? fmtPct(r.d1) : "—"}</TableCell>
+                        <TableCell className={cn("text-right font-medium tabular-nums", r.has && (r.d7 >= TARGET.d7 ? "text-emerald-600" : "text-amber-600"))}>{r.has ? fmtPct(r.d7) : "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums">{r.has ? fmtPct(r.d30) : "—"}</TableCell>
+                      </TableRow>
+                    ))}
+                    <TableRow className="border-t-2 font-semibold hover:bg-transparent">
+                      <TableCell>Total · {view.os.length}/4</TableCell>
+                      <TableCell className="text-right tabular-nums">{fmtNum(cohortSum)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{fmtPct(totD1)}</TableCell>
+                      <TableCell className={cn("text-right tabular-nums", totD7 >= TARGET.d7 ? "text-emerald-600" : "text-amber-600")}>{fmtPct(totD7)}</TableCell>
+                      <TableCell className="text-right tabular-nums">{fmtPct(totD30)}</TableCell>
+                    </TableRow>
+                    <TableRow className="text-muted-foreground hover:bg-transparent">
+                      <TableCell>Industry avg (mobile apps)*</TableCell>
+                      <TableCell className="text-right">—</TableCell>
+                      <TableCell className="text-right tabular-nums">~25%</TableCell>
+                      <TableCell className="text-right tabular-nums">~11%</TableCell>
+                      <TableCell className="text-right tabular-nums">~6%</TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+                <p className="mt-3 text-xs text-muted-foreground">D7 target ≥ {fmtPct0(TARGET.d7)}. Per-browser retention (Brave / Chrome / Edge / Firefox) isn&rsquo;t public — benchmarked vs general mobile-app retention. macOS cohort is tiny (~84).</p>
               </Card>
             </Section>
 
@@ -345,33 +357,30 @@ export default function Page() {
               )}
               <Card className="mt-4 p-5">
                 <h3 className="mb-3 text-sm font-semibold">Recent app versions <span className="font-normal text-muted-foreground">· mobile · by active users</span></h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b text-left text-xs uppercase tracking-wider text-muted-foreground">
-                        <th className="py-2 font-medium">Version</th>
-                        <th className="py-2 text-right font-medium">Active users</th>
-                        <th className="py-2 text-right font-medium">Crash-free</th>
-                        <th className="py-2 text-right font-medium">Crash rate</th>
-                        <th className="py-2 text-right font-medium">Events</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.crashVersions.map((v) => (
-                        <tr key={v.app_version} className="border-b last:border-0">
-                          <td className="py-2 font-medium">v{v.app_version}</td>
-                          <td className="py-2 text-right tabular-nums text-muted-foreground">{fmtNum(v.au)}</td>
-                          <td className={cn("py-2 text-right font-medium tabular-nums", v.cf >= TARGET.crashFree ? "text-emerald-600" : "text-amber-600")}>{fmtPct(v.cf)}</td>
-                          <td className="py-2 text-right tabular-nums">{fmtPct(1 - v.cf)}</td>
-                          <td className="py-2 text-right tabular-nums text-muted-foreground">{fmtNum(v.ce)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="mt-3 text-xs text-muted-foreground">Crash-free below the {fmtPct0(TARGET.crashFree)} target is amber. Versions with the most active users shown.</p>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Version</TableHead>
+                      <TableHead className="text-right">Active users</TableHead>
+                      <TableHead className="text-right">Crash-free</TableHead>
+                      <TableHead className="text-right">Crash rate</TableHead>
+                      <TableHead className="text-right">Events</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.crashVersions.map((v) => (
+                      <TableRow key={v.app_version}>
+                        <TableCell className="font-medium">v{v.app_version}</TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground">{fmtNum(v.au)}</TableCell>
+                        <TableCell className={cn("text-right font-medium tabular-nums", v.cf >= TARGET.crashFree ? "text-emerald-600" : "text-amber-600")}>{fmtPct(v.cf)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{fmtPct(1 - v.cf)}</TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground">{fmtNum(v.ce)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+                <p className="mt-3 text-xs text-muted-foreground">Below the {fmtPct0(TARGET.crashFree)} target is amber. <code>app_exception</code> gives the rate &amp; version, not the stack trace — root-cause needs Crashlytics export.</p>
               </Card>
-              <p className="mt-2 text-xs text-muted-foreground"><code>app_exception</code> gives the rate &amp; version, not the stack trace — root-cause needs Crashlytics export. Desktop has no crash signal yet.</p>
             </Section>
 
             {/* Market quality */}
