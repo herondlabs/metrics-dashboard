@@ -183,7 +183,7 @@ export default function Page() {
             {/* North-star band */}
             <Section title="North-star" aside={<span className="text-sm text-muted-foreground">the numbers the whole team moves</span>}>
               <div className="grid gap-4 lg:grid-cols-3">
-                <Kpi title="Weekly Engaged Attention" value={`${fmtCompact(engNow / 60)} h`} delta={engWow} deltaLabel="WoW · mobile proxy" ok={engWow >= 0} />
+                <Kpi title="Weekly Engaged Attention" value={`${fmtCompact(engNow / 60)} h`} delta={engWow} deltaLabel="WoW · all platforms" ok={engWow >= 0} />
                 <Kpi title="Total WAU (all platforms)" value={fmtNum(f.wau)} delta={f.wau / f.wau_prev - 1} deltaLabel="WoW" ok={f.wau >= f.wau_prev} />
                 <Kpi title="Weekly Habitual Users (≥3 days)" value={fmtNum(data.pulse.total_whu)} delta={data.pulse.whu_wow} deltaLabel="WoW" ok={data.pulse.whu_wow >= 0} />
               </div>
@@ -387,7 +387,7 @@ export default function Page() {
             {/* Methodology */}
             <Section title="Methodology & data quality">
               <ul className="space-y-1.5 text-sm text-muted-foreground">
-                <li><strong className="text-foreground">North-star</strong> — Weekly Engaged Attention is a mobile proxy (GA4 <code>engagement_time_msec</code>); a full company NSM needs ad/desktop attention events.</li>
+                <li><strong className="text-foreground">North-star</strong> — Weekly Engaged Attention sums <code>engagement_time_msec</code> across all platforms (desktop + mobile) — a real measured signal (not the estimated desktop session count). A full company NSM additionally needs ad-revenue events to express it in $.</li>
                 <li><strong className="text-foreground">WAU flow</strong> — new = first-seen in 10 weeks; resurrected = returned after ≥1 week away; computed per-user across consecutive weeks. All platforms, WoW.</li>
                 <li><strong className="text-foreground">Consistent metric</strong> — active users = WAU (Week) / MAU (Month, 12-mo); deltas WoW / MoM. Platform filter scopes the trend &amp; platform mix.</li>
                 <li><strong className="text-foreground">Crash-free</strong> — Android/iOS from <code>app_exception</code>; desktop untracked. April 2026 bot spike excluded from weekly views, flagged in monthly.</li>

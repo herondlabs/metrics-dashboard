@@ -18,6 +18,7 @@ const TABLES: { schema: string; name: string }[] = [
   { schema: "herond_us", name: "wallet_active_users_monthly" },
   { schema: "herond_us", name: "wallet_new_monthly" },
   { schema: "herond_us", name: "overview_wau_flow" },
+  { schema: "herond_us", name: "overview_engaged_attention" },
   { schema: "herond_apac", name: "mobile_scorecards_wow" },
   { schema: "herond_apac", name: "mobile_retention_cohort" },
   { schema: "herond_apac", name: "overview_whu" },

@@ -130,7 +130,12 @@ const SQL = {
       (SELECT wau FROM herond_us.overview_wau_flow) + (SELECT wau FROM herond_apac.overview_wau_flow) AS wau,
       (SELECT wau_prev FROM herond_us.overview_wau_flow) + (SELECT wau_prev FROM herond_apac.overview_wau_flow) AS wau_prev`,
   markets: `SELECT country, wau, wow FROM herond_apac.overview_market_quality ORDER BY wau DESC`,
-  engaged: `SELECT strftime(week_start, '%Y-%m-%d') AS period, engaged_minutes FROM herond_apac.overview_engaged_attention ORDER BY week_start`,
+  engaged: `
+    SELECT period, SUM(engaged_minutes) AS engaged_minutes FROM (
+      SELECT strftime(week_start, '%Y-%m-%d') AS period, engaged_minutes FROM herond_apac.overview_engaged_attention
+      UNION ALL
+      SELECT strftime(week_start, '%Y-%m-%d') AS period, engaged_minutes FROM herond_us.overview_engaged_attention
+    ) GROUP BY period ORDER BY period`,
   // Android D1/D7/D30 from fully-matured cohorts (30–60 days old), size-weighted.
   retDepth: `
     SELECT
