@@ -13,6 +13,7 @@ import {
   ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent,
   type ChartConfig,
 } from "@/components/ui/chart";
+import { AppWindow, Bot, Command, Smartphone, type LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { loadOverview, pivotSeries, type Overview } from "@/lib/data";
 
@@ -23,7 +24,12 @@ type Os = (typeof OS_ALL)[number];
 const OS_COLOR: Record<Os, string> = {
   Windows: "#3373f6", macOS: "#a855f7", Android: "#16c784", iOS: "#f59e0b",
 };
-const OS_ICON: Record<Os, string> = { Windows: "🪟", macOS: "🍎", Android: "🤖", iOS: "📱" };
+const OS_ICON: Record<Os, LucideIcon> = { Windows: AppWindow, macOS: Command, Android: Bot, iOS: Smartphone };
+
+function OsIcon({ os, className }: { os: Os; className?: string }) {
+  const Icon = OS_ICON[os];
+  return <Icon className={cn("size-4", className)} aria-hidden />;
+}
 
 const nf = new Intl.NumberFormat("en-US");
 const cf = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
@@ -98,7 +104,7 @@ export default function Page() {
     );
     const pivot = pivotSeries(grain === "week" ? data.weekly : data.monthly);
     const cfg: ChartConfig = {};
-    for (const k of os) cfg[k] = { label: `${OS_ICON[k]} ${k}`, color: OS_COLOR[k] };
+    for (const k of os) cfg[k] = { label: k, color: OS_COLOR[k] };
 
     // last two points where every selected OS has a value (handles ragged month edge)
     const complete = pivot.data.filter((p) => os.every((k) => typeof p[k] === "number"));
@@ -149,7 +155,7 @@ export default function Page() {
           <div className="flex items-center gap-3">
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Platform</span>
             <ToggleGroup type="multiple" value={osSel} onValueChange={(v) => setOsSel(v.length ? (v as Os[]) : [...OS_ALL])} variant="outline" size="sm">
-              {OS_ALL.map((o) => <ToggleGroupItem key={o} value={o} className="gap-1.5 px-3"><span aria-hidden>{OS_ICON[o]}</span>{o}</ToggleGroupItem>)}
+              {OS_ALL.map((o) => <ToggleGroupItem key={o} value={o} className="gap-1.5 px-3"><OsIcon os={o} />{o}</ToggleGroupItem>)}
             </ToggleGroup>
           </div>
           <div className="flex items-center gap-3">
@@ -198,8 +204,7 @@ export default function Page() {
                 {view.perOs.map((d) => (
                   <Card key={d.os} className="gap-0 p-5">
                     <div className="flex items-center gap-2">
-                      <span className="text-base leading-none" aria-hidden>{OS_ICON[d.os]}</span>
-                      <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: d.fill }} />
+                      <span className="grid size-6 place-items-center rounded-md" style={{ background: `${d.fill}1f`, color: d.fill }}><OsIcon os={d.os} /></span>
                       <span className="text-sm font-semibold">{d.os}</span>
                       <span className="ml-auto text-xs text-muted-foreground tabular-nums">{Math.round((d.value / view.total) * 100)}%</span>
                     </div>
@@ -232,7 +237,7 @@ export default function Page() {
                     : null;
                 return (
                   <Card key={o} className="gap-0 p-5">
-                    <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground"><span aria-hidden>{OS_ICON[o]}</span>{o}</div>
+                    <div className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground"><OsIcon os={o} className="size-3.5" />{o}</div>
                     {m ? (
                       <>
                         <div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{fmtPct(m.cf)}</div>
