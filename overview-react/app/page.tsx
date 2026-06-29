@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
-  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, LineChart, XAxis, YAxis,
+  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Label, Line, LineChart,
+  Pie, PieChart, XAxis, YAxis,
 } from "recharts";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +17,11 @@ import { cn } from "@/lib/utils";
 import { loadOverview, pivotSeries, type Overview } from "@/lib/data";
 
 type Grain = "week" | "month" | "all";
+const OS_ALL = ["Windows", "macOS", "Android", "iOS"] as const;
+type Os = (typeof OS_ALL)[number];
+const OS_COLOR: Record<Os, string> = {
+  Windows: "var(--chart-1)", Android: "var(--chart-2)", iOS: "var(--chart-4)", macOS: "var(--chart-5)",
+};
 
 const nf = new Intl.NumberFormat("en-US");
 const cf = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
@@ -25,19 +31,15 @@ const fmtUsd = (n: number) => "$" + cf.format(n);
 const fmtPct = (n: number) => (n * 100).toFixed(1) + "%";
 const fmtPct0 = (n: number) => Math.round(n * 100) + "%";
 
-const PLATFORM_COLOR: Record<string, string> = {
-  Android: "var(--chart-2)", iOS: "var(--chart-4)", Windows: "var(--chart-1)", macOS: "var(--chart-5)",
-};
-
 function Delta({ value, label }: { value: number; label: string }) {
   const up = value >= 0;
   return (
-    <div className="mt-1.5 flex items-center gap-1.5 text-sm">
+    <span className="inline-flex items-center gap-1.5 text-sm">
       <span className={cn("font-semibold tabular-nums", up ? "text-emerald-600" : "text-red-600")}>
         {up ? "▲" : "▼"} {fmtPct(Math.abs(value))}
       </span>
       <span className="text-muted-foreground">{label}</span>
-    </div>
+    </span>
   );
 }
 
@@ -48,20 +50,16 @@ function Kpi({ title, value, delta, deltaLabel, hint }: {
     <Card className="gap-0 p-5">
       <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{title}</div>
       <div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{value}</div>
-      {delta !== undefined ? <Delta value={delta} label={deltaLabel ?? ""} /> : hint ? (
-        <div className="mt-1.5 text-sm text-muted-foreground">{hint}</div>
-      ) : null}
+      {delta !== undefined ? <div className="mt-1.5"><Delta value={delta} label={deltaLabel ?? ""} /></div>
+        : hint ? <div className="mt-1.5 text-sm text-muted-foreground">{hint}</div> : null}
     </Card>
   );
 }
 
 const TONE: Record<string, string> = {
-  bad: "border-l-red-500 bg-red-500/8",
-  warn: "border-l-amber-500 bg-amber-500/10",
-  good: "border-l-emerald-500 bg-emerald-500/10",
-  info: "border-l-primary bg-primary/8",
+  bad: "border-l-red-500 bg-red-500/8", warn: "border-l-amber-500 bg-amber-500/10",
+  good: "border-l-emerald-500 bg-emerald-500/10", info: "border-l-primary bg-primary/8",
 };
-
 function Insight({ tone, title, children }: { tone: keyof typeof TONE; title: string; children: React.ReactNode }) {
   return (
     <div className={cn("rounded-lg border-l-[3px] px-4 py-3", TONE[tone])}>
@@ -69,7 +67,6 @@ function Insight({ tone, title, children }: { tone: keyof typeof TONE; title: st
     </div>
   );
 }
-
 function Section({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
   return (
     <section className="mt-10">
@@ -86,21 +83,46 @@ export default function Page() {
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [grain, setGrain] = useState<Grain>("week");
+  const [osSel, setOsSel] = useState<Os[]>([...OS_ALL]);
 
   useEffect(() => {
     loadOverview().then(setData).catch((e) => setError(String(e?.message ?? e)));
   }, []);
 
-  const trend = useMemo(() => {
-    if (!data) return { data: [], platforms: [] as string[] };
-    return pivotSeries(grain === "week" ? data.weekly : data.monthly);
-  }, [data, grain]);
+  const view = useMemo(() => {
+    if (!data) return null;
+    const os = (osSel.length ? osSel : [...OS_ALL]).slice().sort(
+      (a, b) => OS_ALL.indexOf(a) - OS_ALL.indexOf(b),
+    );
+    const pivot = pivotSeries(grain === "week" ? data.weekly : data.monthly);
+    const cfg: ChartConfig = {};
+    for (const k of os) cfg[k] = { label: k, color: OS_COLOR[k] };
 
-  const trendConfig = useMemo<ChartConfig>(() => {
-    const c: ChartConfig = {};
-    for (const p of trend.platforms) c[p] = { label: p, color: PLATFORM_COLOR[p] ?? "var(--chart-3)" };
-    return c;
-  }, [trend.platforms]);
+    // last two points where every selected OS has a value (handles ragged month edge)
+    const complete = pivot.data.filter((p) => os.every((k) => typeof p[k] === "number"));
+    const last = complete.at(-1) ?? {};
+    const prev = complete.at(-2);
+    const perOs = os.map((k) => {
+      const value = Number((last as Record<string, number>)[k] ?? 0);
+      const prevVal = Number((prev as Record<string, number> | undefined)?.[k] ?? 0);
+      return { os: k, value, prevVal, wow: prevVal ? value / prevVal - 1 : 0, fill: `var(--color-${k})` };
+    });
+    const total = perOs.reduce((s, d) => s + d.value, 0);
+    const prevTotal = perOs.reduce((s, d) => s + d.prevVal, 0);
+    const totalDelta = prevTotal ? total / prevTotal - 1 : 0;
+    const sorted = [...perOs].sort((a, b) => a.wow - b.wow);
+    const trendData = pivot.data.map((p) => {
+      const o: Record<string, number | string> = { period: p.period as string };
+      for (const k of os) o[k] = (p[k] as number) ?? 0;
+      return o;
+    });
+    return {
+      os, cfg, perOs, total, totalDelta, trendData,
+      metric: grain === "week" ? "WAU" : "MAU",
+      deltaLabel: grain === "week" ? "WoW" : "MoM",
+      drag: sorted[0], lead: sorted[sorted.length - 1],
+    };
+  }, [data, grain, osSel]);
 
   if (error) {
     return <main className="mx-auto max-w-2xl p-10"><Card className="p-6"><h1 className="font-semibold text-red-600">Failed to load data</h1><p className="mt-2 text-sm text-muted-foreground">{error}</p></Card></main>;
@@ -108,97 +130,156 @@ export default function Page() {
 
   return (
     <main className="mx-auto max-w-[1180px] px-6 pb-24">
-      {/* Header */}
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b py-8">
-        <div>
-          <div className="mb-2 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-primary">
-            <span className="h-0.5 w-5 rounded bg-primary" /> Herond Analytics · Internal
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Browser Pulse</h1>
-          <p className="mt-2 max-w-[60ch] text-muted-foreground">
-            Herond Browser product health — reach, habit and stability, plus the in-browser Wallet feature. Default is week-over-week; switch the period to re-scope the trend.
-          </p>
+      <header className="border-b py-8">
+        <div className="mb-2 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+          <span className="h-0.5 w-5 rounded bg-primary" /> Herond Analytics · Internal
         </div>
-        <div className="flex flex-col items-end gap-3">
-          {data && <Badge variant="secondary" className="gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Data as of {data.pulse.data_as_of}</Badge>}
-          <ToggleGroup type="single" value={grain} onValueChange={(v) => v && setGrain(v as Grain)} variant="outline" size="sm">
-            <ToggleGroupItem value="week">Week</ToggleGroupItem>
-            <ToggleGroupItem value="month">Month</ToggleGroupItem>
-            <ToggleGroupItem value="all">Last 12 mo</ToggleGroupItem>
-          </ToggleGroup>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Browser Pulse</h1>
+            <p className="mt-2 max-w-[58ch] text-muted-foreground">
+              Herond Browser product health. Pick platforms and a period — every figure below re-scopes to your selection.
+            </p>
+          </div>
+          {data && <Badge variant="secondary" className="gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />as of {data.pulse.data_as_of}</Badge>}
+        </div>
+        <div className="mt-5 flex flex-wrap items-center gap-x-8 gap-y-3">
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Platform</span>
+            <ToggleGroup type="multiple" value={osSel} onValueChange={(v) => setOsSel(v.length ? (v as Os[]) : [...OS_ALL])} variant="outline" size="sm">
+              {OS_ALL.map((o) => <ToggleGroupItem key={o} value={o} className="px-3">{o}</ToggleGroupItem>)}
+            </ToggleGroup>
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Period</span>
+            <ToggleGroup type="single" value={grain} onValueChange={(v) => v && setGrain(v as Grain)} variant="outline" size="sm">
+              <ToggleGroupItem value="week" className="px-3">Week</ToggleGroupItem>
+              <ToggleGroupItem value="month" className="px-3">Month</ToggleGroupItem>
+              <ToggleGroupItem value="all" className="px-3">12 mo</ToggleGroupItem>
+            </ToggleGroup>
+          </div>
         </div>
       </header>
 
-      {!data ? (
-        <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}
-        </div>
+      {!data || !view ? (
+        <div className="mt-8 grid gap-4 lg:grid-cols-3"><Skeleton className="h-72 rounded-xl lg:col-span-1" /><Skeleton className="h-72 rounded-xl lg:col-span-2" /></div>
       ) : (
         <>
-          {/* A. Key headlines */}
-          <Section title="Key headlines">
-            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-              <Kpi title="Total WAU (desktop + mobile)" value={fmtNum(data.pulse.total_wau)} delta={data.pulse.wau_wow} deltaLabel="WoW" />
-              <Kpi title="WHU · habitual (≥3 days/wk)" value={fmtNum(data.pulse.total_whu)} delta={data.pulse.whu_wow} deltaLabel="WoW" />
-              <Kpi title="New users / week" value={fmtNum(data.newUsers.new_cur)} delta={data.newUsers.new_wow} deltaLabel="WoW" />
-              <Kpi title="Total DAU" value={fmtNum(data.pulse.total_dau)} hint="most recent day" />
-              <Kpi title="Stickiness (DAU/WAU)" value={fmtPct(data.pulse.stickiness)} hint="depth of weekly use" />
-              <Kpi title="Mobile MAU" value={fmtNum(data.pulse.mobile_mau)} delta={data.pulse.mobile_mau_mom} deltaLabel="MoM" />
-              <Kpi title="Desktop WAU" value={fmtNum(data.pulse.desktop_wau)} delta={data.pulse.desktop_wow} deltaLabel="WoW" />
-              <Kpi title="Crash-free (Android)" value={fmtPct(data.crash.android_cf)} hint="from app_exception" />
+          {/* Active users — donut total + per-OS breakdown */}
+          <Section
+            title={`Active users · ${view.metric}`}
+            aside={<span className="text-sm text-muted-foreground">{view.metric === "WAU" ? "weekly active, rolling 7-day" : "monthly active"} · {view.os.join(" · ")}</span>}
+          >
+            <div className="grid gap-4 lg:grid-cols-3">
+              <Card className="p-5">
+                <h3 className="text-sm font-semibold">Total &amp; platform mix</h3>
+                <ChartContainer config={view.cfg} className="mx-auto aspect-square max-h-[230px] w-full">
+                  <PieChart>
+                    <ChartTooltip cursor={false} content={<ChartTooltipContent nameKey="os" />} />
+                    <Pie data={view.perOs} dataKey="value" nameKey="os" innerRadius={62} strokeWidth={3}>
+                      {view.perOs.map((d) => <Cell key={d.os} fill={d.fill} />)}
+                      <Label content={({ viewBox }) =>
+                        viewBox && "cx" in viewBox ? (
+                          <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
+                            <tspan x={viewBox.cx} y={viewBox.cy} className="fill-foreground text-3xl font-bold">{fmtNum(view.total)}</tspan>
+                            <tspan x={viewBox.cx} y={(viewBox.cy ?? 0) + 22} className="fill-muted-foreground text-xs">Total {view.metric}</tspan>
+                          </text>
+                        ) : null
+                      } />
+                    </Pie>
+                  </PieChart>
+                </ChartContainer>
+                <div className="mt-1 text-center"><Delta value={view.totalDelta} label={`${view.deltaLabel} · ${view.os.length}/4 platforms`} /></div>
+              </Card>
+
+              <div className="grid grid-cols-2 gap-4 lg:col-span-2">
+                {view.perOs.map((d) => (
+                  <Card key={d.os} className="gap-0 p-5">
+                    <div className="flex items-center gap-2">
+                      <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: d.fill }} />
+                      <span className="text-sm font-semibold">{d.os}</span>
+                      <span className="ml-auto text-xs text-muted-foreground tabular-nums">{Math.round((d.value / view.total) * 100)}%</span>
+                    </div>
+                    <div className="mt-2 text-2xl font-bold tracking-tight tabular-nums">{fmtNum(d.value)}</div>
+                    <div className="mt-1"><Delta value={d.wow} label={view.deltaLabel} /></div>
+                  </Card>
+                ))}
+              </div>
             </div>
           </Section>
 
-          {/* B. Insights */}
+          {/* Insights (rule-based) */}
           <Section title="What the numbers say">
             <div className="grid gap-3">
-              {data.pulse.wau_wow < 0 ? (
+              {view.totalDelta < 0 ? (
                 <Insight tone="bad" title="▼ Reach down.">
-                  Total WAU {fmtPct(data.pulse.wau_wow)} WoW — biggest drag is{" "}
-                  {data.pulse.mobile_wow < data.pulse.desktop_wow
-                    ? <>Mobile ({fmtPct(data.pulse.mobile_wow)})</>
-                    : <>Desktop ({fmtPct(data.pulse.desktop_wow)})</>}. Drill platform → OS below.
+                  Total {view.metric} {fmtPct(view.totalDelta)} {view.deltaLabel} — biggest drag is {view.drag.os} ({fmtPct(view.drag.wow)}).
                 </Insight>
               ) : (
                 <Insight tone="good" title="▲ Reach up.">
-                  Total WAU {fmtPct(data.pulse.wau_wow)} WoW — led by{" "}
-                  {data.pulse.mobile_wow > data.pulse.desktop_wow
-                    ? <>Mobile ({fmtPct(data.pulse.mobile_wow)})</>
-                    : <>Desktop ({fmtPct(data.pulse.desktop_wow)})</>}.
+                  Total {view.metric} {fmtPct(view.totalDelta)} {view.deltaLabel} — led by {view.lead.os} ({fmtPct(view.lead.wow)}).
                 </Insight>
               )}
               {data.pulse.whu_wow < 0 ? (
                 <Insight tone="warn" title="🟡 Habit softening.">
-                  WHU (≥3 days/wk) {fmtPct(data.pulse.whu_wow)} WoW — fewer users returning as a daily habit, the leading indicator of future WAU.
+                  Weekly Habitual Users (≥3 days/wk) {fmtPct(data.pulse.whu_wow)} WoW — the leading indicator of future WAU.
                 </Insight>
               ) : (
                 <Insight tone="good" title="🟢 Habit building.">
-                  WHU (≥3 days/wk) {fmtPct(data.pulse.whu_wow)} WoW — the habitual base that feeds future WAU is growing.
+                  Weekly Habitual Users (≥3 days/wk) {fmtPct(data.pulse.whu_wow)} WoW.
                 </Insight>
               )}
-              <Insight tone="bad" title="🔴 Wallet creation leaks.">
-                Of everyone who confirms a password, ~38% never reach &ldquo;wallet created&rdquo; — the single biggest fixable funnel drop in the in-browser Wallet.
-              </Insight>
               <Insight tone="info" title="ℹ️ Core browser features are dark.">
                 Shield / VPN / search / set-default have no events yet — we can&rsquo;t see what users actually do in the browser. Instrumenting them is the biggest unlock.
               </Insight>
             </div>
           </Section>
 
-          {/* C. Trend */}
+          {/* Stability — crash-free per OS */}
+          <Section title="Stability · crash-free users" aside={<span className="text-sm text-muted-foreground">from app_exception</span>}>
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {view.os.map((o) => {
+                const cf2 = o === "Android" ? data.crash.android_cf : o === "iOS" ? data.crash.ios_cf : null;
+                return (
+                  <Card key={o} className="gap-0 p-5">
+                    <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{o}</div>
+                    {cf2 != null ? (
+                      <><div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{fmtPct(cf2)}</div>
+                        <div className={cn("mt-1.5 text-sm font-medium", cf2 >= 0.995 ? "text-emerald-600" : "text-amber-600")}>{cf2 >= 0.995 ? "healthy" : "below 99.5% target"}</div></>
+                    ) : (
+                      <><div className="mt-1.5 text-2xl font-semibold text-muted-foreground">—</div>
+                        <div className="mt-1.5 text-sm text-muted-foreground">desktop crash not tracked yet</div></>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          </Section>
+
+          {/* Habit & acquisition context (all platforms) */}
+          <Section title="Habit & acquisition" aside={<span className="text-sm text-muted-foreground">all platforms</span>}>
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              <Kpi title="Weekly habitual users" value={fmtNum(data.pulse.total_whu)} delta={data.pulse.whu_wow} deltaLabel="WoW" />
+              <Kpi title="New users / week" value={fmtNum(data.newUsers.new_cur)} delta={data.newUsers.new_wow} deltaLabel="WoW" />
+              <Kpi title="Total DAU" value={fmtNum(data.pulse.total_dau)} hint="most recent day" />
+              <Kpi title="Stickiness (DAU/WAU)" value={fmtPct(data.pulse.stickiness)} hint="depth of weekly use" />
+            </div>
+          </Section>
+
+          {/* Trend */}
           <Section
-            title="Trend — active users"
-            aside={<span className="text-sm text-muted-foreground">{grain === "week" ? "Weekly (recent clean weeks)" : "Monthly by OS"}</span>}
+            title={`Trend — ${view.metric} by platform`}
+            aside={<span className="text-sm text-muted-foreground">{grain === "week" ? "weekly (recent clean weeks)" : "monthly"}</span>}
           >
             <Card className="p-5">
-              <ChartContainer config={trendConfig} className="h-[300px] w-full">
-                <AreaChart data={trend.data} margin={{ left: 4, right: 8, top: 8 }}>
+              <ChartContainer config={view.cfg} className="h-[300px] w-full">
+                <AreaChart data={view.trendData} margin={{ left: 4, right: 8, top: 8 }}>
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} />
                   <YAxis tickLine={false} axisLine={false} width={44} tickFormatter={(v) => fmtCompact(v as number)} />
                   <ChartTooltip content={<ChartTooltipContent />} />
                   <ChartLegend content={<ChartLegendContent />} />
-                  {trend.platforms.map((p) => (
+                  {view.os.map((p) => (
                     <Area key={p} type="monotone" dataKey={p} stackId="1"
                       stroke={`var(--color-${p})`} fill={`var(--color-${p})`} fillOpacity={0.25} strokeWidth={2} />
                   ))}
@@ -207,12 +288,12 @@ export default function Page() {
               <p className="mt-2 text-xs text-muted-foreground">
                 {grain === "week"
                   ? "Recent weeks; the Mar–Apr 2026 bot-spike weeks are excluded (see methodology)."
-                  : "⚠ April 2026 desktop is inflated by a tracking anomaly — read the desktop line with suspicion."}
+                  : "⚠ April 2026 desktop is inflated by a tracking anomaly — read the desktop lines with suspicion."}
               </p>
             </Card>
           </Section>
 
-          {/* D. Reach & retention (Browser) */}
+          {/* Reach & retention */}
           <Section title="Reach & retention">
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               <Kpi title="D1 retention (Android)" value={fmtPct(data.retDepth.d1)} hint="matured cohorts" />
@@ -233,7 +314,6 @@ export default function Page() {
                   </BarChart>
                 </ChartContainer>
               </Card>
-
               <Card className="p-5">
                 <h3 className="mb-3 text-sm font-semibold">Windows week-1 retention <span className="font-normal text-emerald-600">· 9% → 27%</span></h3>
                 <ChartContainer config={{ week_1_rate: { label: "Week-1", color: "var(--primary)" } }} className="h-[260px] w-full">
@@ -249,11 +329,8 @@ export default function Page() {
             </div>
           </Section>
 
-          {/* E. Wallet — in-browser Web3 feature */}
-          <Section
-            title="Wallet · in-browser Web3 feature"
-            aside={<span className="text-sm text-muted-foreground">a feature of the browser, not a separate product</span>}
-          >
+          {/* Wallet — in-browser Web3 feature */}
+          <Section title="Wallet · in-browser Web3 feature" aside={<span className="text-sm text-muted-foreground">a feature of the browser, not a separate product</span>}>
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               <Kpi title="Wallet penetration" value={fmtPct(data.walletKpi.wallet_mau / (data.pulse.mobile_mau + data.pulse.desktop_mau))} hint="wallet MAU ÷ browser MAU" />
               <Kpi title="Wallet MAU" value={fmtNum(data.walletKpi.wallet_mau)} hint="monthly active wallets" />
@@ -273,7 +350,6 @@ export default function Page() {
                   </BarChart>
                 </ChartContainer>
               </Card>
-
               <Card className="p-5">
                 <h3 className="mb-3 text-sm font-semibold">Swap volume by chain <span className="font-normal text-muted-foreground">· BSC ≈ 98.5%</span></h3>
                 <ChartContainer config={{ volume_usd: { label: "Volume", color: "var(--chart-4)" } }} className="h-[260px] w-full">
@@ -289,7 +365,7 @@ export default function Page() {
             </div>
           </Section>
 
-          {/* E. Analysis */}
+          {/* Actions */}
           <Section title="What to do next">
             <div className="grid gap-4 lg:grid-cols-3">
               {[
@@ -310,10 +386,10 @@ export default function Page() {
           {/* Methodology */}
           <Section title="Methodology & data quality">
             <ul className="space-y-1.5 text-sm text-muted-foreground">
-              <li><strong className="text-foreground">April 2026 anomaly</strong> — a bot spike inflates desktop active users and new wallets. Weekly trend excludes the contaminated weeks; monthly view flags them.</li>
-              <li><strong className="text-foreground">Wallet Jan–Apr volume gap</strong> — a known tracking-pipeline gap (zeros), recovered from May.</li>
-              <li><strong className="text-foreground">Browser scope</strong> — this page tracks the Herond Browser product; the Wallet is shown as an in-browser feature, not a separate product.</li>
-              <li><strong className="text-foreground">Organic only</strong> — wallet metrics exclude bot traffic. All figures queried client-side from parquet via DuckDB-WASM.</li>
+              <li><strong className="text-foreground">Consistent metric</strong> — the active-users figure is WAU in Week mode and MAU in Month / 12-month mode; deltas follow (WoW / MoM). Platform filter scopes the donut, per-OS cards and trend.</li>
+              <li><strong className="text-foreground">Crash-free</strong> — Android &amp; iOS come from <code>app_exception</code>; desktop (Windows / macOS) has no crash signal yet.</li>
+              <li><strong className="text-foreground">April 2026 anomaly</strong> — a bot spike inflates desktop active users; the weekly trend excludes those weeks, the monthly view flags them.</li>
+              <li><strong className="text-foreground">Browser scope</strong> — this page tracks the Herond Browser product; the Wallet is an in-browser feature. Organic only; queried client-side from parquet via DuckDB-WASM.</li>
             </ul>
           </Section>
         </>
