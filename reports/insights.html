@@ -1,0 +1,591 @@
+<title>Herond Metrics — Insights</title>
+<style>
+  :root {
+    /* Herond design-system tokens (from app/globals.css) */
+    --background: oklch(1 0 0);
+    --page: oklch(0.985 0.004 262);          /* faint blue-biased neutral ground */
+    --foreground: oklch(0.16 0.01 262);
+    --muted-foreground: oklch(0.52 0.012 262);
+    --card: oklch(1 0 0);
+    --border: oklch(0.918 0.006 262);
+    --border-strong: oklch(0.86 0.008 262);
+    --primary: oklch(0.541 0.213 262.9);     /* #3373f6 Herond brand */
+    --primary-weak: oklch(0.541 0.213 262.9 / 0.10);
+    --chart-1: oklch(0.809 0.105 251.813);
+    --chart-2: oklch(0.623 0.214 259.815);
+    --chart-3: oklch(0.546 0.245 262.881);
+    --chart-4: oklch(0.488 0.243 264.376);
+    --chart-5: oklch(0.424 0.199 265.638);
+    /* semantic — distinct from the blue accent */
+    --good: oklch(0.62 0.17 150);
+    --warn: oklch(0.72 0.16 70);
+    --bad: oklch(0.577 0.245 27.325);
+    --good-weak: oklch(0.62 0.17 150 / 0.12);
+    --warn-weak: oklch(0.72 0.16 70 / 0.14);
+    --bad-weak: oklch(0.577 0.245 27.325 / 0.10);
+    --radius: 0.625rem;
+    --font-system: 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --maxw: 1180px;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--foreground);
+    font-family: var(--font-system);
+    font-size: 16px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 24px; }
+  .tnum { font-variant-numeric: tabular-nums; }
+
+  /* ---------- header ---------- */
+  header.masthead {
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg, oklch(0.99 0.006 262) 0%, var(--page) 100%);
+  }
+  .masthead-inner { padding: 40px 24px 34px; max-width: var(--maxw); margin: 0 auto; }
+  .eyebrow {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--primary); margin: 0 0 14px;
+  }
+  .eyebrow::before {
+    content: ""; width: 22px; height: 2px; background: var(--primary); border-radius: 2px;
+  }
+  h1.title {
+    font-size: clamp(2rem, 1.3rem + 2.6vw, 3.1rem);
+    line-height: 1.04; font-weight: 700; letter-spacing: -0.025em;
+    margin: 0 0 14px; text-wrap: balance;
+  }
+  .title .accent { color: var(--primary); }
+  .lede { font-size: 1.075rem; color: var(--muted-foreground); max-width: 64ch; margin: 0; }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 10px 18px; margin-top: 22px; font-size: 13px; color: var(--muted-foreground); }
+  .meta-row b { color: var(--foreground); font-weight: 600; }
+  .meta-chip {
+    display: inline-flex; align-items: center; gap: 7px;
+    background: var(--card); border: 1px solid var(--border); border-radius: 999px;
+    padding: 5px 12px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--good); display: inline-block; }
+
+  /* ---------- layout ---------- */
+  main { padding: 8px 0 80px; }
+  section { padding-top: 52px; }
+  .sec-head { display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px; flex-wrap: wrap; }
+  .sec-num {
+    font-size: 13px; font-weight: 700; color: var(--primary);
+    font-variant-numeric: tabular-nums; letter-spacing: 0.04em;
+  }
+  h2 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; margin: 0; }
+  .sec-sub { color: var(--muted-foreground); margin: 6px 0 24px; max-width: 70ch; font-size: 0.98rem; }
+
+  .grid { display: grid; gap: 18px; }
+  .g-4 { grid-template-columns: repeat(4, 1fr); }
+  .g-3 { grid-template-columns: repeat(3, 1fr); }
+  .g-2 { grid-template-columns: repeat(2, 1fr); }
+  .span-2 { grid-column: span 2; }
+  @media (max-width: 920px) {
+    .g-4 { grid-template-columns: repeat(2, 1fr); }
+    .g-3 { grid-template-columns: 1fr; }
+    .g-2, .span-2 { grid-template-columns: 1fr; grid-column: auto; }
+  }
+  @media (max-width: 560px) { .g-4 { grid-template-columns: 1fr; } }
+
+  /* ---------- cards ---------- */
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 22px;
+  }
+  .card.tight { padding: 18px 20px; }
+  .card-title { font-size: 0.95rem; font-weight: 650; margin: 0 0 2px; letter-spacing: -0.01em; }
+  .card-note { font-size: 0.82rem; color: var(--muted-foreground); margin: 0 0 14px; }
+
+  /* KPI scorecard */
+  .kpi { display: flex; flex-direction: column; gap: 4px; }
+  .kpi-label { font-size: 0.78rem; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: var(--muted-foreground); }
+  .kpi-value { font-size: 2rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
+  .kpi-value small { font-size: 1rem; font-weight: 600; color: var(--muted-foreground); }
+  .kpi-sub { font-size: 0.82rem; color: var(--muted-foreground); display: flex; align-items: center; gap: 6px; }
+  .delta { font-weight: 650; font-variant-numeric: tabular-nums; }
+  .delta.up { color: var(--good); }
+  .delta.down { color: var(--bad); }
+  .delta.flat { color: var(--warn); }
+
+  /* insight callout */
+  .insight {
+    border-left: 3px solid var(--primary); background: var(--primary-weak);
+    padding: 14px 18px; border-radius: 0 var(--radius) var(--radius) 0; margin-top: 16px;
+  }
+  .insight p { margin: 0; font-size: 0.93rem; }
+  .insight .tag { font-weight: 700; color: var(--primary); }
+  .insight.warn { border-left-color: var(--warn); background: var(--warn-weak); }
+  .insight.warn .tag { color: oklch(0.55 0.15 60); }
+  .insight.bad { border-left-color: var(--bad); background: var(--bad-weak); }
+  .insight.bad .tag { color: var(--bad); }
+  .insight.good { border-left-color: var(--good); background: var(--good-weak); }
+  .insight.good .tag { color: oklch(0.5 0.15 150); }
+
+  /* data-quality banner */
+  .banner {
+    display: flex; gap: 16px; align-items: flex-start;
+    background: var(--warn-weak); border: 1px solid oklch(0.72 0.16 70 / 0.4);
+    border-radius: var(--radius); padding: 18px 20px; margin-top: 28px;
+  }
+  .banner .ic { flex: none; width: 32px; height: 32px; border-radius: 8px; background: var(--warn); color: white; display: grid; place-items: center; font-weight: 800; font-size: 18px; }
+  .banner h3 { margin: 0 0 4px; font-size: 1rem; }
+  .banner p { margin: 0; font-size: 0.9rem; color: var(--foreground); }
+
+  /* legend */
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 12px; font-size: 0.82rem; color: var(--muted-foreground); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+
+  /* mini stat list */
+  .statlist { display: flex; flex-direction: column; gap: 0; }
+  .statrow { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 0.92rem; }
+  .statrow:last-child { border-bottom: 0; }
+  .statrow .v { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .statrow .l { color: var(--muted-foreground); }
+
+  svg { display: block; width: 100%; height: auto; }
+  .chart-scroll { overflow-x: auto; }
+
+  footer { border-top: 1px solid var(--border); margin-top: 40px; padding: 28px 0 60px; color: var(--muted-foreground); font-size: 0.85rem; }
+  footer code { background: var(--page); border: 1px solid var(--border); padding: 1px 6px; border-radius: 5px; font-size: 0.8rem; }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .reveal { opacity: 0; transform: translateY(10px); animation: rise .5s cubic-bezier(.16,1,.3,1) forwards; }
+    @keyframes rise { to { opacity: 1; transform: none; } }
+  }
+</style>
+
+<header class="masthead">
+  <div class="masthead-inner">
+    <p class="eyebrow">Herond Analytics · Internal</p>
+    <h1 class="title">Where Herond is <span class="accent">winning</span>, slipping, and being mis-measured</h1>
+    <p class="lede">A read across Browser, Wallet, and Herond Point. Mobile is the real engine — and it just passed its peak. Underneath, two product problems and one measurement problem are worth your attention.</p>
+    <div class="meta-row">
+      <span class="meta-chip"><span class="dot"></span> Data as of <b>28 Jun 2026</b></span>
+      <span class="meta-chip">Source: <b>BigQuery → Evidence</b></span>
+      <span class="meta-chip">Coverage: <b>Dec 2025 – Jun 2026</b></span>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+
+    <!-- DATA QUALITY BANNER -->
+    <div class="banner reveal">
+      <div class="ic">!</div>
+      <div>
+        <h3>Read April 2026 with suspicion</h3>
+        <p>A single-month spike inflates <b>desktop MAU</b> (≈615K vs ~4–8K in neighbouring months) and <b>new wallets</b> (205,130 in one month vs ~150–230 otherwise). This is almost certainly tracking/automation contamination, not real growth — every chart below either excludes it or flags it. Wallet swap <b>volume Jan–Apr</b> is a known pipeline gap (zeros), recovered from May.</p>
+      </div>
+    </div>
+
+    <!-- EXECUTIVE SUMMARY -->
+    <section id="summary" style="padding-top:40px">
+      <div class="sec-head"><span class="sec-num">01</span><h2>The headline numbers</h2></div>
+      <p class="sec-sub">Mobile carries the franchise; desktop and wallet are small-but-real organic cohorts once the April noise is removed.</p>
+      <div class="grid g-4">
+        <div class="card kpi reveal">
+          <span class="kpi-label">Mobile MAU</span>
+          <span class="kpi-value tnum">85.7K</span>
+          <span class="kpi-sub"><span class="delta down">▼ 4.0%</span> vs Apr · 94% Android</span>
+        </div>
+        <div class="card kpi reveal">
+          <span class="kpi-label">Mobile DAU</span>
+          <span class="kpi-value tnum">16.2K</span>
+          <span class="kpi-sub"><span class="delta">DAU/MAU ≈ 19%</span></span>
+        </div>
+        <div class="card kpi reveal">
+          <span class="kpi-label">Wallet swap volume</span>
+          <span class="kpi-value tnum">$3.59<small>M</small></span>
+          <span class="kpi-sub">cumulative · 98.5% on BSC</span>
+        </div>
+        <div class="card kpi reveal">
+          <span class="kpi-label">Wallet creation success</span>
+          <span class="kpi-value tnum">61.7<small>%</small></span>
+          <span class="kpi-sub"><span class="delta down">38% fail</span> after password</span>
+        </div>
+        <div class="card kpi reveal">
+          <span class="kpi-label">Mobile downloads / mo</span>
+          <span class="kpi-value tnum">40.8K</span>
+          <span class="kpi-sub"><span class="delta down">▼ from 83K Feb peak</span></span>
+        </div>
+        <div class="card kpi reveal">
+          <span class="kpi-label">HP quest claim rate</span>
+          <span class="kpi-value tnum">93.6<small>%</small></span>
+          <span class="kpi-sub">10.7K claims · loop works</span>
+        </div>
+        <div class="card kpi reveal">
+          <span class="kpi-label">Crash-free users</span>
+          <span class="kpi-value tnum">98–99<small>%</small></span>
+          <span class="kpi-sub"><span class="delta up">healthy</span> Android / iOS</span>
+        </div>
+        <div class="card kpi reveal">
+          <span class="kpi-label">Wallet 7-day retention</span>
+          <span class="kpi-value tnum">2–7<small>%</small></span>
+          <span class="kpi-sub"><span class="delta down">weak &amp; volatile</span></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- BROWSER -->
+    <section id="browser">
+      <div class="sec-head"><span class="sec-num">02</span><h2>Browser — the engine is mobile, and it has peaked</h2></div>
+      <p class="sec-sub">Mobile MAU more than tripled into a February peak (126K), then declined for four straight months. The user base is concentrated in South &amp; Southeast Asia and runs almost entirely on Android.</p>
+
+      <div class="grid g-2">
+        <div class="card span-2">
+          <p class="card-title">Mobile MAU by platform</p>
+          <p class="card-note">Monthly active users · Dec 2025 → Jun 2026 (Jun partial). Rise-and-decline is organic — unaffected by the April desktop/wallet anomaly.</p>
+          <div class="chart-scroll"><div id="c-mobile-mau"></div></div>
+          <div class="legend">
+            <span><i style="background:var(--chart-3)"></i> Android</span>
+            <span><i style="background:var(--chart-1)"></i> iOS</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid g-2" style="margin-top:18px">
+        <div class="card">
+          <p class="card-title">Where the users are</p>
+          <p class="card-note">Top countries by mobile users · share of total</p>
+          <div id="c-geo"></div>
+        </div>
+        <div class="card">
+          <p class="card-title">Monthly mobile downloads</p>
+          <p class="card-note">Android + iOS installs · acquisition is cooling off the Feb peak</p>
+          <div class="chart-scroll"><div id="c-downloads"></div></div>
+        </div>
+      </div>
+
+      <div class="grid g-2" style="margin-top:18px">
+        <div class="card">
+          <p class="card-title">Engagement is bifurcated</p>
+          <p class="card-note">Median session length (seconds) — desktop runs deep, mobile runs shallow</p>
+          <div id="c-engagement"></div>
+        </div>
+        <div class="card">
+          <p class="card-title">Browser week-1 retention is improving (Windows)</p>
+          <p class="card-note">% of weekly install cohort still active 7 days later</p>
+          <div class="chart-scroll"><div id="c-retention"></div></div>
+        </div>
+      </div>
+
+      <div class="insight good reveal">
+        <p><span class="tag">Bright spot.</span> Windows week-1 retention climbed from 9.4% (late-Apr cohort) to 26.9% (early-Jun) — a near-3× improvement, suggesting recent onboarding or quality work is landing. macOS retention is structurally higher (~40%) but on tiny cohorts.</p>
+      </div>
+      <div class="insight reveal">
+        <p><span class="tag">So what.</span> Acquisition (downloads) and retention both point the same way: the Feb growth surge has cooled and MAU is bleeding ~4–8%/month. The franchise is healthy (crash-free 98–99%, deep Windows sessions of ~18 min) but needs a fresh acquisition or reactivation push in Indonesia/India where 40% of users already live.</p>
+      </div>
+    </section>
+
+    <!-- WALLET -->
+    <section id="wallet">
+      <div class="sec-head"><span class="sec-num">03</span><h2>Wallet — a leaky funnel on top of a real swap business</h2></div>
+      <p class="sec-sub">Swaps move real money ($3.59M lifetime, almost all on BSC), but wallet <em>creation</em> fails for nearly 4 in 10 users who get to the end, and 7-day retention is thin. One habit metric — backup adoption — is genuinely improving.</p>
+
+      <div class="grid g-2">
+        <div class="card">
+          <p class="card-title">Wallet creation funnel</p>
+          <p class="card-note">Unique users per step (event totals, all-time). The drop from password-confirmed to created is the problem.</p>
+          <div id="c-wfunnel"></div>
+          <div class="insight bad" style="margin-top:14px">
+            <p><span class="tag">Critical.</span> 324K confirm a password but only 206K wallets are created — <b>127,951 creation failures (~38%)</b>. This is the single biggest fixable leak in the product.</p>
+          </div>
+        </div>
+        <div class="card">
+          <p class="card-title">Swap success rate is slipping</p>
+          <p class="card-note">% of initiated swaps that succeed, by month</p>
+          <div class="chart-scroll"><div id="c-swaprate"></div></div>
+          <div class="insight warn" style="margin-top:14px">
+            <p><span class="tag">Watch.</span> Success fell from ~92% (Dec–Feb) to <b>68.5% in June</b> as volume picked back up — worth a root-cause look before scaling swap promotion.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid g-3" style="margin-top:18px">
+        <div class="card">
+          <p class="card-title">Chain mix</p>
+          <p class="card-note">Swap volume by chain (USD)</p>
+          <div id="c-chain"></div>
+        </div>
+        <div class="card">
+          <p class="card-title">Backup adoption ↑</p>
+          <p class="card-note">% of new wallets backed up, by cohort month</p>
+          <div class="chart-scroll"><div id="c-backup"></div></div>
+        </div>
+        <div class="card">
+          <p class="card-title">7-day retention ↓</p>
+          <p class="card-note">% of wallet creators active 7 days later</p>
+          <div class="chart-scroll"><div id="c-wret"></div></div>
+        </div>
+      </div>
+
+      <div class="insight reveal">
+        <p><span class="tag">So what.</span> The swap engine is concentrated and lucrative (BSC = 98.5% of $3.59M), but the top of the funnel leaks badly and almost nobody comes back in week one. Fixing wallet-creation failures and giving creators a day-1/day-7 reason to return would compound far faster than acquiring more wallets — especially since the April "205K wallets" was noise, not demand.</p>
+      </div>
+    </section>
+
+    <!-- HEROND POINT -->
+    <section id="hp">
+      <div class="sec-head"><span class="sec-num">04</span><h2>Herond Point — the earn loop works; virality doesn't (yet)</h2></div>
+      <p class="sec-sub">Early-stage and small (tens of daily earners; session tracking only began 19 Jun). The core loop — view quest → claim reward — converts beautifully. The growth loop — refer a friend — barely turns.</p>
+
+      <div class="grid g-4">
+        <div class="card kpi"><span class="kpi-label">Earn actions</span><span class="kpi-value tnum">12.3K</span><span class="kpi-sub">3.4K daily check-ins</span></div>
+        <div class="card kpi"><span class="kpi-label">Quest claim rate</span><span class="kpi-value tnum">93.6<small>%</small></span><span class="kpi-sub"><span class="delta up">strong</span> 10.7K claims</span></div>
+        <div class="card kpi"><span class="kpi-label">Onboarding interaction</span><span class="kpi-value tnum">80.6<small>%</small></span><span class="kpi-sub">968 / 1,201 viewed</span></div>
+        <div class="card kpi"><span class="kpi-label">New-tab banner CTR</span><span class="kpi-value tnum">1.7<small>%</small></span><span class="kpi-sub">52.6K impressions</span></div>
+      </div>
+
+      <div class="grid g-2" style="margin-top:18px">
+        <div class="card">
+          <p class="card-title">Daily active earners</p>
+          <p class="card-note">Unique earners per day · note the early-June engagement bump</p>
+          <div class="chart-scroll"><div id="c-hp-sessions"></div></div>
+        </div>
+        <div class="card">
+          <p class="card-title">Referral loop drops off hard</p>
+          <p class="card-note">Referral funnel · event counts</p>
+          <div id="c-referral"></div>
+          <div class="insight warn" style="margin-top:14px">
+            <p><span class="tag">Gap.</span> 121 claim attempts → 25 successes → only <b>11 shares</b>. The viral coefficient is effectively zero; the referral reward or share UX needs rework before HP can grow itself.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WHAT TO DO -->
+    <section id="actions">
+      <div class="sec-head"><span class="sec-num">05</span><h2>What I'd do next</h2></div>
+      <div class="grid g-3">
+        <div class="card">
+          <p class="card-title" style="color:var(--bad)">Fix first</p>
+          <div class="statlist">
+            <div class="statrow"><span class="l">Wallet creation failures (~38%)</span></div>
+            <div class="statrow"><span class="l">Swap success-rate decline (→68.5%)</span></div>
+            <div class="statrow"><span class="l">Quarantine April 2026 in all trend reads</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <p class="card-title" style="color:var(--warn)">Invest in</p>
+          <div class="statlist">
+            <div class="statrow"><span class="l">Mobile reactivation in ID / IN</span></div>
+            <div class="statrow"><span class="l">Wallet day-1/day-7 return hooks</span></div>
+            <div class="statrow"><span class="l">HP referral reward &amp; share flow</span></div>
+          </div>
+        </div>
+        <div class="card">
+          <p class="card-title" style="color:var(--good)">Protect</p>
+          <div class="statlist">
+            <div class="statrow"><span class="l">Windows retention gains (9%→27%)</span></div>
+            <div class="statrow"><span class="l">Crash-free rate (98–99%)</span></div>
+            <div class="statrow"><span class="l">HP quest claim loop (93.6%)</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Built from materialized parquet (<code>npm run sources</code>) over the <code>herond_us</code> and <code>herond_apac</code> BigQuery datasets. Figures reflect the 28 Jun 2026 build; June is a partial month. Styled with the Herond shadcn design system.
+    </footer>
+  </div>
+</main>
+
+<script>
+(function () {
+  "use strict";
+  // ---------- data ----------
+  const DATA = {
+    mobileMau: {
+      labels: ["Dec","Jan","Feb","Mar","Apr","May","Jun*"],
+      android: [31736,96381,121694,110351,84551,80847,73223],
+      ios:     [1117,4202,4430,4879,4683,4810,4093]
+    },
+    geo: [
+      ["Indonesia",26.7],["India",13.3],["Pakistan",5.7],["Vietnam",4.3],
+      ["United States",3.6],["Algeria",2.7],["Bangladesh",2.6],["Iran",2.2],
+      ["Singapore",2.2],["Egypt",2.2]
+    ],
+    downloads: { labels:["Dec","Jan","Feb","Mar","Apr","May"], v:[17195,54478,83487,71404,44452,40841] },
+    engagement: [
+      ["Windows",1087,"var(--chart-4)"],["macOS",305,"var(--chart-3)"],
+      ["Android",23,"var(--chart-2)"],["iOS",4,"var(--chart-1)"]
+    ],
+    retention: { labels:["Apr 27","May 4","May 11","May 18","May 25","Jun 1","Jun 8"], v:[9.4,15.0,13.7,14.0,22.3,26.9,25.0] },
+    wfunnel: [
+      ["Setup screen viewed",427061],
+      ["Create-wallet clicked",424442],
+      ["Password confirmed",324666],
+      ["Wallet created",206161],
+      ["Get-started (activated)",193330]
+    ],
+    swaprate: { labels:["Nov","Dec","Jan","Feb","Mar","Apr","May","Jun"], v:[80.1,92.3,92.6,93.2,73.4,83.4,77.9,68.5] },
+    chain: [["BSC",3534535],["Base",29460],["Avalanche",16535],["Optimism",1]],
+    backup: { labels:["Dec","Jan","Feb","Mar","Apr*","May","Jun"], v:[0,0,0,5.3,0.1,20.1,29.1] },
+    wret: { labels:["Dec","Jan","Feb","Mar","Apr*","May","Jun"], v:[20.2,6.9,0,4.1,0.1,2.8,7.4] },
+    hpSessions: [19,16,20,8,13,15,18,15,28,17,24,15,11,8,15,5,11,20,20,15,65,81,70,103,20,23,12,11,10,17,23,21,20,15,2,12,21,23,23,59,35,22,17],
+    referral: [["Skipped",199],["Claim attempts",121],["Claim success",25],["Shares",11]]
+  };
+
+  const NS = "http://www.w3.org/2000/svg";
+  const fmt = n => n>=1e6 ? (n/1e6).toFixed(n>=1e7?0:1)+"M" : n>=1e3 ? (n/1e3).toFixed(n>=1e4?0:1)+"K" : ""+n;
+  function el(tag, attrs, txt){ const e=document.createElementNS(NS,tag); for(const k in attrs) e.setAttribute(k,attrs[k]); if(txt!=null) e.textContent=txt; return e; }
+  function svg(w,h){ const s=el("svg",{viewBox:`0 0 ${w} ${h}`,role:"img"}); s.style.maxWidth=w+"px"; s.style.margin="0 auto"; return s; }
+  function mount(id, node){ const c=document.getElementById(id); if(c) c.appendChild(node); }
+
+  // ---------- line / area chart ----------
+  function lineChart(id, opts){
+    const W=opts.w||560, H=opts.h||260, P={t:18,r:18,b:34,l:opts.l||44};
+    const s=svg(W,H);
+    const labels=opts.labels, series=opts.series;
+    const ymax=opts.ymax || Math.max(...series.flatMap(x=>x.data))*1.12;
+    const ymin=opts.ymin||0;
+    const x=i=> P.l + i*(W-P.l-P.r)/(labels.length-1);
+    const y=v=> H-P.b - (v-ymin)/(ymax-ymin)*(H-P.t-P.b);
+    // gridlines
+    const ticks=opts.ticks||4;
+    for(let i=0;i<=ticks;i++){
+      const v=ymin+(ymax-ymin)*i/ticks, yy=y(v);
+      s.appendChild(el("line",{x1:P.l,x2:W-P.r,y1:yy,y2:yy,stroke:"var(--border)","stroke-width":1}));
+      s.appendChild(el("text",{x:P.l-8,y:yy+4,"text-anchor":"end","font-size":11,fill:"var(--muted-foreground)"}, opts.yfmt?opts.yfmt(v):fmt(Math.round(v))));
+    }
+    labels.forEach((lb,i)=> s.appendChild(el("text",{x:x(i),y:H-12,"text-anchor":"middle","font-size":11,fill:"var(--muted-foreground)"},lb)));
+    series.forEach(se=>{
+      const pts=se.data.map((v,i)=>[x(i),y(v)]);
+      const d="M"+pts.map(p=>p.join(",")).join(" L");
+      if(se.area){
+        const area=d+` L${x(labels.length-1)},${H-P.b} L${x(0)},${H-P.b} Z`;
+        const gid="g"+id+(se.name||"").replace(/\W/g,"");
+        const defs=el("defs"); const lg=el("linearGradient",{id:gid,x1:0,y1:0,x2:0,y2:1});
+        lg.appendChild(el("stop",{offset:"0%","stop-color":se.color,"stop-opacity":0.22}));
+        lg.appendChild(el("stop",{offset:"100%","stop-color":se.color,"stop-opacity":0}));
+        defs.appendChild(lg); s.appendChild(defs);
+        s.appendChild(el("path",{d:area,fill:`url(#${gid})`}));
+      }
+      s.appendChild(el("path",{d,fill:"none",stroke:se.color,"stroke-width":2.5,"stroke-linejoin":"round","stroke-linecap":"round"}));
+      pts.forEach((p,i)=>{
+        const last=i===pts.length-1;
+        s.appendChild(el("circle",{cx:p[0],cy:p[1],r:last?4:2.6,fill:se.color,stroke:"var(--card)","stroke-width":last?2:1}));
+      });
+      if(opts.endLabel){
+        const lp=pts[pts.length-1];
+        s.appendChild(el("text",{x:lp[0]-6,y:lp[1]-9,"text-anchor":"end","font-size":11,"font-weight":700,fill:se.color}, opts.endLabel(se.data[se.data.length-1])));
+      }
+    });
+    mount(id,s);
+  }
+
+  // ---------- vertical bars ----------
+  function vBars(id, opts){
+    const W=opts.w||560, H=opts.h||260, P={t:18,r:14,b:34,l:opts.l||44};
+    const s=svg(W,H);
+    const labels=opts.labels, v=opts.data;
+    const ymax=opts.ymax||Math.max(...v)*1.14;
+    const bw=(W-P.l-P.r)/labels.length*0.62;
+    const step=(W-P.l-P.r)/labels.length;
+    const y=val=> H-P.b - val/ymax*(H-P.t-P.b);
+    for(let i=0;i<=4;i++){ const yy=P.t+(H-P.t-P.b)*i/4; s.appendChild(el("line",{x1:P.l,x2:W-P.r,y1:yy,y2:yy,stroke:"var(--border)","stroke-width":1})); s.appendChild(el("text",{x:P.l-8,y:yy+4,"text-anchor":"end","font-size":11,fill:"var(--muted-foreground)"},fmt(Math.round(ymax*(1-i/4))))); }
+    labels.forEach((lb,i)=>{
+      const cx=P.l+step*i+step/2;
+      const bh=H-P.b-y(v[i]);
+      s.appendChild(el("rect",{x:cx-bw/2,y:y(v[i]),width:bw,height:Math.max(bh,0),rx:4,fill:opts.color||"var(--chart-3)"}));
+      s.appendChild(el("text",{x:cx,y:H-12,"text-anchor":"middle","font-size":11,fill:"var(--muted-foreground)"},lb));
+      if(opts.valLabels) s.appendChild(el("text",{x:cx,y:y(v[i])-6,"text-anchor":"middle","font-size":10.5,"font-weight":700,fill:"var(--foreground)"}, opts.vfmt?opts.vfmt(v[i]):fmt(v[i])));
+    });
+    mount(id,s);
+  }
+
+  // ---------- horizontal bars ----------
+  function hBars(id, rows, opts){
+    opts=opts||{};
+    const W=opts.w||540, rowH=opts.rowH||34, P={t:6,r:54,b:6,l:opts.l||120};
+    const H=P.t+P.b+rows.length*rowH;
+    const s=svg(W,H);
+    const max=opts.max||Math.max(...rows.map(r=>r[1]));
+    const scale=opts.sqrt? (v=>Math.sqrt(v/max)) : (v=>v/max);
+    rows.forEach((r,i)=>{
+      const cy=P.t+i*rowH+rowH/2;
+      const bw=scale(r[1])*(W-P.l-P.r);
+      s.appendChild(el("text",{x:P.l-10,y:cy+4,"text-anchor":"end","font-size":12.5,fill:"var(--foreground)"},r[0]));
+      s.appendChild(el("rect",{x:P.l,y:cy-9,width:W-P.l-P.r,height:18,rx:5,fill:"var(--page)"}));
+      s.appendChild(el("rect",{x:P.l,y:cy-9,width:Math.max(bw,2),height:18,rx:5,fill:r[2]||opts.color||"var(--chart-3)"}));
+      s.appendChild(el("text",{x:P.l+Math.max(bw,2)+8,y:cy+4,"font-size":12,"font-weight":700,fill:"var(--foreground)"}, opts.vfmt?opts.vfmt(r[1]):fmt(r[1])));
+    });
+    mount(id,s);
+  }
+
+  // ---------- funnel ----------
+  function funnel(id, steps, color){
+    const W=540, rowH=46, P={t:8,b:8,l:8,r:8};
+    const H=P.t+P.b+steps.length*rowH;
+    const s=svg(W,H);
+    const max=steps[0][1];
+    const innerW=W-P.l-P.r;
+    steps.forEach((st,i)=>{
+      const y=P.t+i*rowH, w=Math.max(st[1]/max*innerW,40), x=P.l+(innerW-w)/2;
+      const shade=[ "var(--chart-2)","var(--chart-3)","var(--chart-3)","var(--chart-4)","var(--chart-5)"][i] || color;
+      s.appendChild(el("rect",{x:x,y:y+5,width:w,height:rowH-12,rx:6,fill:shade}));
+      s.appendChild(el("text",{x:W/2,y:y+rowH/2-1,"text-anchor":"middle","font-size":12.5,"font-weight":600,fill:"white"},st[0]));
+      s.appendChild(el("text",{x:W/2,y:y+rowH/2+15,"text-anchor":"middle","font-size":11,fill:"white","fill-opacity":0.9}, fmt(st[1]) + (i>0?`  ·  ${Math.round(st[1]/max*100)}%`:"")));
+    });
+    mount(id,s);
+  }
+
+  // ---------- render ----------
+  lineChart("c-mobile-mau",{ w:1080,h:300,l:48,
+    labels:DATA.mobileMau.labels,
+    series:[
+      {name:"Android",color:"var(--chart-3)",data:DATA.mobileMau.android,area:true},
+      {name:"iOS",color:"var(--chart-1)",data:DATA.mobileMau.ios}
+    ],
+    ymax:135000, yfmt:v=>fmt(Math.round(v)), endLabel:v=>fmt(v)
+  });
+
+  hBars("c-geo", DATA.geo.map(r=>[r[0],r[1]]), { w:540,l:118, vfmt:v=>v+"%", color:"var(--chart-3)" });
+
+  vBars("c-downloads",{ w:540,h:260,labels:DATA.downloads.labels,data:DATA.downloads.v,color:"var(--chart-2)",valLabels:true,ymax:95000,vfmt:v=>fmt(v) });
+
+  hBars("c-engagement", DATA.engagement.map(r=>[r[0],r[1],r[2]]), { w:540,l:90, vfmt:v=>v+"s" });
+
+  lineChart("c-retention",{ w:540,h:260,labels:DATA.retention.labels,
+    series:[{name:"Windows",color:"var(--primary)",data:DATA.retention.v,area:true}],
+    ymax:32, yfmt:v=>Math.round(v)+"%", endLabel:v=>v+"%"
+  });
+
+  funnel("c-wfunnel", DATA.wfunnel, "var(--chart-3)");
+
+  lineChart("c-swaprate",{ w:540,h:240,labels:DATA.swaprate.labels,
+    series:[{name:"rate",color:"var(--warn)",data:DATA.swaprate.v,area:true}],
+    ymin:60,ymax:100, yfmt:v=>Math.round(v)+"%", endLabel:v=>v+"%"
+  });
+
+  hBars("c-chain", DATA.chain.map((r,i)=>[r[0],r[1],["var(--chart-3)","var(--chart-1)","var(--chart-1)","var(--chart-1)"][i]]), { w:520,l:86,sqrt:true, vfmt:v=>"$"+fmt(v) });
+
+  vBars("c-backup",{ w:520,h:230,labels:DATA.backup.labels,data:DATA.backup.v,color:"var(--good)",valLabels:true,ymax:36,vfmt:v=>v+"%" });
+
+  vBars("c-wret",{ w:520,h:230,labels:DATA.wret.labels,data:DATA.wret.v,color:"var(--chart-4)",valLabels:true,ymax:24,vfmt:v=>v+"%" });
+
+  // HP daily earners — sparkline-style area over ~6 weeks
+  lineChart("c-hp-sessions",{ w:540,h:240,l:40,
+    labels:["18 May","","","","","","","25 May","","","","","","","1 Jun","","","","","","","8 Jun","","","","","","","15 Jun","","","","","","","22 Jun","","","","","","29"],
+    series:[{name:"earners",color:"var(--primary)",data:DATA.hpSessions,area:true}],
+    ymax:115, yfmt:v=>Math.round(v), ticks:3
+  });
+
+  funnel("c-referral", DATA.referral, "var(--chart-3)");
+
+  // reveal-on-scroll
+  if (matchMedia("(prefers-reduced-motion: no-preference)").matches) {
+    const io=new IntersectionObserver((es)=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add("reveal"); io.unobserve(e.target);} }),{threshold:0.08});
+    document.querySelectorAll("section .card").forEach(c=>io.observe(c));
+  }
+})();
+</script>
