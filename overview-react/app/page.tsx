@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Label, Line, LineChart,
   Pie, PieChart, ReferenceArea, XAxis, YAxis,
@@ -15,7 +15,9 @@ import {
 } from "@/components/ui/chart";
 import { SiAndroid, SiApple } from "@icons-pack/react-simple-icons";
 import { cn } from "@/lib/utils";
-import { loadOverview, pivotSeries, type Overview } from "@/lib/data";
+import { pivotSeries } from "@/lib/data";
+import { useOverview } from "@/lib/use-overview";
+import { Delta, ErrorCard, fmtCompact, fmtNum, fmtPct, fmtPct0, Kpi, Section, StatusPill } from "@/components/dash";
 
 type Grain = "week" | "month" | "all";
 const OS_ALL = ["Windows", "macOS", "Android", "iOS"] as const;
@@ -41,69 +43,12 @@ function OsIcon({ os, className }: { os: Os; className?: string }) {
   return <Icon className={cn("size-4", className)} aria-hidden />;
 }
 
-const nf = new Intl.NumberFormat("en-US");
-const cf = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
-const fmtNum = (n: number) => nf.format(Math.round(n));
-const fmtCompact = (n: number) => cf.format(n);
-const fmtUsd = (n: number) => "$" + cf.format(n);
-const fmtPct = (n: number) => (n * 100).toFixed(1) + "%";
-const fmtPct0 = (n: number) => Math.round(n * 100) + "%";
-const signed = (n: number) => (n >= 0 ? "+" : "−") + fmtNum(Math.abs(n));
-
-function Delta({ value, label }: { value: number; label: string }) {
-  const up = value >= 0;
-  return (
-    <span className="inline-flex items-center gap-1.5 text-sm">
-      <span className={cn("font-semibold tabular-nums", up ? "text-emerald-600" : "text-red-600")}>
-        {up ? "▲" : "▼"} {fmtPct(Math.abs(value))}
-      </span>
-      <span className="text-muted-foreground">{label}</span>
-    </span>
-  );
-}
-function StatusPill({ ok }: { ok: boolean }) {
-  return <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
-    ok ? "bg-emerald-500/15 text-emerald-600" : "bg-amber-500/15 text-amber-600")}>{ok ? "on track" : "watch"}</span>;
-}
-function Kpi({ title, value, delta, deltaLabel, hint, ok }: {
-  title: string; value: string; delta?: number; deltaLabel?: string; hint?: string; ok?: boolean;
-}) {
-  return (
-    <Card className="gap-0 p-5">
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{title}</span>
-        {ok !== undefined && <StatusPill ok={ok} />}
-      </div>
-      <div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{value}</div>
-      {delta !== undefined ? <div className="mt-1.5"><Delta value={delta} label={deltaLabel ?? ""} /></div>
-        : hint ? <div className="mt-1.5 text-sm text-muted-foreground">{hint}</div> : null}
-    </Card>
-  );
-}
-function Section({ title, children, aside }: { title: string; children: React.ReactNode; aside?: React.ReactNode }) {
-  return (
-    <section className="mt-10">
-      <div className="mb-4 flex items-baseline justify-between gap-3">
-        <h2 className="border-l-4 border-primary pl-3 text-xl font-bold tracking-tight">{title}</h2>
-        {aside}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-// Targets — turn raw numbers into "good / watch".
 const TARGET = { crashFree: 0.995, d7: 0.1 };
 
 export default function Page() {
-  const [data, setData] = useState<Overview | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { data, error } = useOverview();
   const [grain, setGrain] = useState<Grain>("week");
   const [osSel, setOsSel] = useState<Os[]>([...OS_ALL]);
-
-  useEffect(() => {
-    loadOverview().then(setData).catch((e) => setError(String(e?.message ?? e)));
-  }, []);
 
   const view = useMemo(() => {
     if (!data) return null;
@@ -132,9 +77,7 @@ export default function Page() {
     };
   }, [data, grain, osSel]);
 
-  if (error) {
-    return <main className="mx-auto max-w-2xl p-10"><Card className="p-6"><h1 className="font-semibold text-red-600">Failed to load data</h1><p className="mt-2 text-sm text-muted-foreground">{error}</p></Card></main>;
-  }
+  if (error) return <ErrorCard error={error} />;
 
   return (
     <main className="mx-auto max-w-[1180px] px-6 pb-24">
@@ -205,7 +148,19 @@ export default function Page() {
             {/* North-star band */}
             <Section title="North-star" aside={<span className="text-sm text-muted-foreground">the numbers the whole team moves</span>}>
               <div className="grid gap-4 lg:grid-cols-3">
-                <Kpi title="Weekly Engaged Attention" value={`${fmtCompact(engNow / 60)} h`} delta={engWow} deltaLabel="WoW · all platforms" ok={engWow >= 0} />
+                <Card className="gap-0 p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Weekly Engaged Attention</span>
+                    <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide", engWow >= 0 ? "bg-emerald-500/15 text-emerald-600" : "bg-amber-500/15 text-amber-600")}>{engWow >= 0 ? "on track" : "watch"}</span>
+                  </div>
+                  <div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{fmtCompact(engNow / 60)} h</div>
+                  <div className="mt-1.5"><Delta value={engWow} label="WoW · all platforms" /></div>
+                  <ChartContainer config={{ engaged_minutes: { label: "Engaged min", color: "var(--primary)" } }} className="mt-2 h-12 w-full">
+                    <LineChart data={data.engaged} margin={{ top: 2, bottom: 2, left: 0, right: 0 }}>
+                      <Line type="monotone" dataKey="engaged_minutes" stroke="var(--color-engaged_minutes)" strokeWidth={2} dot={false} />
+                    </LineChart>
+                  </ChartContainer>
+                </Card>
                 {grain === "week"
                   ? <Kpi title="Total WAU" value={fmtNum(view.total)} delta={view.totalDelta} deltaLabel="WoW" ok={view.totalDelta >= 0} />
                   : <Kpi title={`Total ${view.metric}`} value={fmtNum(view.total)} hint="monthly · MoM hidden (Apr 2026 anomaly)" />}
@@ -234,7 +189,7 @@ export default function Page() {
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 text-xs text-muted-foreground">Churn ({fmtNum(f.churned)}) {f.churned > f.new_active + f.resurrected ? "outpaces" : "is below"} acquisition ({fmtNum(f.new_active + f.resurrected)} new + resurrected) → net {signed(net)}.</p>
+                <p className="mt-3 text-xs text-muted-foreground">Churn ({fmtNum(f.churned)}) {f.churned > f.new_active + f.resurrected ? "outpaces" : "is below"} acquisition ({fmtNum(f.new_active + f.resurrected)} new + resurrected) → net {net >= 0 ? "+" : "−"}{fmtNum(Math.abs(net))}.</p>
               </Card>
 
               <Card className="mt-4 p-5">
@@ -362,6 +317,34 @@ export default function Page() {
                   <p className="text-sm"><span className="font-bold">⚠ Watch this release.</span> v{data.crashVersion.app_version} is only {fmtPct(data.crashVersion.cf)} crash-free — {fmtNum(data.crashVersion.cu)} of {fmtNum(data.crashVersion.au)} users crashed ({fmtNum(data.crashVersion.ce)} events), far below the ~99% of other builds.</p>
                 </div>
               )}
+              <Card className="mt-4 p-5">
+                <h3 className="mb-3 text-sm font-semibold">Recent app versions <span className="font-normal text-muted-foreground">· mobile · by active users</span></h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b text-left text-xs uppercase tracking-wider text-muted-foreground">
+                        <th className="py-2 font-medium">Version</th>
+                        <th className="py-2 text-right font-medium">Active users</th>
+                        <th className="py-2 text-right font-medium">Crash-free</th>
+                        <th className="py-2 text-right font-medium">Crash rate</th>
+                        <th className="py-2 text-right font-medium">Events</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.crashVersions.map((v) => (
+                        <tr key={v.app_version} className="border-b last:border-0">
+                          <td className="py-2 font-medium">v{v.app_version}</td>
+                          <td className="py-2 text-right tabular-nums text-muted-foreground">{fmtNum(v.au)}</td>
+                          <td className={cn("py-2 text-right font-medium tabular-nums", v.cf >= TARGET.crashFree ? "text-emerald-600" : "text-amber-600")}>{fmtPct(v.cf)}</td>
+                          <td className="py-2 text-right tabular-nums">{fmtPct(1 - v.cf)}</td>
+                          <td className="py-2 text-right tabular-nums text-muted-foreground">{fmtNum(v.ce)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground">Crash-free below the {fmtPct0(TARGET.crashFree)} target is amber. Versions with the most active users shown.</p>
+              </Card>
               <p className="mt-2 text-xs text-muted-foreground"><code>app_exception</code> gives the rate &amp; version, not the stack trace — root-cause needs Crashlytics export. Desktop has no crash signal yet.</p>
             </Section>
 
@@ -384,42 +367,6 @@ export default function Page() {
                 </div>
                 <p className="mt-3 text-xs text-muted-foreground">Every top market is flat-to-shrinking WoW — reach is concentrated (Indonesia + India ≈ 40%) but not growing; a reactivation lever, not just acquisition.</p>
               </Card>
-            </Section>
-
-            {/* Wallet — in-browser feature */}
-            <Section title="Wallet · in-browser Web3 feature" aside={<span className="text-sm text-muted-foreground">a feature of the browser, not a separate product</span>}>
-              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <Kpi title="Wallet penetration" value={fmtPct(data.walletKpi.wallet_mau / (data.pulse.mobile_mau + data.pulse.desktop_mau))} hint="wallet MAU ÷ browser MAU" />
-                <Kpi title="Wallet MAU" value={fmtNum(data.walletKpi.wallet_mau)} hint="monthly active wallets" />
-                <Kpi title="New wallets / mo" value={fmtNum(data.walletKpi.new_wallets)} hint="latest month, organic" />
-                <Kpi title="Cumulative swap volume" value={fmtUsd(data.totals.swap_volume)} hint="98.5% on BSC" />
-              </div>
-              <div className="mt-4 grid gap-4 lg:grid-cols-2">
-                <Card className="p-5">
-                  <h3 className="mb-3 text-sm font-semibold">Wallet creation funnel <span className="font-normal text-muted-foreground">· ~38% leak</span></h3>
-                  <ChartContainer config={{ unique_users: { label: "Users", color: "var(--chart-3)" } }} className="h-[260px] w-full">
-                    <BarChart data={data.funnel} layout="vertical" margin={{ left: 8, right: 16 }}>
-                      <CartesianGrid horizontal={false} />
-                      <XAxis type="number" tickFormatter={(v) => fmtCompact(v as number)} tickLine={false} axisLine={false} />
-                      <YAxis type="category" dataKey="step_label" width={150} tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
-                      <ChartTooltip content={<ChartTooltipContent />} />
-                      <Bar dataKey="unique_users" fill="var(--color-unique_users)" radius={4} />
-                    </BarChart>
-                  </ChartContainer>
-                </Card>
-                <Card className="p-5">
-                  <h3 className="mb-3 text-sm font-semibold">Swap volume by chain <span className="font-normal text-muted-foreground">· BSC ≈ 98.5%</span></h3>
-                  <ChartContainer config={{ volume_usd: { label: "Volume", color: "var(--chart-4)" } }} className="h-[260px] w-full">
-                    <BarChart data={data.chain} layout="vertical" margin={{ left: 8, right: 16 }}>
-                      <CartesianGrid horizontal={false} />
-                      <XAxis type="number" tickFormatter={(v) => fmtUsd(v as number)} tickLine={false} axisLine={false} />
-                      <YAxis type="category" dataKey="chain_name" width={80} tickLine={false} axisLine={false} />
-                      <ChartTooltip content={<ChartTooltipContent />} />
-                      <Bar dataKey="volume_usd" fill="var(--color-volume_usd)" radius={4} />
-                    </BarChart>
-                  </ChartContainer>
-                </Card>
-              </div>
             </Section>
 
             {/* Platform mix (detail) */}
@@ -462,8 +409,8 @@ export default function Page() {
             <Section title="What to do next">
               <div className="grid gap-4 lg:grid-cols-3">
                 {[
-                  { tone: "text-red-600", head: "🔴 Fix first", items: ["Instrument core browser features (Shield / set-default) — 0 events today", "Wallet creation failures (~38% after password)", "Churn > acquisition — plug the leak before buying more installs"] },
-                  { tone: "text-amber-600", head: "🟡 Invest in", items: ["Reactivation in Indonesia / India (markets flat-to-shrinking)", "Set-default-browser activation flow", "Watch release v2.6.6 (91.3% crash-free)"] },
+                  { tone: "text-red-600", head: "🔴 Fix first", items: ["Instrument core browser features (Shield / set-default) — 0 events today", "Churn > acquisition — plug the leak before buying more installs", "Watch release v2.6.6 (91.3% crash-free)"] },
+                  { tone: "text-amber-600", head: "🟡 Invest in", items: ["Reactivation in Indonesia / India (markets flat-to-shrinking)", "Set-default-browser activation flow", "Wallet adoption — see the Wallet tab"] },
                   { tone: "text-emerald-600", head: "🟢 Protect", items: ["Windows retention gains (9% → 27%)", "Crash-free rate (98–99%)", "Resurrection engine (4.2K/wk return)"] },
                 ].map((col) => (
                   <Card key={col.head} className="p-5">
@@ -481,7 +428,7 @@ export default function Page() {
                 <li><strong className="text-foreground">WAU flow</strong> — new = first-seen in 10 weeks; resurrected = returned after ≥1 week away; computed per-user across consecutive weeks. All platforms, WoW.</li>
                 <li><strong className="text-foreground">Consistent metric</strong> — active users = WAU (Week) / MAU (Month, 12-mo); deltas WoW / MoM. Platform filter scopes the trend &amp; platform mix.</li>
                 <li><strong className="text-foreground">Crash-free</strong> — Android/iOS from <code>app_exception</code>; desktop untracked. April 2026 bot spike excluded from weekly views, flagged in monthly.</li>
-                <li><strong className="text-foreground">Browser scope</strong> — Wallet is an in-browser feature. Organic only; queried client-side from parquet via DuckDB-WASM.</li>
+                <li><strong className="text-foreground">Browser scope</strong> — this tab is the Herond Browser product; the in-browser Wallet feature has its own tab. Organic only; queried client-side from parquet via DuckDB-WASM.</li>
               </ul>
             </Section>
           </>

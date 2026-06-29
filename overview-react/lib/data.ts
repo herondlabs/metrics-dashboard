@@ -22,6 +22,9 @@ export type Crash = {
   ios_cf: number; ios_crashed: number; ios_active: number; ios_events: number;
 };
 export type CrashVersion = { app_version: string; cf: number; au: number; cu: number; ce: number };
+export type WalletNewPoint = { period: string; new_wallets: number };
+export type WalletSwapPoint = { period: string; success_rate: number; initiated: number };
+export type WalletBackupPoint = { period: string; backup_pct: number };
 
 export type Overview = {
   pulse: Pulse;
@@ -35,7 +38,11 @@ export type Overview = {
   totals: Totals;
   crash: Crash;
   crashVersion: CrashVersion | null;
+  crashVersions: CrashVersion[];
   walletKpi: WalletKpi;
+  walletNew: WalletNewPoint[];
+  walletSwap: WalletSwapPoint[];
+  walletBackup: WalletBackupPoint[];
   retOs: RetOs[];
   wauFlow: WauFlow;
   markets: Market[];
@@ -119,6 +126,15 @@ const SQL = {
     WHERE active_users >= 5000
     ORDER BY crash_free_users_rate ASC
     LIMIT 1`,
+  crashVersions: `
+    SELECT app_version, crash_free_users_rate AS cf, active_users AS au, crashed_users AS cu, crash_events AS ce
+    FROM herond_apac.mobile_crash_by_version
+    WHERE active_users >= 200
+    ORDER BY active_users DESC
+    LIMIT 8`,
+  walletNew: `SELECT strftime(month_start, '%Y-%m') AS period, new_wallets FROM herond_us.wallet_new_monthly ORDER BY month_start`,
+  walletSwap: `SELECT strftime(month_start, '%Y-%m') AS period, success_rate, initiated FROM herond_us.wallet_swap_rate_monthly ORDER BY month_start`,
+  walletBackup: `SELECT strftime(month_start, '%Y-%m') AS period, backup_pct FROM herond_us.wallet_backup_monthly ORDER BY month_start`,
   walletKpi: `
     SELECT
       (SELECT mau FROM herond_us.wallet_active_users_monthly ORDER BY month_start DESC LIMIT 1) AS wallet_mau,
@@ -161,7 +177,7 @@ const SQL = {
 };
 
 export async function loadOverview(): Promise<Overview> {
-  const [pulse, newUsers, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, walletKpi, retOs, wauFlow, markets, engaged, downloads] =
+  const [pulse, newUsers, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, crashVersions, walletKpi, retOs, wauFlow, markets, engaged, downloads, walletNew, walletSwap, walletBackup] =
     await Promise.all([
       query<Pulse>(SQL.pulse),
       query<NewUsers>(SQL.newUsers),
@@ -174,18 +190,23 @@ export async function loadOverview(): Promise<Overview> {
       query<Totals>(SQL.totals),
       query<Crash>(SQL.crash),
       query<CrashVersion>(SQL.crashVersion),
+      query<CrashVersion>(SQL.crashVersions),
       query<WalletKpi>(SQL.walletKpi),
       query<RetOs>(SQL.retOs),
       query<WauFlow>(SQL.wauFlow),
       query<Market>(SQL.markets),
       query<EngagedPoint>(SQL.engaged),
       query<DownloadRow>(SQL.downloads),
+      query<WalletNewPoint>(SQL.walletNew),
+      query<WalletSwapPoint>(SQL.walletSwap),
+      query<WalletBackupPoint>(SQL.walletBackup),
     ]);
   return {
     pulse: pulse[0], newUsers: newUsers[0], weekly, monthly, geo, funnel, chain,
     retention, totals: totals[0], crash: crash[0], crashVersion: crashVersion[0] ?? null,
-    walletKpi: walletKpi[0], retOs,
+    crashVersions, walletKpi: walletKpi[0], retOs,
     wauFlow: wauFlow[0], markets, engaged, downloads,
+    walletNew, walletSwap, walletBackup,
   };
 }
 
