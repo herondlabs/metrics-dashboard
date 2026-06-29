@@ -1,12 +1,12 @@
 -- Source: DS10-Retention Desktop (Windows + macOS) (Eden's Browser Dashboard 2.0)
 -- Page: 3 — Retention
 -- Notes:
---   * Cohort daily với D1/D7/D14/D30 retention rates. Pair với DS9-Retention Mobile.
+--   * Daily cohort with D1/D7/D14/D30 retention rates. Pair with DS9-Retention Mobile.
 --   * Cohort identification: `is_new_user='true'` flag + `first_seen_date` param (Desktop pattern,
---     khác Mobile dùng `first_open` event vì Firebase auto-fires nó cho mỗi install).
---   * `winia32-bc` ĐÃ THÊM vào platform filter + Windows CASE branch.
---   * Cohort age threshold ALIGNED to 2 days (was INTERVAL 3 DAY trong original DS10) —
---     standardize với DS9-Retention Mobile.
+--     differs from Mobile which uses the `first_open` event because Firebase auto-fires it for each install).
+--   * `winia32-bc` ADDED to the platform filter + Windows CASE branch.
+--   * Cohort age threshold ALIGNED to 2 days (was INTERVAL 3 DAY in the original DS10) —
+--     standardize with DS9-Retention Mobile.
 
 WITH cohorts AS (
   SELECT platform, uid, MIN(cohort_date) AS cohort_date

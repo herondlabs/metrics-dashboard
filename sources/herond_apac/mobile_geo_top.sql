@@ -1,5 +1,5 @@
--- Top 10 quốc gia theo MAU mobile (30 ngày gần nhất)
--- Threshold suppression: chỉ show nước có >= 100 users (k-anonymity)
+-- Top 10 countries by mobile MAU (most recent 30 days)
+-- Threshold suppression: only show countries with >= 100 users (k-anonymity)
 
 WITH country_mau AS (
   SELECT

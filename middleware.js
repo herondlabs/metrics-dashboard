@@ -1,34 +1,52 @@
-// Basic Auth gate for Herond Metrics dashboard — Vercel Edge Middleware.
-// Vercel tự discover file `middleware.js` ở project root và chạy edge-side
-// cho mọi request (HTML, JS, parquet, asset). Browser sẽ pop up password
-// prompt; sau khi nhập đúng trình duyệt cache Authorization header đến khi
-// đóng tab.
+// Basic Auth gate for the Herond Metrics dashboard — Vercel Edge Middleware.
+// Vercel auto-discovers `middleware.js` at the project root and runs it
+// edge-side for every request (HTML, JS, parquet, asset). The browser pops a
+// password prompt; once entered correctly it caches the Authorization header
+// until the tab is closed.
 //
-// Setup ở Vercel:
+// Setup on Vercel:
 //   Project → Settings → Environment Variables:
-//     - AUTH_PASSWORD = <password muốn dùng>   (mark Secret/Sensitive)
+//     - AUTH_PASSWORD = <password to use>   (mark Secret/Sensitive)
 
 const USERNAME = 'herond';
 const REALM = 'Herond Metrics';
 
 export const config = {
-	// Match tất cả paths. Vercel cần explicit matcher hoặc default sẽ skip static.
-	matcher: '/((?!_next/static|favicon\\.ico).*)'
+	// Match all paths. Vercel needs an explicit matcher, or the default skips static assets.
+	matcher: '/((?!favicon\\.ico).*)'
 };
 
-// Paths exempt from Basic Auth — accessible without password.
-// `/snapshot` là public-facing metrics snapshot, public-by-design để link gửi
-// cho investor / partner / press không cần credential. Match cả `/snapshot/`,
-// `/snapshot.html` và `/snapshot/sub/page` nếu sau này có sub-route.
+// Paths exempt from Basic Auth — accessible without a password.
+//
+// `/snapshot` is the public-facing metrics snapshot (investors / partners /
+// press get the link without credentials). So the page renders without a
+// password prompt on any sub-resource (JS chunks, WASM, parquet, manifests,
+// images), the middleware also bypasses every asset path below — Evidence
+// emits them under `/_app/`, `/data/`, `/api/` and the usual static
+// extensions. Loading `/`, `/wallet`, or any other HTML route still hits the
+// auth gate.
+//
+// NOTE: this asset bypass currently exposes the parquet/JSON for the gated
+// `/` and `/wallet` pages too (Evidence emits all page data under `/data/`).
+// See REFACTOR_PLAN.md "M10 — SECURITY" before tightening.
 const PUBLIC_PATH_PREFIXES = ['/snapshot'];
+const PUBLIC_ASSET_PREFIXES = ['/_app/', '/data/', '/api/'];
+const PUBLIC_ASSET_EXTENSIONS =
+	/\.(svg|png|jpg|jpeg|gif|ico|webp|wasm|json|css|js|map|parquet|txt|woff|woff2|ttf|eot|webmanifest)$/i;
 
 function isPublicPath(pathname) {
-	return PUBLIC_PATH_PREFIXES.some(
+	const matchesSnapshot = PUBLIC_PATH_PREFIXES.some(
 		(prefix) =>
 			pathname === prefix ||
 			pathname.startsWith(prefix + '/') ||
 			pathname.startsWith(prefix + '.')
 	);
+	if (matchesSnapshot) return true;
+
+	if (PUBLIC_ASSET_PREFIXES.some((p) => pathname.startsWith(p))) return true;
+	if (PUBLIC_ASSET_EXTENSIONS.test(pathname)) return true;
+
+	return false;
 }
 
 export default function middleware(request) {

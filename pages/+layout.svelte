@@ -9,7 +9,8 @@
 	// from the menu (the page itself also opts out via `hide_topnav: true`).
 	const navLinks = [
 		{ href: '/', label: 'Browser' },
-		{ href: '/wallet', label: 'Wallet' }
+		{ href: '/wallet', label: 'Wallet' },
+		{ href: '/herond-point', label: 'Herond Point' }
 	];
 
 	// Normalize: strip trailing slash so '/wallet/' and '/wallet' both match '/wallet'.
@@ -43,12 +44,12 @@
 <EvidenceDefaultLayout
 	{data}
 	title="Herond Metrics"
-	logo="/herond-logo.svg"
+	logo="/dashboard-logo.svg"
 	builtWithEvidence={false}
 	hideSidebar={true}
 	hideBreadcrumbs={true}
 >
-	<div slot="content">
+	<div slot="content" class:herond-ds={!hideTopNav}>
 		{#if !hideTopNav}
 			<nav class="herond-topnav">
 				{#each navLinks as link}
@@ -68,12 +69,35 @@
 </EvidenceDefaultLayout>
 
 <style>
+	@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+	/* ─────────────────────────────────────────────────────────
+	 * Herond Design System — applied to INTERNAL pages only via the
+	 * `.herond-ds` wrapper (added when the top nav is shown). The public
+	 * /snapshot page (hide_topnav) keeps its own look. evidence.config.yaml
+	 * supplies the aurora chart palette + primary/accent globally; snapshot
+	 * is insulated because it hardcodes its chart colors.
+	 * ───────────────────────────────────────────────────────── */
+	:global(.herond-ds) {
+		font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+	}
+	/* Softer DS card language on internal pages (14px radius, blue-tinted shadow + lift) */
+	:global(.herond-ds .pt-2.pb-3.pl-0.mr-3) {
+		border-radius: 14px;
+		box-shadow: 0 1px 3px rgba(15, 26, 53, 0.08);
+		transition: box-shadow 0.2s, border-color 0.2s, transform 0.2s;
+	}
+	:global(.herond-ds .pt-2.pb-3.pl-0.mr-3:hover) {
+		box-shadow: 0 12px 40px rgba(51, 115, 246, 0.10);
+		transform: translateY(-3px);
+	}
+
 	/* ─────────────────────────────────────────────────────────
 	 * Shared dashboard styles
 	 * Defined here so every page (Browser, Wallet, future
 	 * pages) gets a consistent look without duplicating CSS.
 	 * Individual pages may override specific rules locally
-	 * (vc.md does this for its tighter subhead spacing).
+	 * (snapshot.md does this for its tighter subhead spacing).
 	 * ───────────────────────────────────────────────────────── */
 
 	/* Tighten Evidence's outer padding (default px-6/8/12) */

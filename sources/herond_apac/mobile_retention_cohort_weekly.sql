@@ -2,34 +2,34 @@
 -- Page: 3 — Retention
 --
 -- ===== COHORT FIX v1 — merged 2026-05-14 =====
--- Backup version cũ tại: _backup/cohort_fix_v1_pre_merge_<timestamp>/mobile_retention_cohort_weekly.sql.bak
+-- Backup of old version at: _backup/cohort_fix_v1_pre_merge_<timestamp>/mobile_retention_cohort_weekly.sql.bak
 -- Audit pack: docs/analysis/cohort_fix_v1/
 --
--- BUG CŨ:
---   cohort_date dùng `first_open` event_date, nhưng numerator W0 dùng
---   `user_engagement` event_date. Hai event này không đồng nhất:
---   first_open fire ngay khi app mở, user_engagement chỉ fire khi user
---   foreground >= 10s. ~5% Android user mở app rồi thoát ngay -> không
---   có user_engagement trong tuần đó -> W0 ~ 95% thay vì 100%.
+-- OLD BUG:
+--   cohort_date used the `first_open` event_date, but the W0 numerator used
+--   the `user_engagement` event_date. These two events are not consistent:
+--   first_open fires as soon as the app opens, user_engagement only fires when the user
+--   is in foreground >= 10s. ~5% of Android users open the app then exit immediately -> no
+--   user_engagement in that week -> W0 ~ 95% instead of 100%.
 --
 -- FIX:
---   1. cohort_date = MIN(user_engagement active_date) cho user có
---      first_open trong window 60 ngày (vẫn giữ semantic "new user").
---   2. Tự động loại install-only users (không bao giờ engage).
+--   1. cohort_date = MIN(user_engagement active_date) for users that have
+--      a first_open within the 60-day window (still keeps the "new user" semantic).
+--   2. Automatically excludes install-only users (never engage).
 --   3. W0 = 100% by construction (cohort_date == first active_date).
---   4. Thêm maturity guard cho W0: cohort_week < 7 ngày tuổi -> NULL.
+--   4. Add a maturity guard for W0: cohort_week younger than 7 days -> NULL.
 --
--- IMPACT đo được (audit ngày 2026-05-14):
---   - Android: cohort_size giảm 4-6% (loại install-only), W0 từ ~95% -> 100%.
---   - iOS: không thay đổi (iOS user_engagement gần như luôn fire cùng first_open).
+-- Measured IMPACT (audit on 2026-05-14):
+--   - Android: cohort_size drops 4-6% (excludes install-only), W0 from ~95% -> 100%.
+--   - iOS: no change (iOS user_engagement almost always fires together with first_open).
 -- ===============================================
 --
--- Notes (giữ từ version cũ):
---   * Weekly cohort retention (week_0 → week_5) với conditional NULL khi cohort chưa đủ tuổi quan sát.
---   * Cohort identification: `first_open` event (Mobile/Firebase pattern) — vẫn dùng để xác định "new user".
---   * ISOWEEK boundaries cho cohort_week + observation windows.
---   * Pair với `Cohort_windows` cho Desktop (dùng `is_new_user` thay vì `first_open`).
---   * Không dùng @DS_START_DATE/@DS_END_DATE — date logic tự include trong query.
+-- Notes (kept from old version):
+--   * Weekly cohort retention (week_0 → week_5) with conditional NULL when the cohort is not old enough to observe.
+--   * Cohort identification: `first_open` event (Mobile/Firebase pattern) — still used to identify the "new user".
+--   * ISOWEEK boundaries for cohort_week + observation windows.
+--   * Pair with `Cohort_windows` for Desktop (uses `is_new_user` instead of `first_open`).
+--   * Does not use @DS_START_DATE/@DS_END_DATE — date logic is self-included in the query.
 
 WITH latest AS (
   SELECT MAX(_TABLE_SUFFIX) AS last_date
@@ -37,7 +37,7 @@ WITH latest AS (
   WHERE _TABLE_SUFFIX < FORMAT_DATE('%Y%m%d', CURRENT_DATE())
 ),
 
--- Users có first_open event trong 60 ngày gần nhất (xác định "new user")
+-- Users that have a first_open event in the most recent 60 days (identifies "new user")
 first_open_users AS (
   SELECT
     device.operating_system AS platform,
@@ -52,8 +52,8 @@ first_open_users AS (
   GROUP BY platform, uid
 ),
 
--- Engagement activity của những user trên.
--- Dùng CROSS JOIN explicit để precedence với INNER JOIN không lỗi parse.
+-- Engagement activity of the users above.
+-- Use an explicit CROSS JOIN so the precedence with INNER JOIN does not cause a parse error.
 activity AS (
   SELECT DISTINCT
     e.device.operating_system AS platform,
@@ -71,9 +71,9 @@ activity AS (
     AND e.device.operating_system IN ('Android', 'iOS')
 ),
 
--- ⭐ cohort_date = MIN(active_date), KHÔNG dùng first_open_date.
--- Đảm bảo W0 = 100% by construction (cohort_date == first active_date).
--- (activity đã filter sẵn theo first_open_users nên không cần JOIN lại.)
+-- ⭐ cohort_date = MIN(active_date), does NOT use first_open_date.
+-- Ensures W0 = 100% by construction (cohort_date == first active_date).
+-- (activity is already filtered by first_open_users so no need to JOIN again.)
 cohorts AS (
   SELECT
     platform,
@@ -115,7 +115,7 @@ SELECT
   w.cohort_week,
   w.cohort_size,
 
-  -- Week 0 maturity guard: cohort_week phải >= 7 ngày tuổi mới show.
+  -- Week 0 maturity guard: cohort_week must be >= 7 days old to show.
   CASE
     WHEN DATE_DIFF(PARSE_DATE('%Y%m%d', l.last_date), w.cohort_week, DAY) >= 6
     THEN ROUND(SAFE_DIVIDE(w.week_0, w.cohort_size), 3)

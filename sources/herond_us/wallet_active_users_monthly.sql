@@ -5,7 +5,6 @@
 -- Notes:
 --   * Organic filter: drop events tagged `script` (bot/automation).
 --   * MAU = COUNT(DISTINCT user_id) for any event in the calendar month.
---   * Different from `wallet_wau_weekly` (connect-dApp event placeholder).
 --
 -- Output schema: month_start, mau
 

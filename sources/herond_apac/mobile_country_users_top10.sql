@@ -2,8 +2,8 @@
 -- Page: 4 — Demographics
 -- Notes:
 --   * Top 10 countries by total mobile MAU, breakdown Android vs iOS within each country.
---   * Subquery top-N pattern: identify top 10 trước, JOIN data full để giữ pivot.
---   * @DS_START_DATE / @DS_END_DATE đã thay bằng last 30 days (xuất hiện 2 lần — outer + top-N filter).
+--   * Subquery top-N pattern: identify top 10 first, then JOIN full data to keep the pivot.
+--   * @DS_START_DATE / @DS_END_DATE replaced with last 30 days (appears twice — outer + top-N filter).
 
 SELECT t.country, t.os, t.users
 FROM (

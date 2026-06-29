@@ -5,60 +5,60 @@ appearance:
 theme:
   colorPalettes:
     default:
+      # Aurora palette (Herond Design System). Brand colors lead, interleaved with
+      # distinct hues so multi-series charts stay legible. The public /snapshot
+      # hardcodes its own chart colors, so this re-theme is internal-only in practice.
       light:
-        # Chart series palette — 10 categorically-distinct hues so multi-series
-        # charts stay legible. Order keeps Herond blue first for brand presence.
-        - "#2950da"   #  1. Herond blue (brand primary)
-        - "#f59e0b"   #  2. Amber       — warm contrast against blue
-        - "#16a34a"   #  3. Green       — positive / success
-        - "#db2777"   #  4. Magenta
-        - "#7c3aed"   #  5. Purple
-        - "#0891b2"   #  6. Teal
+        - "#3373F6"   #  1. Blue Sky (brand primary)
+        - "#f5a623"   #  2. Amber      — warm contrast
+        - "#16c784"   #  3. Green      — up / success
+        - "#ff4070"   #  4. Pink       (aurora accent)
+        - "#6b33fa"   #  5. Violet     (aurora accent)
+        - "#00b3ED"   #  6. Ozone cyan (aurora accent)
         - "#f97316"   #  7. Orange
-        - "#be123c"   #  8. Crimson
-        - "#ca8a04"   #  9. Mustard yellow
+        - "#00CCC0"   #  8. Teal       (aurora accent)
+        - "#db2777"   #  9. Magenta
         - "#6b7280"   # 10. Neutral gray
       dark:
-        - "#5470E8"   #  1. Herond blue (brighter for dark bg)
+        - "#5a8ff8"   #  1. Blue Sky (brighter for dark bg)
         - "#fbbf24"   #  2. Amber
         - "#4ade80"   #  3. Green
-        - "#f472b6"   #  4. Magenta
+        - "#fb7185"   #  4. Pink
         - "#a78bfa"   #  5. Lavender
-        - "#22d3ee"   #  6. Cyan
+        - "#22d3ee"   #  6. Cyan (Ozone)
         - "#fb923c"   #  7. Orange
-        - "#fb7185"   #  8. Coral red
-        - "#facc15"   #  9. Yellow
+        - "#2dd4bf"   #  8. Teal
+        - "#f472b6"   #  9. Magenta
         - "#9ca3af"   # 10. Light gray
   colorScales:
     default:
       light:
-        - "#E8EEFC"   # Cool end (low values)
-        - "#2950da"   # Warm end (Herond primary)
+        - "#EAF1FE"   # Cool end (low values)
+        - "#3373F6"   # Warm end (Blue Sky)
       dark:
-        - "#1A1F4A"
-        - "#5470E8"
+        - "#102046"
+        - "#00b3ED"
   colors:
-    # Extracted from Herond Design System
+    # Herond Design System — aurora tokens
     primary:
-      light: "#2950da"
-      dark: "#5470E8"
+      light: "#3373F6"   # Blue Sky
+      dark: "#00b3ED"    # Ozone
     accent:
-      light: "#3373f6"
-      dark: "#5C95FF"
+      light: "#6b33fa"   # Violet
+      dark: "#a78bfa"
     info:
-      light: "#007aff"
-      dark: "#0A84FF"
+      light: "#00b3ED"
+      dark: "#22d3ee"
     negative:
-      light: "#ff3b30"
-      dark: "#FF453A"
-    # Herond chưa define — Evidence fallback
+      light: "#ff4070"   # Pink / danger
+      dark: "#fb7185"
     positive:
-      light: "#16a34a"
+      light: "#16c784"   # up / success
       dark: "#4ade80"
     warning:
-      light: "#f8c900"
+      light: "#f5a623"
       dark: "#fbbf24"
-    # Apple HIG style background
+    # base kept neutral (unchanged) so the public /snapshot is not re-themed
     base:
       light: "#FFFFFF"
       dark: "#000000"
@@ -70,8 +70,8 @@ plugins:
     "@evidence-dev/core-components": {}
 
   datasources:
-    # You can add additional datasources here by adding npm packages. 
-    # Make to also add them to `package.json`.
+    # You can add additional datasources here by adding npm packages.
+    # Make sure to also add them to `package.json`.
     "@evidence-dev/bigquery": { }
     "@evidence-dev/csv": { }
     "@evidence-dev/databricks": { }

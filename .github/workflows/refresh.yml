@@ -1,17 +1,17 @@
 name: Daily Data Refresh
 
-# Trigger Vercel rebuild every morning để pull data mới từ BigQuery
+# Trigger Vercel rebuild every morning to pull fresh data from BigQuery
 # Setup:
-#   1. Tạo Vercel deploy hook: Vercel project → Settings → Git → Deploy Hooks
-#   2. Add hook URL vào GitHub secrets với name VERCEL_DEPLOY_HOOK_URL
-#   3. Commit + push file này → workflow tự enable
+#   1. Create a Vercel deploy hook: Vercel project → Settings → Git → Deploy Hooks
+#   2. Add the hook URL to GitHub secrets with the name VERCEL_DEPLOY_HOOK_URL
+#   3. Commit + push this file → the workflow enables itself
 
 on:
   schedule:
     # 6:00 AM UTC+7 = 23:00 UTC previous day
     - cron: '0 23 * * *'
 
-  # Manual trigger button trong GitHub Actions UI
+  # Manual trigger button in the GitHub Actions UI
   workflow_dispatch:
 
 jobs:

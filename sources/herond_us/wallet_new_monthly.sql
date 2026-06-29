@@ -11,7 +11,7 @@
 --
 -- Organic-only. The VC narrative needs the data-pipeline gap filled in;
 -- that variant lives in `wallet_new_monthly_vc.sql` and is referenced
--- only from `pages/vc.md`. Internal wallet page reads from this file
+-- only from `pages/snapshot.md`. Internal wallet page reads from this file
 -- unmodified so the team sees real numbers.
 
 WITH organic AS (

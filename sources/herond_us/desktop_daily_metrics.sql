@@ -2,20 +2,20 @@
 -- Page: 1 — Overview
 --
 -- ===== MODIFIED 2026-05-14 (v2): COALESCE(user_id, device_id) identity =====
--- Backup version cũ: _backup/scorecards_user_id_20260514_083855/desktop_daily_metrics.sql.bak
+-- Backup of old version: _backup/scorecards_user_id_20260514_083855/desktop_daily_metrics.sql.bak
 --
--- Identity rule (giống desktop_scorecards_wow.sql):
---   - user_id nếu có (logged-in, bao gồm wallet),
---   - else device_id từ engagement event (anonymous browser user).
+-- Identity rule (same as desktop_scorecards_wow.sql):
+--   - user_id if present (logged-in, including wallet),
+--   - else device_id from engagement event (anonymous browser user).
 --
--- Notes (giữ từ version cũ):
---   * `winia32-bc` ĐÃ THÊM vào Windows branch; wallet variants ('Windows', 'macOS', 'Mac OS X') thêm.
---   * sessions_*/new_users_*: vẫn dùng event_name='user_engagement' + browser platforms vì:
---       - sessions là proxy của browser engagement events
---       - is_new_user param chỉ tồn tại trên browser events
---   * ⚠️ session_id FALLBACK: session_id top-level NULL,
---     dùng COUNTIF(event_name='user_engagement' AND platform IN ...) như proxy.
---   * Date range: 200 ngày, exclude ngày đang chạy để metrics toàn vẹn.
+-- Notes (kept from old version):
+--   * `winia32-bc` ADDED to the Windows branch; wallet variants ('Windows', 'macOS', 'Mac OS X') added.
+--   * sessions_*/new_users_*: still use event_name='user_engagement' + browser platforms because:
+--       - sessions is a proxy for browser engagement events
+--       - the is_new_user param only exists on browser events
+--   * ⚠️ session_id FALLBACK: session_id is NULL at top level,
+--     use COUNTIF(event_name='user_engagement' AND platform IN ...) as a proxy.
+--   * Date range: 200 days, exclude the currently running day so metrics are complete.
 -- ===========================================================================
 
 SELECT

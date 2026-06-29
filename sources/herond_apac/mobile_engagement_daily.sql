@@ -1,12 +1,12 @@
--- Source: DS7-Engagement Mobile (derived — chưa có trong Eden's batch)
+-- Source: DS7-Engagement Mobile (derived — not yet in Eden's batch)
 -- Page: 2 — Engagement
 -- Notes:
---   * Pair với DS8-Engagement Desktop (desktop_engagement_daily). Schema khớp:
+--   * Pairs with DS8-Engagement Desktop (desktop_engagement_daily). Schema matches:
 --       date, platform, median_engagement_sec, sessions_per_dau
 --   * Median engagement: APPROX_QUANTILES(engagement_time_msec) OFFSET(50) → seconds.
 --   * sessions_per_dau: COUNT DISTINCT (user_pseudo_id || ga_session_id) / COUNT DISTINCT user_pseudo_id.
---     Mobile có ga_session_id chuẩn từ Firebase, không bị NULL như Desktop session_id.
---   * Date range: last 30 days, exclude hôm nay (chưa đầy đủ).
+--     Mobile has a standard ga_session_id from Firebase, not NULL like the Desktop session_id.
+--   * Date range: last 200 days, excluding today (incomplete).
 
 SELECT
   PARSE_DATE('%Y%m%d', event_date) AS date,

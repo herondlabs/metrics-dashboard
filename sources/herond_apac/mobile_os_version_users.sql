@@ -2,7 +2,7 @@
 -- Page: 4 — Demographics
 -- Notes:
 --   * Top 15 OS+OS_version combinations by users. Aggregate breakdown.
---   * @DS_START_DATE / @DS_END_DATE đã thay bằng last 30 days.
+--   * @DS_START_DATE / @DS_END_DATE replaced with last 30 days.
 
 SELECT
   device.operating_system AS os,

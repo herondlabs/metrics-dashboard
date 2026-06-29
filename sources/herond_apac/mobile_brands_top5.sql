@@ -2,7 +2,7 @@
 -- Page: 4 — Demographics
 -- Notes:
 --   * Top 5 device brands by mobile MAU. Eden's PDF: Xiaomi, Samsung, Vivo, OPPO, Infinix.
---   * @DS_START_DATE / @DS_END_DATE đã thay bằng last 30 days.
+--   * @DS_START_DATE / @DS_END_DATE replaced with last 30 days.
 
 SELECT
   device.mobile_brand_name AS brand,
