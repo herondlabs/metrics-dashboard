@@ -17,7 +17,8 @@
 	// Nav links shown in the header. /snapshot is intentionally excluded
 	// from the menu (the page itself also opts out via `hide_topnav: true`).
 	const navLinks = [
-		{ href: '/', label: 'Browser' },
+		{ href: '/', label: 'Overview' },
+		{ href: '/browser', label: 'Browser' },
 		{ href: '/wallet', label: 'Wallet' },
 		{ href: '/herond-point', label: 'Herond Point' }
 	];
