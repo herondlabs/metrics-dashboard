@@ -221,7 +221,7 @@ export default function Page() {
                     <div className="flex items-center gap-2">
                       <span className="grid size-6 place-items-center rounded-md" style={{ background: `${d.fill}1f`, color: d.fill }}><OsIcon os={d.os} /></span>
                       <span className="text-sm font-semibold">{d.os}</span>
-                      <span className="ml-auto text-xs text-muted-foreground tabular-nums">{Math.round((d.value / view.total) * 100)}%</span>
+                      <span className="ml-auto text-xs text-muted-foreground tabular-nums">{((d.value / view.total) * 100).toFixed(1)}%</span>
                     </div>
                     <div className="mt-2 text-2xl font-bold tracking-tight tabular-nums">{fmtNum(d.value)}</div>
                     <div className="mt-1"><Delta value={d.wow} label={view.deltaLabel} /></div>
