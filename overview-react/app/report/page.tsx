@@ -48,9 +48,6 @@ function Explain({ title, value, tone, children }: { title: string; value?: stri
 function Lead({ label, children }: { label: string; children?: ReactNode }) {
   return <p><strong className="text-foreground">{label}</strong> {children}</p>;
 }
-function Formula({ children }: { children: ReactNode }) {
-  return <pre className="overflow-x-auto whitespace-pre-wrap rounded-md border bg-muted/60 px-3 py-2 font-mono text-xs leading-relaxed text-foreground">{children}</pre>;
-}
 function Scale({ rows }: { rows: { k: string; v: ReactNode; here?: boolean }[] }) {
   return (
     <div className="overflow-hidden rounded-md border">
@@ -164,6 +161,17 @@ export default function ReportPage() {
 
         return (
           <>
+            {/* Linkage map */}
+            <Section title="Các chỉ số nối với nhau thế nào" aside={<span className="text-sm text-muted-foreground">đọc theo chuỗi phễu</span>}>
+              <Card className="border-l-4 border-l-primary bg-primary/[0.03] p-5">
+                <div className="space-y-2.5 text-sm leading-relaxed text-muted-foreground">
+                  <p><strong className="text-foreground">Downloads</strong> (lượt cài) cấp người vào → thành <strong className="text-foreground">New users</strong> (người mới) → họ có ở lại hay không do <strong className="text-foreground">Retention &amp; Stickiness</strong> quyết định → cộng dồn thành <strong className="text-foreground">WAU</strong> (north-star).</p>
+                  <p><strong className="text-foreground">WAU flow</strong> cho thấy mỗi tuần được/mất bao nhiêu; <strong className="text-foreground">Churned</strong> chính là mặt trái của retention thấp, còn <strong className="text-foreground">New</strong> là Downloads đã chuyển đổi. <strong className="text-foreground">Crash</strong> (Stability) là một nguyên nhân đẩy người dùng rời đi → kéo retention xuống.</p>
+                  <p><strong className="text-foreground">Engaged Attention</strong> và <strong className="text-foreground">Habitual</strong> đo <em>chất lượng</em> của WAU (dùng sâu/đều tới đâu), còn <strong className="text-foreground">Market quality</strong> cho biết WAU đang nằm ở đâu. Mỗi mục dưới đây sẽ nhắc tới mục liên quan và giải thích tiếp ở phần của nó.</p>
+                </div>
+              </Card>
+            </Section>
+
             {/* North-star */}
             <Section title="North-star" aside={<span className="text-sm text-muted-foreground">the numbers the whole team moves</span>}>
               <div className="grid gap-4 lg:grid-cols-3">
@@ -172,19 +180,14 @@ export default function ReportPage() {
                 <MetricCard title="Weekly Habitual Users (≥3 days)" grain="week" value={fmtNum(habit.value)} delta={habit.delta} deltaLabel="WoW" ok={habit.delta >= 0} spark={habit.s} />
               </div>
               <Explain title="Weekly Engaged Attention" value={`${fmtCompact(eng.value / 60)} h`}>
-                <Lead label="Đây là gì:">tổng thời gian người dùng <em>thực sự tương tác</em> với trình duyệt trong tuần — không phải thời gian mở app, mà là thời gian chú ý chủ động. Đây là north-star vì &ldquo;sự chú ý&rdquo; chính là thứ sản phẩm tạo ra và (với quảng cáo) bán đi.</Lead>
-                <Lead label="Cách tính:" />
-                <Formula>{`Engaged Attention = Σ engagement_time_msec ÷ 60000  (ra phút)
-≈ ${((eng.value / mobileActive) / 60).toFixed(1)} h / user  =  tổng giờ ÷ số user mobile active`}</Formula>
-                <Lead label="Cách đọc:">{fmtCompact(eng.value / 60)} giờ tổng tuần này; trung bình mỗi user mobile dành <strong>~{mobileActive ? ((eng.value / mobileActive) / 60).toFixed(1) : "—"} giờ/tuần</strong> (≈ {mobileActive ? (((eng.value / mobileActive) / 60) / 7 * 60).toFixed(0) : "—"} phút/ngày).</Lead>
-                <Lead label="Với Herond cụ thể:">hiện <strong>chỉ tính mobile (Android + iOS)</strong>. Desktop bị loại tạm vì <code>engagement_time_msec</code> trên desktop là bộ đếm <em>tích lũy</em> (một event báo cả ngày/tuần), thổi phồng ~100× — đã ghi ticket <code>tickets/ENGAGEMENT_TIME_MSEC_FIX.md</code>. Nên con số này chưa gồm desktop; sửa xong sẽ bật lại.</Lead>
+                <Lead label="Cách đọc:">{fmtCompact(eng.value / 60)} giờ chú ý chủ động trong tuần; trung bình mỗi user mobile ~<strong>{mobileActive ? ((eng.value / mobileActive) / 60).toFixed(1) : "—"} giờ/tuần</strong> (≈ {mobileActive ? (((eng.value / mobileActive) / 60) / 7 * 60).toFixed(0) : "—"} phút/ngày). Lưu ý: <strong>chỉ tính mobile</strong> — desktop <code>engagement_time_msec</code> đang lỗi (đếm tích lũy, thổi ~100×, ticket <code>tickets/ENGAGEMENT_TIME_MSEC_FIX.md</code>).</Lead>
+                <Lead label="Phản ánh:">đây là thước đo <em>chất lượng/độ sâu</em> sử dụng — tổng &ldquo;sự chú ý&rdquo; mà sản phẩm tạo ra (và với quảng cáo, là thứ bán được). Khác với WAU chỉ đếm đầu người, chỉ số này đo <em>thời gian</em> họ thực sự dùng.</Lead>
+                <Lead label="Liên kết:">là mặt &ldquo;chất lượng&rdquo; của base <strong>WAU</strong>, đi cùng <strong>Habitual Users</strong> ngay bên cạnh. Nếu WAU đi ngang nhưng Engaged tăng nghĩa là người ở lại dùng sâu hơn — và ngược lại.</Lead>
               </Explain>
               <Explain title="Total WAU & Habitual Users" value={fmtNum(total)}>
-                <Lead label="Đây là gì:"><strong>WAU</strong> = số người dùng khác nhau (distinct) active trong tuần (tất cả nền tảng). <strong>Habitual</strong> = nhóm dùng ≥3 ngày/tuần — lõi trung thành.</Lead>
-                <Lead label="Cách tính:" />
-                <Formula>{`WAU      = distinct users active trong 7 ngày (tuần ISO)
-Habitual = distinct users có ≥ 3 ngày active trong tuần`}</Formula>
-                <Lead label="Với Herond cụ thể:">WAU <strong>{fmtNum(total)}</strong>, gần như đi ngang WoW ({totalDelta >= 0 ? "+" : ""}{fmtPct(totalDelta)}) — base active không tăng theo tuần. Habitual <strong>{fmtNum(habit.value)}</strong> là phần cần bảo vệ trong khi sửa retention bên dưới.</Lead>
+                <Lead label="Cách đọc:"><strong>WAU {fmtNum(total)}</strong> = số người dùng khác nhau active trong tuần, gần như đi ngang WoW ({totalDelta >= 0 ? "+" : ""}{fmtPct(totalDelta)}). <strong>Habitual {fmtNum(habit.value)}</strong> = nhóm dùng ≥3 ngày/tuần (lõi trung thành) — một phần nhỏ của WAU.</Lead>
+                <Lead label="Phản ánh:">WAU là <em>quy mô</em> của base hiện tại — chỉ số &ldquo;mặt tiền&rdquo; cả team nhìn vào. Habitual là <em>chất lượng</em>: bao nhiêu trong số đó là người dùng đều đặn, không phải ghé một lần.</Lead>
+                <Lead label="Liên kết:">WAU là <em>kết quả cuối</em> của chuỗi Downloads → New users → Retention. Nó tăng/giảm ra sao được mổ xẻ ngay ở mục <strong>WAU flow</strong> (phần Growth kế tiếp); còn vì sao nó đi ngang thì nằm ở <strong>Retention</strong> (mục Leading indicators).</Lead>
               </Explain>
             </Section>
 
@@ -254,17 +257,9 @@ Habitual = distinct users có ≥ 3 ngày active trong tuần`}</Formula>
                 </div>
               </div>
               <Explain title="WAU flow — tăng/giảm từ đâu" value={`net ${net >= 0 ? "+" : "−"}${fmtNum(Math.abs(net))}`} tone={net >= 0 ? "text-emerald-600" : "text-red-600"}>
-                <Lead label="Đây là gì:">phân rã WAU tuần này theo <em>nguồn gốc</em> mỗi người dùng, để một con số đi ngang vẫn lộ ra dòng chảy churn bên dưới.</Lead>
-                <Lead label="Cách tính:" />
-                <Formula>{`WAU = Retained + New + Resurrected
-Net so với tuần trước = (New + Resurrected) − Churned
-
-Retained    = active cả tuần trước VÀ tuần này (lõi giữ lại)
-New         = lần đầu xuất hiện (trong 10 tuần gần đây)
-Resurrected = quay lại sau khi vắng ≥ 1 tuần (win-back)
-Churned     = active tuần trước, KHÔNG active tuần này (rời đi)`}</Formula>
-                <Lead label="Cách đọc:">{fmtNum(fl.retained)} ở lại + {fmtNum(fl.new_active)} mới + {fmtNum(fl.resurrected)} quay lại, trừ {fmtNum(fl.churned)} rời đi → WAU {fmtNum(wauNow)}. Donut + trend chia tổng đó theo nền tảng.</Lead>
-                <Lead label="Với Herond cụ thể:"><strong>leaky bucket (xô rò)</strong>: acquisition (new + resurrected = {fmtNum(fl.new_active + fl.resurrected)}) khá lớn nhưng churn ({fmtNum(fl.churned)}) còn lớn hơn → net <strong className={net >= 0 ? "text-emerald-600" : "text-red-600"}>{net >= 0 ? "+" : "−"}{fmtNum(Math.abs(net))}</strong>. Sản phẩm <strong>~{fmtPct0(androidShare)} Android</strong>, desktop chỉ là phần nhỏ. <em>Đổ thêm install sẽ không làm WAU tăng cho tới khi cải thiện retention</em> (xem bên dưới).</Lead>
+                <Lead label="Cách đọc:">{fmtNum(fl.retained)} <em>ở lại</em> + {fmtNum(fl.new_active)} <em>mới</em> + {fmtNum(fl.resurrected)} <em>quay lại</em> = WAU {fmtNum(wauNow)}; trừ đi {fmtNum(fl.churned)} <em>rời đi</em> → net tuần này <strong className={net >= 0 ? "text-emerald-600" : "text-red-600"}>{net >= 0 ? "+" : "−"}{fmtNum(Math.abs(net))}</strong>. Donut &amp; trend chia tổng đó theo nền tảng — <strong>~{fmtPct0(androidShare)} Android</strong>, desktop chỉ là phần nhỏ.</Lead>
+                <Lead label="Phản ánh:">dòng chảy vào/ra của base mỗi tuần. Đây là <strong>leaky bucket (xô rò)</strong>: thêm vào ({fmtNum(fl.new_active + fl.resurrected)} mới + quay lại) ít hơn rò ra ({fmtNum(fl.churned)} churn). Một con số WAU đi ngang vẫn che giấu lượng người ra/vào rất lớn.</Lead>
+                <Lead label="Liên kết:"><strong>New</strong> là đầu ra của <strong>Downloads</strong> → <strong>New users</strong> (giải thích ở Downloads &amp; Leading indicators). <strong>Churned</strong> là mặt trái của <strong>Retention &amp; Stickiness</strong> (Leading indicators) và một phần do <strong>Crash</strong> (Stability) — sẽ giải thích ở các phần kế tiếp. Vì là leaky bucket, đổ thêm install không làm WAU tăng cho tới khi vá được retention.</Lead>
               </Explain>
             </Section>
 
@@ -328,37 +323,25 @@ Churned     = active tuần trước, KHÔNG active tuần này (rời đi)`}</F
                 </Table>
               </Card>
               <Explain title="New users / week" value={fmtNum(nuTotal)}>
-                <Lead label="Đây là gì:">số người dùng <em>lần đầu</em> trong tuần (đỉnh phễu acquisition), xếp hạng theo nền tảng.</Lead>
-                <Lead label="Cách tính:" />
-                <Formula>{`New users = Σ user mới theo ngày (từ daily metrics)
-  desktop: cờ is_new_user   ·   mobile: event first_open`}</Formula>
-                <Lead label="Với Herond cụ thể:">acquisition <strong>~{fmtPct0(nuOs[0] && nuTotal ? nuOs[0].value / nuTotal : 0)} {nuOs[0]?.os}</strong> — gần như toàn bộ người mới đến từ {nuOs[0]?.os}; desktop chỉ nhỏ giọt. Đây là nguồn cấp cho WAU, nhưng vô nghĩa nếu họ rụng ngay (xem Retention).</Lead>
+                <Lead label="Cách đọc:">{fmtNum(nuTotal)} người dùng <em>lần đầu</em> trong tuần, trong đó <strong>~{fmtPct0(nuOs[0] && nuTotal ? nuOs[0].value / nuTotal : 0)} {nuOs[0]?.os}</strong>; desktop chỉ nhỏ giọt.</Lead>
+                <Lead label="Phản ánh:">đỉnh phễu acquisition — tốc độ kéo người mới về. Bản thân nó không nói gì về việc họ có ở lại không.</Lead>
+                <Lead label="Liên kết:">được cấp từ <strong>Downloads</strong> (mục bên dưới) và là thành phần <strong>New</strong> trong <strong>WAU flow</strong>. Người mới này chỉ thành WAU bền nếu <strong>Retention</strong> (ngay dưới) giữ được — nếu không, New chỉ vừa đủ bù cho Churned.</Lead>
               </Explain>
 
               <Explain title="Stickiness (DAU/WAU)" value={fmtPct(stickOverall)}>
-                <Lead label="Đây là gì:">tỷ lệ độ &ldquo;dính&rdquo; — trong số người dùng trong tuần, trung bình mỗi ngày có bao nhiêu % quay lại dùng.</Lead>
-                <Lead label="Cách tính:" />
-                <Formula>{`Stickiness = DAU / WAU = active trung bình 1 ngày / active trong tuần
-Quy ra ngày dùng/tuần:  ${stickOverall.toFixed(3)} × 7 ≈ ${(stickOverall * 7).toFixed(1)} ngày/tuần`}</Formula>
-                <Lead label="Cách đọc:"><strong>{fmtPct(stickOverall)}</strong> nghĩa là một ngày bất kỳ có ~{fmtPct0(stickOverall)} người-dùng-tuần đang active → một user điển hình mở Herond <strong>~{(stickOverall * 7).toFixed(1)} ngày/tuần</strong>, không phải mỗi ngày (đó là ý &ldquo;depth of weekly use&rdquo;).</Lead>
-                <Lead label="Thang đánh giá (DAU/WAU):" />
+                <Lead label="Cách đọc:"><strong>{fmtPct(stickOverall)}</strong> = một ngày bất kỳ có ~{fmtPct0(stickOverall)} người-dùng-tuần đang active → một user điển hình mở Herond <strong>~{(stickOverall * 7).toFixed(1)} ngày/tuần</strong>, không phải mỗi ngày. Mobile dính hơn desktop hẳn: {stickOs.map((s) => `${s.os} ${fmtPct0(s.stick)}`).join(" · ")}.</Lead>
+                <Lead label="Phản ánh:">độ &ldquo;dính&rdquo;/tần suất — thói quen sử dụng đã hình thành tới đâu. Đối chiếu thang dưới:</Lead>
                 <Scale rows={[
                   { k: "< 25%", v: "Dùng thưa, chủ yếu ghé qua rồi đi", here: stickOverall < 0.25 },
                   { k: "35–50%", v: <>Khá tốt {stickOverall >= 0.35 && stickOverall <= 0.5 ? <strong className="text-foreground">— {fmtPct(stickOverall)} nằm ở đây</strong> : null}</>, here: stickOverall >= 0.35 && stickOverall <= 0.5 },
                   { k: "> 50%", v: "Rất dính, dùng gần như hàng ngày", here: stickOverall > 0.5 },
                 ]} />
-                <p>(Lưu ý: đây là DAU/<strong>WAU</strong>, khác DAU/<strong>MAU</strong> thường thấy — DAU/WAU luôn cao hơn vì mẫu số nhỏ hơn; đừng so với chuẩn &ldquo;20% là tốt&rdquo; của DAU/MAU.)</p>
-                <Lead label="Vì sao nằm ở Leading indicators:">độ dính cao = thói quen đã hình thành = giữ chân tốt = WAU tương lai ổn định. Là tín hiệu <em>sớm</em>: stickiness tụt thì vài tuần sau WAU tụt theo, kể cả khi acquisition vẫn tốt.</Lead>
-                <Lead label="Với Herond cụ thể:">mobile dính hơn desktop hẳn ({stickOs.map((s) => `${s.os} ${fmtPct0(s.stick)}`).join(" · ")}). {fmtPct(stickOverall)} là mức lành mạnh — nhưng phải nhìn cùng churn ở mục Growth: stickiness tốt nghĩa là <em>người ở lại</em> dùng đều; vấn đề là giữ cho họ đừng rời đi.</Lead>
-                <p className="text-xs italic">Lưu ý dữ liệu: DAU lấy từ scorecards (desktop + mobile) — cần xác nhận là <em>trung bình 7 ngày</em> hay <em>ngày gần nhất</em>; hai cách cho con số hơi khác.</p>
+                <p>(Đây là DAU/<strong>WAU</strong>, khác DAU/<strong>MAU</strong> thường thấy — luôn cao hơn vì mẫu số nhỏ hơn; đừng so với chuẩn &ldquo;20% là tốt&rdquo; của DAU/MAU.)</p>
+                <Lead label="Liên kết:">là <strong>chỉ báo sớm</strong> của <strong>WAU</strong> tương lai (north-star): stickiness tụt thì vài tuần sau WAU tụt theo, kể cả khi acquisition vẫn tốt. Cùng với <strong>Retention</strong> (ngay dưới), nó giải thích vì sao WAU đi ngang và Churn ở <strong>WAU flow</strong> cao. <span className="italic">(Lưu ý dữ liệu: DAU lấy từ scorecards — cần xác nhận là trung bình 7 ngày hay ngày gần nhất.)</span></Lead>
               </Explain>
 
               <Explain title="Retention by platform (D1 / D7 / D30)" value={`D7 ≈ ${fmtPct(androidD7)}`} tone="text-red-600">
-                <Lead label="Đây là gì:">theo dõi một <em>cohort</em> (nhóm người vào cùng kỳ) và đo bao nhiêu % còn quay lại sau 1 / 7 / 30 ngày. Đây là thước đo giữ-chân chuẩn nhất.</Lead>
-                <Lead label="Cách tính:" />
-                <Formula>{`D7 = (số người của cohort còn active vào ngày 7) / (kích thước cohort)
-Dùng cohort đã "trưởng thành" 30–60 ngày để đo được tới D30.`}</Formula>
-                <Lead label="Thang đánh giá — D7 vs đối thủ:">(Google Play, Android, Apr 2026; Chrome* là mặc định cài sẵn nên cao bất thường)</Lead>
+                <Lead label="Cách đọc:">theo một <em>cohort</em> (nhóm vào cùng kỳ), bao nhiêu % còn quay lại sau 1 / 7 / 30 ngày. Herond Android D7 <strong className="text-red-600">{fmtPct(androidD7)}</strong> — so với đối thủ thì rất thấp:</Lead>
                 <Scale rows={[
                   { k: "Chrome*", v: "67.8% — pre-installed default" },
                   { k: "Brave", v: "38.5%" },
@@ -368,8 +351,8 @@ Dùng cohort đã "trưởng thành" 30–60 ngày để đo được tới D30.
                   { k: "Industry avg (apps)", v: "~11%" },
                   { k: "Herond (Android)", v: <strong className="text-red-600">{fmtPct(androidD7)}</strong>, here: true },
                 ]} />
-                <Lead label="Vì sao nằm ở Leading indicators:">retention của cohort hôm nay <em>dự báo</em> WAU vài tuần tới — giữ chân kém thì base sẽ co lại dù acquisition mạnh.</Lead>
-                <Lead label="Với Herond cụ thể:">đây là <strong>vấn đề lớn nhất</strong>. D1 (~{fmtPct0(retRows.find((r) => r.os === "Android")?.d1 ?? 0)}) ngang đối thủ, nhưng D7 sụp còn <strong className="text-red-600">{fmtPct(androidD7)}</strong> — dưới cả mức trung bình app (~11%) và thua Brave ~5×. Tức ấn tượng đầu ổn, nhưng <strong>tuần đầu không biến người mới thành thói quen</strong>. (macOS cohort chỉ ~84 nên số dao động mạnh, đừng đọc kỹ.)</Lead>
+                <Lead label="Phản ánh:">khả năng <em>giữ chân</em> người mới — chỗ rò lớn nhất của sản phẩm. D1 (~{fmtPct0(retRows.find((r) => r.os === "Android")?.d1 ?? 0)}) ngang đối thủ nhưng D7 sụp còn {fmtPct(androidD7)}: ấn tượng đầu ổn, nhưng <strong>tuần đầu không biến người mới thành thói quen</strong>. (macOS cohort chỉ ~84 nên dao động mạnh, đừng đọc kỹ.)</Lead>
+                <Lead label="Liên kết:">retention thấp chính là <strong>Churned cao</strong> ở <strong>WAU flow</strong> (Growth) và <strong>Stickiness thấp</strong> ngay trên — ba mặt của cùng một vấn đề. Nó quyết định <strong>New users</strong> (từ Downloads) có thành <strong>WAU</strong> bền hay không. Một nguyên nhân kỹ thuật là <strong>Crash</strong> (Stability, phần kế tiếp).</Lead>
               </Explain>
             </Section>
 
@@ -395,11 +378,9 @@ Dùng cohort đã "trưởng thành" 30–60 ngày để đo được tới D30.
                 </ChartContainer>
               </Card>
               <Explain title="Downloads / month" value={fmtNum(dlTot(dlNow))} tone={dlMom >= 0 ? "text-emerald-600" : "text-red-600"}>
-                <Lead label="Đây là gì:">lượt cài đặt theo tháng, chia theo nền tảng. Luôn để theo <em>tháng</em> (acquisition báo cáo theo tháng; theo tuần thì desktop ~60/tuần quá nhiễu).</Lead>
-                <Lead label="Cách tính:" />
-                <Formula>{`Downloads = first_open (mobile) + click_download (desktop) gộp theo tháng`}</Formula>
-                <Lead label="Vì sao quan trọng:">là <em>nguồn cấp</em> cho &ldquo;new users&rdquo; ở trên — đỉnh trên cùng của phễu.</Lead>
-                <Lead label="Với Herond cụ thể:"><strong>mobile-led, Android áp đảo</strong> và đang <strong>nguội</strong> ({dlMom >= 0 ? "+" : ""}{fmtPct(dlMom)} MoM, tụt từ đỉnh Feb ~83K về ~{fmtCompact(dlTot(dlNow))}/tháng). Phần giảm gần như toàn bộ là kênh Android; iOS &amp; desktop nhỏ nhưng đều. Acquisition nguội + retention yếu = rủi ro tăng trưởng cốt lõi.</Lead>
+                <Lead label="Cách đọc:">{fmtNum(dlTot(dlNow))} lượt cài tháng gần nhất ({dlMom >= 0 ? "+" : ""}{fmtPct(dlMom)} MoM), <strong>Android áp đảo</strong>. Luôn để theo tháng (theo tuần desktop ~60/tuần quá nhiễu).</Lead>
+                <Lead label="Phản ánh:">đỉnh trên cùng của phễu — tốc độ kéo người về. Đang <strong>nguội</strong>: tụt từ đỉnh Feb ~83K về ~{fmtCompact(dlTot(dlNow))}/tháng, gần như toàn bộ phần giảm là kênh Android.</Lead>
+                <Lead label="Liên kết:">là <em>nguồn cấp</em> trực tiếp cho <strong>New users</strong> (Leading indicators) và thành phần <strong>New</strong> ở <strong>WAU flow</strong>. Nhưng tải nhiều vô nghĩa nếu <strong>Retention</strong> yếu — acquisition nguội + retention thấp là rủi ro tăng trưởng cốt lõi.</Lead>
               </Explain>
             </Section>
 
@@ -437,12 +418,9 @@ Dùng cohort đã "trưởng thành" 30–60 ngày để đo được tới D30.
                 </Table>
               </Card>
               <Explain title="Crash-free rate" value={`${fmtPct(data.crash.android_cf)} / ${fmtPct(data.crash.ios_cf)}`}>
-                <Lead label="Đây là gì:">tỷ lệ người dùng <em>không</em> gặp crash trong 30 ngày — tính theo <strong>người</strong> (một user crash nhiều lần vẫn đếm 1), chuẩn ngành.</Lead>
-                <Lead label="Cách tính:" />
-                <Formula>{`crash-free = 1 − (số user có ≥1 app_exception) / (số user active)
-Mục tiêu ≥ 99.5%.  Mobile only — desktop chưa có event crash.`}</Formula>
-                <Lead label="Cách đọc:">crash rate = 1 − crash-free. Bảng &ldquo;App versions&rdquo; xếp theo crash rate để lộ bản tệ nhất.</Lead>
-                <Lead label="Với Herond cụ thể:"><strong>Android crash cao nhất</strong> ({fmtPct(1 - data.crash.android_cf)}) so với iOS ({fmtPct(1 - data.crash.ios_cf)}). Nguyên nhân dồn vào <strong>v{worstVer?.app_version} trên Android ({worstVer ? fmtPct(worstVer.cf) : "—"} crash-free)</strong>{iosWorst ? <> — cùng version đó trên iOS lại khỏe ({fmtPct(iosWorst.cf)})</> : ""} → <strong>lỗi riêng của Android</strong> ở bản đó, không phải toàn nền tảng. Cần rollback/hotfix đúng bản này. Windows/macOS chưa track crash (<code>tickets/DESKTOP_CRASH_TRACKING.md</code>).</Lead>
+                <Lead label="Cách đọc:">% người dùng <em>không</em> gặp crash trong 30 ngày (tính theo người, mục tiêu ≥ 99.5%). Android {fmtPct(data.crash.android_cf)} (crash rate {fmtPct(1 - data.crash.android_cf)}) vs iOS {fmtPct(data.crash.ios_cf)}. Bảng &ldquo;App versions&rdquo; xếp theo crash rate để lộ bản tệ nhất.</Lead>
+                <Lead label="Phản ánh:">chất lượng kỹ thuật của bản phát hành. <strong>Android crash cao nhất</strong>, dồn vào <strong>v{worstVer?.app_version} trên Android ({worstVer ? fmtPct(worstVer.cf) : "—"} crash-free)</strong>{iosWorst ? <> trong khi cùng version trên iOS lại khỏe ({fmtPct(iosWorst.cf)})</> : ""} → <strong>lỗi riêng của Android ở bản đó</strong>, không phải toàn nền tảng. Windows/macOS chưa track crash (<code>tickets/DESKTOP_CRASH_TRACKING.md</code>).</Lead>
+                <Lead label="Liên kết:">crash là một <em>nguyên nhân trực tiếp</em> của churn → kéo <strong>Retention</strong> &amp; <strong>Stickiness</strong> xuống và đẩy <strong>Churned</strong> ở <strong>WAU flow</strong> lên. Android crash cao trùng khớp với Android retention/stickiness yếu — rollback/hotfix bản này là một đòn bẩy retention.</Lead>
               </Explain>
             </Section>
 
@@ -461,8 +439,9 @@ Mục tiêu ≥ 99.5%.  Mobile only — desktop chưa có event crash.`}</Formul
                 </div>
               </Card>
               <Explain title="Market quality" value={mq[0]?.country ?? "—"}>
-                <Lead label="Đây là gì:">top thị trường mobile theo WAU, kèm thay đổi WoW — cho biết tăng trưởng đến/đi từ đâu.</Lead>
-                <Lead label="Với Herond cụ thể:">reach <strong>tập trung</strong> — {mq.slice(0, 2).map((m) => m.country).join(" + ")} ≈ 40% — và mọi thị trường lớn đều <strong>đi ngang hoặc co lại WoW</strong>. Tín hiệu này nghiêng về <strong>reactivation</strong> (kích hoạt lại người cũ) ở các thị trường lõi, hơn là chỉ chạy đi tìm vùng địa lý mới.</Lead>
+                <Lead label="Cách đọc:">top thị trường mobile theo WAU kèm đổi WoW. Reach <strong>tập trung</strong> — {mq.slice(0, 2).map((m) => m.country).join(" + ")} ≈ 40% — và mọi thị trường lớn đều <strong>đi ngang hoặc co lại</strong>.</Lead>
+                <Lead label="Phản ánh:"><strong>WAU đang nằm ở đâu</strong> về địa lý, và đang nở hay co. Tập trung + đi ngang = ít dư địa tăng trưởng tự nhiên từ các thị trường lõi.</Lead>
+                <Lead label="Liên kết:">thị trường co lại là một phần lý do <strong>WAU</strong> đi ngang và <strong>Churned</strong> cao ở <strong>WAU flow</strong>. Vì các thị trường đã có sẵn lượng người lớn, đòn bẩy là <strong>reactivation</strong> (kích hoạt lại người cũ — chính là cải thiện Retention) hơn là chỉ tìm vùng địa lý mới.</Lead>
               </Explain>
             </Section>
 
