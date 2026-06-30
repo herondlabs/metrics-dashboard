@@ -27,7 +27,7 @@ export type Crash = {
   android_cf: number; android_crashed: number; android_active: number; android_events: number;
   ios_cf: number; ios_crashed: number; ios_active: number; ios_events: number;
 };
-export type CrashVersion = { app_version: string; cf: number; au: number; cu: number; ce: number };
+export type CrashVersion = { platform: string; app_version: string; cf: number; au: number; cu: number; ce: number };
 export type WalletNewPoint = { period: string; new_wallets: number };
 export type WalletSwapPoint = { period: string; success_rate: number; initiated: number };
 export type WalletBackupPoint = { period: string; backup_pct: number };
@@ -121,17 +121,17 @@ const SQL = {
     FROM herond_apac.mobile_crash_free_30d`,
   // Worst-crashing release with a meaningful install base (bad-release radar).
   crashVersion: `
-    SELECT app_version, crash_free_users_rate AS cf, active_users AS au, crashed_users AS cu, crash_events AS ce
+    SELECT platform, app_version, crash_free_users_rate AS cf, active_users AS au, crashed_users AS cu, crash_events AS ce
     FROM herond_apac.mobile_crash_by_version
     WHERE active_users >= 5000
     ORDER BY crash_free_users_rate ASC
     LIMIT 1`,
   crashVersions: `
-    SELECT app_version, crash_free_users_rate AS cf, active_users AS au, crashed_users AS cu, crash_events AS ce
+    SELECT platform, app_version, crash_free_users_rate AS cf, active_users AS au, crashed_users AS cu, crash_events AS ce
     FROM herond_apac.mobile_crash_by_version
     WHERE active_users >= 200
     ORDER BY active_users DESC
-    LIMIT 12`,
+    LIMIT 20`,
   walletNew: `SELECT strftime(month_start, '%Y-%m') AS period, new_wallets FROM herond_us.wallet_new_monthly ORDER BY month_start`,
   walletSwap: `SELECT strftime(month_start, '%Y-%m') AS period, success_rate, initiated FROM herond_us.wallet_swap_rate_monthly ORDER BY month_start`,
   walletBackup: `SELECT strftime(month_start, '%Y-%m') AS period, backup_pct FROM herond_us.wallet_backup_monthly ORDER BY month_start`,

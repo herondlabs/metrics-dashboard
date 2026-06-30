@@ -254,9 +254,11 @@ export default function Page() {
           .filter(Boolean) as { os: Os; cf: number }[])
           .sort((a, b) => a.cf - b.cf);
         const worstCrashOs = crashOs[0]?.os;
+        const crashVerFiltered = data.crashVersions.filter((v) => view.os.includes(v.platform as Os));
         const versionsSorted = crashSort === "rate"
-          ? [...data.crashVersions].sort((a, b) => a.cf - b.cf)
-          : [...data.crashVersions].sort((a, b) => b.au - a.au);
+          ? [...crashVerFiltered].sort((a, b) => a.cf - b.cf)
+          : [...crashVerFiltered].sort((a, b) => b.au - a.au);
+        const worstVer = crashVerFiltered.filter((v) => v.au >= 5000).sort((a, b) => a.cf - b.cf)[0];
         return (
           <>
             {/* North-star band */}
@@ -561,9 +563,9 @@ export default function Page() {
               {crashOs.length > 0 && (
                 <p className="mt-3 text-xs text-muted-foreground">Highest crash rate: {crashOs.map((c) => `${c.os} ${fmtPct(1 - c.cf)}`).join("  ›  ")}. Windows &amp; macOS not tracked yet — see <code>DESKTOP_CRASH_TRACKING.md</code>.</p>
               )}
-              {data.crashVersion && (
+              {worstVer && (
                 <div className="mt-4 rounded-lg border-l-[3px] border-l-amber-500 bg-amber-500/10 px-4 py-3">
-                  <p className="text-sm"><span className="font-bold">⚠ Watch this release.</span> v{data.crashVersion.app_version} is only {fmtPct(data.crashVersion.cf)} crash-free — {fmtNum(data.crashVersion.cu)} of {fmtNum(data.crashVersion.au)} users crashed ({fmtNum(data.crashVersion.ce)} events), far below the ~99% of other builds.</p>
+                  <p className="text-sm"><span className="font-bold">⚠ Watch this release.</span> v{worstVer.app_version} on <strong>{worstVer.platform}</strong> is only {fmtPct(worstVer.cf)} crash-free — {fmtNum(worstVer.cu)} of {fmtNum(worstVer.au)} users crashed ({fmtNum(worstVer.ce)} events), far below the ~99% of other builds.</p>
                 </div>
               )}
               <Card className="mt-4 p-5">
@@ -578,6 +580,7 @@ export default function Page() {
                   <TableHeader>
                     <TableRow>
                       <TableHead>Version</TableHead>
+                      <TableHead>Platform</TableHead>
                       <TableHead className="text-right">Active users</TableHead>
                       <TableHead className="text-right">Crash-free</TableHead>
                       <TableHead className="text-right">Crash rate</TableHead>
@@ -586,17 +589,23 @@ export default function Page() {
                   </TableHeader>
                   <TableBody>
                     {versionsSorted.map((v, i) => (
-                      <TableRow key={v.app_version} className={cn(crashSort === "rate" && i === 0 && v.cf < TARGET.crashFree && "bg-amber-500/10")}>
+                      <TableRow key={`${v.platform}-${v.app_version}`} className={cn(crashSort === "rate" && i === 0 && v.cf < TARGET.crashFree && "bg-amber-500/10")}>
                         <TableCell className="font-medium">v{v.app_version}{crashSort === "rate" && i === 0 && v.cf < TARGET.crashFree && <span className="ml-1.5 rounded bg-red-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-red-600">worst</span>}</TableCell>
+                        <TableCell><span className="flex items-center gap-1.5 text-muted-foreground">{(v.platform === "Android" || v.platform === "iOS") && <OsIcon os={v.platform} className="size-3.5" />}{v.platform}</span></TableCell>
                         <TableCell className="text-right tabular-nums text-muted-foreground">{fmtNum(v.au)}</TableCell>
                         <TableCell className={cn("text-right font-medium tabular-nums", v.cf >= TARGET.crashFree ? "text-emerald-600" : "text-amber-600")}>{fmtPct(v.cf)}</TableCell>
                         <TableCell className="text-right tabular-nums">{fmtPct(1 - v.cf)}</TableCell>
                         <TableCell className="text-right tabular-nums text-muted-foreground">{fmtNum(v.ce)}</TableCell>
                       </TableRow>
                     ))}
+                    {versionsSorted.length === 0 && (
+                      <TableRow className="hover:bg-transparent">
+                        <TableCell colSpan={6} className="py-6 text-center text-sm text-muted-foreground">Crash data is mobile only — select Android or iOS in the Platform filter.</TableCell>
+                      </TableRow>
+                    )}
                   </TableBody>
                 </Table>
-                <p className="mt-3 text-xs text-muted-foreground">Below the {fmtPct0(TARGET.crashFree)} target is amber; switch to <strong>Crash rate</strong> to surface the worst release (≥200 users). Versions are mobile, cross-OS (Android + iOS share version strings). <code>app_exception</code> gives the rate &amp; version, not the stack trace — root-cause needs Crashlytics export.</p>
+                <p className="mt-3 text-xs text-muted-foreground">Below the {fmtPct0(TARGET.crashFree)} target is amber; switch to <strong>Crash rate</strong> to surface the worst release (≥200 users/platform). Rows are split by platform and follow the Platform filter. <code>app_exception</code> gives the rate &amp; version, not the stack trace — root-cause needs Crashlytics export.</p>
               </Card>
             </Section>
 
