@@ -351,7 +351,11 @@ export default function Page() {
                   value={fmtNum(nu.value)} delta={nu.delta} deltaLabel={view.deltaLabel} ok={nu.delta >= 0}
                   spark={nu.s} grain={grain}
                 />
-                <Kpi title="Stickiness (DAU/WAU)" value={fmtPct(data.pulse.stickiness)} hint="depth of weekly use" />
+                <MetricCard
+                  title="Stickiness (DAU/WAU)" grain={grain}
+                  info={<><p><strong>What.</strong> Of the users active this week, how many use Herond on a typical day — depth &amp; frequency of use.</p><p><strong>How.</strong> DAU ÷ WAU, all platforms ≈ {(data.pulse.stickiness * 7).toFixed(1)} active days per week. DAU comes from the desktop + mobile scorecards.</p><p>Note: this is DAU/<strong>WAU</strong>, not the more common DAU/MAU, so it reads higher — judge it on a 35–50% = healthy scale.</p></>}
+                  value={fmtPct(data.pulse.stickiness)} hint="depth of weekly use"
+                />
               </div>
               <Card className="mt-4 p-5">
                 <h3 className="mb-3 text-sm font-semibold">Retention by platform <span className="font-normal text-muted-foreground">· matured cohorts (30–60d) · D1 / D7 / D30</span></h3>
