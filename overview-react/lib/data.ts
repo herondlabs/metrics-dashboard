@@ -154,18 +154,11 @@ const SQL = {
       SELECT strftime(month, '%Y-%m') AS period, 0, 0, downloads
       FROM herond_us.desktop_downloads_monthly
     ) GROUP BY period ORDER BY period`,
-  engaged: `
-    SELECT period, SUM(engaged_minutes) AS engaged_minutes FROM (
-      SELECT strftime(week_start, '%Y-%m-%d') AS period, engaged_minutes FROM herond_apac.overview_engaged_attention
-      UNION ALL
-      SELECT strftime(week_start, '%Y-%m-%d') AS period, engaged_minutes FROM herond_us.overview_engaged_attention
-    ) GROUP BY period ORDER BY period`,
-  engagedMonthly: `
-    SELECT period, SUM(engaged_minutes) AS engaged_minutes FROM (
-      SELECT strftime(month, '%Y-%m') AS period, engaged_minutes FROM herond_apac.overview_engaged_attention_monthly
-      UNION ALL
-      SELECT strftime(month, '%Y-%m') AS period, engaged_minutes FROM herond_us.overview_engaged_attention_monthly
-    ) GROUP BY period ORDER BY period`,
+  // Mobile-only: desktop engagement_time_msec is a cumulative/wall-clock value
+  // (not a GA4-style incremental delta) and over-counts ~100x, so it is excluded
+  // until the client field is fixed. See ENGAGEMENT_TIME_MSEC_FIX.md.
+  engaged: `SELECT strftime(week_start, '%Y-%m-%d') AS period, engaged_minutes FROM herond_apac.overview_engaged_attention ORDER BY week_start`,
+  engagedMonthly: `SELECT strftime(month, '%Y-%m') AS period, engaged_minutes FROM herond_apac.overview_engaged_attention_monthly ORDER BY month`,
   // Monthly Habitual Users series (us + apac), last ~12 complete months incl. April.
   mhuMonthly: `
     SELECT period, SUM(mhu) AS mhu FROM (

@@ -163,6 +163,11 @@ export default function Page() {
           return { s, value, delta: prev ? value / prev - 1 : 0, cur: s.at(-1)?.period ?? "", prevP: s.at(-2)?.period ?? "" };
         };
         const eng = pick(grain === "week" ? data.engaged : data.engagedMonthly, "engaged_minutes");
+        // Engaged Attention is mobile-only for now (desktop engagement_time_msec is broken),
+        // so the per-user figure divides by mobile (Android + iOS) active users, not all platforms.
+        const engPivot = pivotSeries(grain === "week" ? data.weekly : data.monthly).data;
+        const engLastRow = (dropApril ? engPivot.filter((p) => p.period !== APRIL) : engPivot).at(-1) ?? {};
+        const mobileActive = Number((engLastRow as Record<string, number>)["Android"] ?? 0) + Number((engLastRow as Record<string, number>)["iOS"] ?? 0);
         const habit = grain === "week" ? pick(data.whuWeekly, "whu") : pick(data.mhuMonthly, "mhu");
         const habitTitle = grain === "week" ? "Weekly Habitual Users (≥3 days)" : "Monthly Habitual Users (≥10 days)";
         // New users per platform (grain-aware, honours the clean toggle + platform filter).
@@ -231,10 +236,10 @@ export default function Page() {
               <div className="grid gap-4 lg:grid-cols-3">
                 <MetricCard
                   title={`${isMonth ? "Monthly" : "Weekly"} Engaged Attention`}
-                  info={<><p><strong>What.</strong> Total time users actively engaged with the browser, all platforms.</p><p><strong>How.</strong> Sums measured <code>engagement_time_msec</code> (desktop + mobile) — a real signal, not the estimated desktop session count. The small figure is total ÷ active users = average engaged time per user this {isMonth ? "month" : "week"}.</p><p>{winLine(eng.cur, eng.prevP)}</p></>}
+                  info={<><p><strong>What.</strong> Total time users actively engaged with the browser.</p><p><strong>How.</strong> Sums GA4 <code>engagement_time_msec</code>. <strong>Mobile only (Android + iOS)</strong> — desktop is excluded for now: its <code>engagement_time_msec</code> is a cumulative/wall-clock value, not a per-interval delta, and over-counts ~100×. The small figure is total ÷ mobile active users.</p><p>{winLine(eng.cur, eng.prevP)}</p></>}
                   value={`${fmtCompact(eng.value / 60)} h`}
-                  sub={view.total ? `≈ ${((eng.value / view.total) / 60).toFixed(1)} h / user` : undefined}
-                  delta={eng.delta} deltaLabel={`${view.deltaLabel} · all platforms`} ok={eng.delta >= 0}
+                  sub={mobileActive ? `≈ ${((eng.value / mobileActive) / 60).toFixed(1)} h / user` : undefined}
+                  delta={eng.delta} deltaLabel={`${view.deltaLabel} · mobile`} ok={eng.delta >= 0}
                   spark={eng.s} grain={grain} sparkFmt={(n) => `${fmtCompact(n / 60)} h`}
                 />
                 <MetricCard
@@ -588,7 +593,7 @@ export default function Page() {
             <Section title="Methodology & data quality">
               <ul className="space-y-1.5 text-sm text-muted-foreground">
                 <li><strong className="text-foreground">Periods</strong> — Week = last complete ISO week (Mon–Sun), WoW vs the week before. Month = last complete calendar month (e.g. {view.curPeriod && monthLabel(view.curPeriod)}), <em>not</em> a rolling 30 days; MoM vs the prior month. Hover any metric&rsquo;s <span className="font-medium">(i)</span> for its exact window.</li>
-                <li><strong className="text-foreground">North-star</strong> — Engaged Attention sums <code>engagement_time_msec</code> across all platforms — a real measured signal (not the estimated desktop session count). A full company NSM additionally needs ad-revenue events to express it in $.</li>
+                <li><strong className="text-foreground">North-star</strong> — Engaged Attention sums <code>engagement_time_msec</code>, <strong>mobile only (Android + iOS)</strong> for now. Desktop is temporarily excluded: its <code>engagement_time_msec</code> is cumulative/wall-clock (one event can report days of time) rather than a per-interval delta, which over-counts ~100× — fix tracked in <code>ENGAGEMENT_TIME_MSEC_FIX.md</code>. A full company NSM also needs ad-revenue events to express it in $.</li>
                 <li><strong className="text-foreground">WAU flow</strong> — new = first-seen in 10 weeks; resurrected = returned after ≥1 week away; computed per-user across consecutive weeks. All platforms, WoW.</li>
                 <li><strong className="text-foreground">Bot spike</strong> — April-2026 was a desktop-only bot spike. Weekly views already exclude the spike weeks; in monthly views April is <strong>kept by default</strong> and removed by the <strong>Clean bot spike</strong> toggle (which then compares against the prior clean month).</li>
                 <li><strong className="text-foreground">Browser scope</strong> — this tab is the Herond Browser product; the in-browser Wallet feature has its own tab. Organic only; queried client-side from parquet via DuckDB-WASM.</li>
