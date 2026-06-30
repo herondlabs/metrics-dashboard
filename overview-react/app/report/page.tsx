@@ -1,52 +1,44 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Bar, BarChart, CartesianGrid, Cell, LabelList, XAxis, YAxis } from "recharts";
+import {
+  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Label, Pie, PieChart, XAxis, YAxis,
+} from "recharts";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent, type ChartConfig } from "@/components/ui/chart";
+import { SiAndroid, SiApple } from "@icons-pack/react-simple-icons";
 import { cn } from "@/lib/utils";
 import { pivotSeries } from "@/lib/data";
 import { useOverview } from "@/lib/use-overview";
-import { ErrorCard, Section, fmtCompact, fmtNum, fmtPct, fmtPct0, fmtPctRaw, fmtUsd } from "@/components/dash";
+import { Delta, ErrorCard, Section, StatusPill, fmtCompact, fmtNum, fmtPct, fmtPct0, fmtPctRaw, monthLabel, weekRangeLabel } from "@/components/dash";
+import { MetricCard, Spark } from "@/components/metric";
 
-const OS = ["Windows", "macOS", "Android", "iOS"] as const;
-const APRIL = "2026-04";
-
-// Competitor D7 retention — Google Play, Apr 2026 (third-party estimate). Chrome is the
-// pre-installed Android default, so structurally inflated.
-const COMP_D7 = [
-  { name: "Chrome*", d7: 0.678 },
-  { name: "Brave", d7: 0.385 },
-  { name: "Cốc Cốc", d7: 0.324 },
-  { name: "Firefox", d7: 0.277 },
-  { name: "Edge", d7: 0.187 },
-  { name: "Industry avg", d7: 0.11 },
+const OS_ALL = ["Windows", "macOS", "Android", "iOS"] as const;
+type Os = (typeof OS_ALL)[number];
+const OS_COLOR: Record<Os, string> = { Windows: "#3373f6", macOS: "#a855f7", Android: "#16c784", iOS: "#f59e0b" };
+function MicrosoftIcon(props: React.SVGProps<SVGSVGElement>) {
+  return (<svg viewBox="0 0 23 23" {...props}><path fill="#f25022" d="M1 1h10v10H1z" /><path fill="#7fba00" d="M12 1h10v10H12z" /><path fill="#00a4ef" d="M1 12h10v10H1z" /><path fill="#ffb900" d="M12 12h10v10H12z" /></svg>);
+}
+const OS_ICON: Record<Os, React.ComponentType<React.SVGProps<SVGSVGElement>>> = { Windows: MicrosoftIcon, macOS: SiApple, Android: SiAndroid, iOS: SiApple };
+function OsIcon({ os, className }: { os: Os; className?: string }) { const I = OS_ICON[os]; return <I className={cn("size-4", className)} aria-hidden />; }
+const TARGET = { crashFree: 0.995, d7: 0.1 };
+const COMPETITORS: { name: string; d1: number; d7: number; d30: number; note?: string }[] = [
+  { name: "Chrome", d1: 0.708875, d7: 0.677619, d30: 0.662972, note: "pre-installed default" },
+  { name: "Brave", d1: 0.497262, d7: 0.385097, d30: 0.326653 },
+  { name: "Cốc Cốc", d1: 0.456423, d7: 0.32385, d30: 0.241362 },
+  { name: "Firefox", d1: 0.391823, d7: 0.277418, d30: 0.225197 },
+  { name: "Edge", d1: 0.296411, d7: 0.186582, d30: 0.130704 },
 ];
 
-function Insight({ title, metric, tone, children }: { title: string; metric?: string; tone?: string; children: ReactNode }) {
+// Explanation + insight block under each mirrored section.
+function Read({ children }: { children: ReactNode }) {
   return (
-    <Card className="p-5">
-      <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-sm font-semibold">{title}</h3>
-        {metric && <span className={cn("shrink-0 text-base font-bold tabular-nums", tone)}>{metric}</span>}
-      </div>
-      <div className="mt-2 space-y-2 text-sm leading-relaxed text-muted-foreground">{children}</div>
+    <Card className="mt-4 border-l-4 border-l-primary bg-primary/[0.03] p-5">
+      <div className="space-y-2 text-sm leading-relaxed text-muted-foreground">{children}</div>
     </Card>
-  );
-}
-
-function Actions({ cols }: { cols: { tone: string; head: string; items: string[] }[] }) {
-  return (
-    <div className="grid gap-4 lg:grid-cols-3">
-      {cols.map((col) => (
-        <Card key={col.head} className="p-5">
-          <h3 className={cn("mb-3 text-sm font-semibold", col.tone)}>{col.head}</h3>
-          <ul className="space-y-2 text-sm text-muted-foreground">{col.items.map((it) => <li key={it} className="border-b pb-2 last:border-0 last:pb-0">{it}</li>)}</ul>
-        </Card>
-      ))}
-    </div>
   );
 }
 
@@ -63,200 +55,328 @@ export default function ReportPage() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Report</h1>
-            <p className="mt-2 max-w-[62ch] text-muted-foreground">What the numbers mean, what they say, and what to do — Browser first, then Wallet. Figures are computed live; read alongside the Browser Pulse and Wallet tabs.</p>
+            <p className="mt-2 max-w-[62ch] text-muted-foreground">The same numbers &amp; charts as Browser Pulse (weekly, all platforms) — each section followed by what it means and the insight to take from it.</p>
           </div>
           {data && <Badge variant="secondary" className="gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />as of {data.pulse.data_as_of}</Badge>}
         </div>
       </header>
 
       {!data ? (
-        <div className="mt-8 grid gap-4">{Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-40 rounded-xl" />)}</div>
+        <div className="mt-8 grid gap-4 lg:grid-cols-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-xl" />)}</div>
       ) : (() => {
-        // ---- Browser ----
-        const fl = data.wauFlowWeekly.at(-1) ?? { retained: 0, churned: 0, resurrected: 0, new_active: 0, period: "" };
-        const wau = fl.retained + fl.new_active + fl.resurrected;
-        const acq = fl.new_active + fl.resurrected;
-        const net = acq - fl.churned;
-        const wk = pivotSeries(data.weekly).data.at(-1) ?? {};
-        const wkVal = (o: string) => Number((wk as Record<string, number>)[o] || 0);
-        const wkTotal = OS.reduce((s, o) => s + wkVal(o), 0) || 1;
-        const androidShareWau = wkVal("Android") / wkTotal;
-        const stick = OS.map((o) => {
-          const w = wkVal(o);
-          const d = Number((data.dauOs as unknown as Record<string, number>)[o] || 0);
-          return { os: o, stick: w ? d / w : 0 };
-        }).sort((a, b) => b.stick - a.stick);
-        const androidStick = stick.find((s) => s.os === "Android")?.stick ?? 0;
-        const retMap = new Map(data.retOs.map((r) => [r.platform, r]));
-        const d7Of = (o: string) => { const r = retMap.get(o); return r && r.cohort ? r.d7r / r.cohort : 0; };
-        const androidD7 = d7Of("Android");
-        const retData = [...COMP_D7, { name: "Herond", d7: androidD7 }].sort((a, b) => b.d7 - a.d7);
-        const dlTot = (r?: { Android: number; iOS: number; Desktop: number }) => (r ? r.Android + r.iOS + r.Desktop : 0);
-        const dlNow = data.downloads.at(-1);
-        const dlPrev = data.downloads.at(-2);
-        const dlMom = dlTot(dlPrev) ? dlTot(dlNow) / dlTot(dlPrev) - 1 : 0;
-        const androidDlShare = dlTot(dlNow) ? (dlNow?.Android ?? 0) / dlTot(dlNow) : 0;
-        const worstVer = [...data.crashVersions].filter((v) => v.au >= 5000).sort((a, b) => a.cf - b.cf)[0];
-        const iosVer = data.crashVersions.find((v) => v.app_version === worstVer?.app_version && v.platform === "iOS");
-        const topMarkets = data.markets.slice(0, 2);
+        // ---- replicate Browser Pulse computes, weekly · all platforms ----
+        const os = [...OS_ALL];
+        const cfg: ChartConfig = {}; for (const k of os) cfg[k] = { label: k, color: OS_COLOR[k] };
+        const pv = pivotSeries(data.weekly);
+        const complete = pv.data.filter((p) => os.every((k) => typeof p[k] === "number"));
+        const last = complete.at(-1) ?? {}; const prev = complete.at(-2);
+        const perOs = os.map((k) => {
+          const value = Number((last as Record<string, number>)[k] ?? 0);
+          const prevVal = Number((prev as Record<string, number> | undefined)?.[k] ?? 0);
+          const series = pv.data.map((p) => ({ period: p.period as string, value: Number(p[k]) || 0 }));
+          return { os: k, value, prevVal, wow: prevVal ? value / prevVal - 1 : 0, fill: `var(--color-${k})`, hex: OS_COLOR[k], series };
+        });
+        const total = perOs.reduce((s, d) => s + d.value, 0);
+        const prevTotal = perOs.reduce((s, d) => s + d.prevVal, 0);
+        const totalDelta = prevTotal ? total / prevTotal - 1 : 0;
+        const trendData = pv.data.map((p) => { const o: Record<string, number | string> = { period: p.period as string }; for (const k of os) o[k] = (p[k] as number) ?? 0; return o; });
+        const totalSeries = trendData.map((p) => ({ period: p.period as string, value: os.reduce((s, k) => s + (Number(p[k]) || 0), 0) }));
+        const curP = (complete.at(-1)?.period as string) ?? ""; const prevP = (complete.at(-2)?.period as string) ?? "";
 
-        // ---- Wallet (drop April for live rates) ----
-        const wClean = <T extends { period: string }>(r: T[]) => r.filter((p) => p.period !== APRIL);
-        const wMau = wClean(data.walletMauMonthly).at(-1)?.mau ?? 0;
-        const wMtu = wClean(data.walletMtu).at(-1)?.active_wallets ?? 0;
-        const txRate = wMau ? wMtu / wMau : 0;
-        const lifeCreated = data.walletBackup.reduce((s, r) => s + r.created, 0);
-        const lifeBacked = data.walletBackup.reduce((s, r) => s + r.backed_up, 0);
-        const lifeBackup = lifeCreated ? lifeBacked / lifeCreated : 0;
-        const monBackup = wClean(data.walletBackup).at(-1)?.backup_pct ?? 0;
-        const swapNow = data.walletSwap.at(-1)?.success_rate ?? 0;
-        const steps = data.funnel;
-        let leak = { from: "", to: "", drop: 0 };
-        for (let i = 1; i < steps.length; i++) { const d = steps[i - 1].unique_users ? 1 - steps[i].unique_users / steps[i - 1].unique_users : 0; if (d > leak.drop) leak = { from: steps[i - 1].step_label, to: steps[i].step_label, drop: d }; }
-        const chainTotal = data.chain.reduce((s, c) => s + c.volume_usd, 0) || 1;
-        const topChain = data.chain[0];
-        const typeTotal = data.walletTypeMix.reduce((s, t) => s + t.signing_events, 0) || 1;
-        const keyless = data.walletTypeMix[0];
-        const surf = data.walletPlatform.reduce((m, p) => { m[p.surface] = (m[p.surface] ?? 0) + p.users; return m; }, {} as Record<string, number>);
-        const surfTotal = Object.values(surf).reduce((s, u) => s + u, 0) || 1;
+        const pick = (pts: { period: string }[], key: string) => {
+          const s = pts.map((p) => ({ period: p.period, value: Number((p as unknown as Record<string, number>)[key]) || 0 }));
+          return { s, value: s.at(-1)?.value ?? 0, delta: s.at(-2)?.value ? (s.at(-1)!.value / s.at(-2)!.value - 1) : 0 };
+        };
+        const eng = pick(data.engaged, "engaged_minutes");
+        const mobileActive = Number((last as Record<string, number>)["Android"] ?? 0) + Number((last as Record<string, number>)["iOS"] ?? 0);
+        const habit = pick(data.whuWeekly, "whu");
+
+        const nuLast = data.newUsersOsWeekly.at(-1); const nuPrevRow = data.newUsersOsWeekly.at(-2);
+        const nuVal = (row: typeof nuLast, o: Os) => Number((row as unknown as Record<string, number>)?.[o] ?? 0);
+        const nuOs = os.map((o) => ({ os: o, value: nuVal(nuLast, o) })).sort((a, b) => b.value - a.value);
+        const nuTotal = os.reduce((s, o) => s + nuVal(nuLast, o), 0);
+        const nuDelta = os.reduce((s, o) => s + nuVal(nuPrevRow, o), 0) ? nuTotal / os.reduce((s, o) => s + nuVal(nuPrevRow, o), 0) - 1 : 0;
+        const nuMax = Math.max(...nuOs.map((x) => x.value), 1);
+
+        const fl = data.wauFlowWeekly.at(-1) ?? { period: "", retained: 0, churned: 0, resurrected: 0, new_active: 0 };
+        const wauNow = fl.retained + fl.new_active + fl.resurrected;
+        const net = wauNow - (fl.retained + fl.churned);
+
+        const wkLast = pv.data.at(-1) ?? {};
+        const stickOs = os.map((o) => { const wau = Number((wkLast as Record<string, number>)[o] ?? 0); const dau = Number((data.dauOs as unknown as Record<string, number>)[o] ?? 0); return { os: o, stick: wau ? dau / wau : 0 }; }).sort((a, b) => b.stick - a.stick);
+        const stickDau = os.reduce((s, o) => s + Number((data.dauOs as unknown as Record<string, number>)[o] ?? 0), 0);
+        const stickWau = os.reduce((s, o) => s + Number((wkLast as Record<string, number>)[o] ?? 0), 0);
+        const stickOverall = stickWau ? stickDau / stickWau : 0;
+        const stickMax = Math.max(...stickOs.map((x) => x.stick), 0.0001);
+
+        const retMap = new Map(data.retOs.map((r) => [r.platform, r]));
+        const retRows = os.map((o) => { const r = retMap.get(o); const cohort = r?.cohort ?? 0; return { os: o, has: !!r && cohort > 0, cohort, d1: cohort ? r!.d1r / cohort : 0, d7: cohort ? r!.d7r / cohort : 0, d30: cohort ? r!.d30r / cohort : 0 }; });
+        const retSel = os.map((o) => retMap.get(o)).filter((r): r is NonNullable<typeof r> => !!r);
+        const cohortSum = retSel.reduce((s, r) => s + r.cohort, 0);
+        const totD1 = cohortSum ? retSel.reduce((s, r) => s + r.d1r, 0) / cohortSum : 0;
+        const totD7 = cohortSum ? retSel.reduce((s, r) => s + r.d7r, 0) / cohortSum : 0;
+        const totD30 = cohortSum ? retSel.reduce((s, r) => s + r.d30r, 0) / cohortSum : 0;
+
+        const dlTot = (r?: { Android: number; iOS: number; Desktop: number }) => (r ? r.Android + r.iOS + r.Desktop : 0);
+        const dlNow = data.downloads.at(-1); const dlPrevRow = data.downloads.at(-2);
+        const dlMom = dlTot(dlPrevRow) ? dlTot(dlNow) / dlTot(dlPrevRow) - 1 : 0;
+        const dlCard = (k: "Android" | "iOS" | "Desktop") => { const cur = Number(dlNow?.[k] ?? 0); const p = Number(dlPrevRow?.[k] ?? 0); return { cur, delta: p ? cur / p - 1 : 0, series: data.downloads.map((d) => ({ period: d.period, value: d[k] })) }; };
+        const dlA = dlCard("Android"), dlI = dlCard("iOS"), dlD = dlCard("Desktop");
+        const dlConfig: ChartConfig = { Android: { label: "Android", color: "#16c784" }, iOS: { label: "iOS", color: "#f59e0b" }, Desktop: { label: "Desktop", color: "#3373f6" } };
+
+        const crashOs = (os.map((o) => o === "Android" ? { os: o, cf: data.crash.android_cf } : o === "iOS" ? { os: o, cf: data.crash.ios_cf } : null).filter(Boolean) as { os: Os; cf: number }[]).sort((a, b) => a.cf - b.cf);
+        const worstCrashOs = crashOs[0]?.os;
+        const versionsSorted = [...data.crashVersions].sort((a, b) => a.cf - b.cf);
+        const worstVer = data.crashVersions.filter((v) => v.au >= 5000).sort((a, b) => a.cf - b.cf)[0];
+        const iosWorst = data.crashVersions.find((v) => v.app_version === worstVer?.app_version && v.platform === "iOS");
+
+        const mq = data.markets.map((m) => ({ country: m.country, value: m.wau, delta: m.wow as number | null }));
+        const mqMax = mq[0]?.value ?? 1;
+
+        const androidD7 = retRows.find((r) => r.os === "Android")?.d7 ?? 0;
+        const androidShare = total ? (perOs.find((p) => p.os === "Android")?.value ?? 0) / total : 0;
 
         return (
           <>
-            {/* ===================== BROWSER ===================== */}
-            <Section title="Browser Pulse — the story" aside={<span className="text-sm text-muted-foreground">read top to bottom</span>}>
-              <Card className="border-l-4 border-l-primary p-5">
-                <p className="text-sm leading-relaxed">
-                  Herond Browser <strong>acquires well but doesn&rsquo;t retain</strong>. WAU sits at <strong>{fmtNum(wau)}</strong>, but it&rsquo;s a leaky bucket: this week {fmtNum(acq)} users were added (new + resurrected) while <strong>{fmtNum(fl.churned)} churned</strong> → net <strong className={net >= 0 ? "text-emerald-600" : "text-red-600"}>{net >= 0 ? "+" : "−"}{fmtNum(Math.abs(net))}</strong>. The product is <strong>~{fmtPct0(androidShareWau)} Android</strong>. The clearest problem is retention: <strong>D7 ≈ {fmtPctRaw(androidD7 * 100)}</strong>, far below every competitor. Acquisition is cooling, one Android release is crashing, and two core signals (desktop engaged-time, desktop crashes) aren&rsquo;t trustworthy yet.
-                </p>
+            {/* North-star */}
+            <Section title="North-star" aside={<span className="text-sm text-muted-foreground">the numbers the whole team moves</span>}>
+              <div className="grid gap-4 lg:grid-cols-3">
+                <MetricCard title="Weekly Engaged Attention" grain="week" value={`${fmtCompact(eng.value / 60)} h`} sub={mobileActive ? `≈ ${((eng.value / mobileActive) / 60).toFixed(1)} h / user` : undefined} delta={eng.delta} deltaLabel="WoW · mobile" ok={eng.delta >= 0} spark={eng.s} sparkFmt={(n) => `${fmtCompact(n / 60)} h`} />
+                <MetricCard title="Total WAU" grain="week" value={fmtNum(total)} delta={totalDelta} deltaLabel="WoW" ok={totalDelta >= 0} spark={totalSeries} />
+                <MetricCard title="Weekly Habitual Users (≥3 days)" grain="week" value={fmtNum(habit.value)} delta={habit.delta} deltaLabel="WoW" ok={habit.delta >= 0} spark={habit.s} />
+              </div>
+              <Read>
+                <p><strong>What these are.</strong> <em>Engaged Attention</em> = total active in-browser time (GA4 <code>engagement_time_msec</code>), shown <strong>mobile-only</strong> because desktop&rsquo;s field is a broken cumulative counter (over-counts ~100× — fix in <code>tickets/ENGAGEMENT_TIME_MSEC_FIX.md</code>). <em>Total WAU</em> = distinct users active this week. <em>Habitual</em> = users active ≥3 days in the week (your loyal core).</p>
+                <p><strong>Insight.</strong> WAU sits at <strong>{fmtNum(total)}</strong> and is flat-to-down WoW ({totalDelta >= 0 ? "+" : ""}{fmtPct(totalDelta)}) — the team isn&rsquo;t growing the active base week to week. Engaged per user (~{mobileActive ? ((eng.value / mobileActive) / 60).toFixed(1) : "—"} h) and habitual usage are the quality signals to defend while fixing retention below.</p>
+              </Read>
+            </Section>
+
+            {/* Growth — WAU flow + trend + platform mix */}
+            <Section title="Growth — what changed" aside={<span className="text-sm text-muted-foreground">WAU flow · all platforms · WoW</span>}>
+              <Card className="p-5">
+                <h3 className="text-sm font-semibold">Weekly Active Users (WAU)</h3>
+                <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="text-2xl font-bold tabular-nums">{fmtNum(wauNow)}</span>
+                  <span className={cn("text-sm font-semibold tabular-nums", net >= 0 ? "text-emerald-600" : "text-red-600")}>{net >= 0 ? "▲" : "▼"} {fmtNum(Math.abs(net))} vs last week</span>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[
+                    { l: "Retained", v: fl.retained, key: "retained", c: "text-foreground", s: "", spk: "#64748b" },
+                    { l: "New", v: fl.new_active, key: "new_active", c: "text-emerald-600", s: "+", spk: "#16c784" },
+                    { l: "Resurrected", v: fl.resurrected, key: "resurrected", c: "text-emerald-600", s: "+", spk: "#16c784" },
+                    { l: "Churned", v: fl.churned, key: "churned", c: "text-red-600", s: "−", spk: "#ef4444" },
+                  ].map((x) => (
+                    <div key={x.l} className="rounded-lg border p-3">
+                      <div className="text-xs text-muted-foreground">{x.l}</div>
+                      <div className={cn("mt-0.5 text-lg font-bold tabular-nums", x.c)}>{x.s}{fmtNum(x.v)}</div>
+                      <Spark data={data.wauFlowWeekly.map((p) => ({ period: p.period, value: (p as unknown as Record<string, number>)[x.key] }))} label={x.l} grain="week" color={x.spk} className="mt-1.5 h-8 w-full" />
+                    </div>
+                  ))}
+                </div>
               </Card>
 
-              <div className="mt-4 grid gap-4 lg:grid-cols-2">
-                <Insight title="Growth & churn (WAU flow)" metric={`net ${net >= 0 ? "+" : "−"}${fmtNum(Math.abs(net))}`} tone={net >= 0 ? "text-emerald-600" : "text-red-600"}>
-                  <p>WAU decomposes into Retained <strong>{fmtNum(fl.retained)}</strong> + New <strong>{fmtNum(fl.new_active)}</strong> + Resurrected <strong>{fmtNum(fl.resurrected)}</strong>, against Churned <strong>{fmtNum(fl.churned)}</strong>.</p>
-                  <p><strong>Insight:</strong> almost half the base turns over every week. Churn ({fmtNum(fl.churned)}) outruns acquisition ({fmtNum(acq)}) — you&rsquo;re refilling a leaky bucket, so adding installs won&rsquo;t move the total until retention improves.</p>
-                </Insight>
-                <Insight title="Stickiness — depth of use" metric={`${stick[0]?.os} ${fmtPct0(stick[0]?.stick ?? 0)}`}>
-                  <p>Days-per-week each platform&rsquo;s users return (DAU/WAU): {stick.map((s) => `${s.os} ${fmtPct0(s.stick)}`).join(" · ")}.</p>
-                  <p><strong>Insight:</strong> mobile is far stickier than desktop — Android users return ~{(androidStick * 7).toFixed(1)} days/week, Windows the fewest. Desktop is occasional/light use.</p>
-                </Insight>
-              </div>
-
               <Card className="mt-4 p-5">
-                <h3 className="mb-1 text-sm font-semibold">Retention vs competitors — the core problem</h3>
-                <p className="mb-3 text-xs text-muted-foreground">D7 retention · Android · Google Play, Apr 2026 (third-party est.). Chrome* = pre-installed default.</p>
-                <ChartContainer config={{ d7: { label: "D7", color: "var(--primary)" } }} className="h-[300px] w-full">
-                  <BarChart data={retData} layout="vertical" margin={{ left: 8, right: 48 }}>
-                    <CartesianGrid horizontal={false} />
-                    <XAxis type="number" domain={[0, 0.7]} tickFormatter={(v) => fmtPct0(v as number)} tickLine={false} axisLine={false} />
-                    <YAxis type="category" dataKey="name" width={90} tickLine={false} axisLine={false} tick={{ fontSize: 12 }} />
-                    <ChartTooltip content={<ChartTooltipContent formatter={(v) => fmtPct0(Number(v))} />} />
-                    <Bar dataKey="d7" radius={4}>
-                      {retData.map((r) => <Cell key={r.name} fill={r.name === "Herond" ? "#ef4444" : "#cbd5e1"} />)}
-                      <LabelList dataKey="d7" position="right" formatter={(v) => (v == null ? "" : fmtPct0(Number(v)))} fontSize={11} className="fill-muted-foreground" />
-                    </Bar>
-                  </BarChart>
+                <h3 className="mb-3 text-sm font-semibold">WAU trend — by platform</h3>
+                <ChartContainer config={cfg} className="h-[280px] w-full">
+                  <AreaChart data={trendData} margin={{ left: 4, right: 8, top: 8 }}>
+                    <CartesianGrid vertical={false} />
+                    <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} />
+                    <YAxis tickLine={false} axisLine={false} width={44} tickFormatter={(v) => fmtCompact(v as number)} />
+                    <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => weekRangeLabel(String(p?.[0]?.payload?.period ?? ""))} />} />
+                    {os.map((p) => <Area key={p} type="monotone" dataKey={p} stackId="1" stroke={`var(--color-${p})`} fill={`var(--color-${p})`} fillOpacity={0.25} strokeWidth={2} />)}
+                  </AreaChart>
                 </ChartContainer>
-                <p className="mt-2 text-sm text-muted-foreground"><strong>Insight:</strong> Herond keeps <strong className="text-red-600">{fmtPct0(androidD7)}</strong> of new users at day 7 — below even the generic-app average (~11%) and ~5× worse than Brave (39%). D1 is respectable (~21%), so the leak is <strong>week-1 activation → habit</strong>, not the first impression.</p>
               </Card>
 
               <div className="mt-4 grid gap-4 lg:grid-cols-3">
-                <Insight title="Acquisition (downloads)" metric={`${fmtNum(dlTot(dlNow))}/mo`} tone={dlMom >= 0 ? "text-emerald-600" : "text-red-600"}>
-                  <p>Monthly installs, {dlMom >= 0 ? "▲" : "▼"} {fmtPct0(Math.abs(dlMom))} MoM, <strong>{fmtPct0(androidDlShare)} Android</strong>.</p>
-                  <p><strong>Insight:</strong> cooling off the Feb peak (~83K → ~{fmtCompact(dlTot(dlNow))}/mo); the decline is almost entirely the Android channel. iOS &amp; desktop are tiny but steady.</p>
-                </Insight>
-                <Insight title="Stability" metric={worstVer ? `${fmtPct(worstVer.cf)}` : "—"} tone="text-amber-600">
-                  <p>Android crash-free {fmtPct(data.crash.android_cf)} · iOS {fmtPct(data.crash.ios_cf)}.</p>
-                  {worstVer && <p><strong>Insight:</strong> <strong>v{worstVer.app_version} on {worstVer.platform}</strong> is only {fmtPct(worstVer.cf)} crash-free{iosVer ? <> while the same version on iOS is {fmtPct(iosVer.cf)}</> : ""} — an <strong>Android-specific regression</strong>, not cross-platform. Windows/macOS crashes aren&rsquo;t tracked yet.</p>}
-                </Insight>
-                <Insight title="Markets" metric={topMarkets[0]?.country ?? "—"}>
-                  <p>Top: {topMarkets.map((m) => `${m.country} ${fmtCompact(m.wau)}`).join(" · ")}. Indonesia + India ≈ 40% of reach.</p>
-                  <p><strong>Insight:</strong> concentrated and flat-to-shrinking WoW — a reactivation lever, not just acquisition.</p>
-                </Insight>
+                <Card className="p-5">
+                  <h3 className="text-sm font-semibold">Total &amp; mix</h3>
+                  <ChartContainer config={cfg} className="mx-auto aspect-square max-h-[210px] w-full">
+                    <PieChart>
+                      <ChartTooltip cursor={false} content={<ChartTooltipContent nameKey="os" />} />
+                      <Pie data={perOs} dataKey="value" nameKey="os" innerRadius={58} strokeWidth={3}>
+                        {perOs.map((d) => <Cell key={d.os} fill={d.fill} />)}
+                        <Label content={({ viewBox }) => viewBox && "cx" in viewBox ? (<text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle"><tspan x={viewBox.cx} y={viewBox.cy} className="fill-foreground text-2xl font-bold">{fmtNum(total)}</tspan><tspan x={viewBox.cx} y={(viewBox.cy ?? 0) + 20} className="fill-muted-foreground text-xs">WAU</tspan></text>) : null} />
+                      </Pie>
+                    </PieChart>
+                  </ChartContainer>
+                </Card>
+                <div className="grid grid-cols-2 gap-4 lg:col-span-2">
+                  {perOs.map((d) => (
+                    <Card key={d.os} className="gap-0 p-5">
+                      <div className="flex items-center gap-2">
+                        <span className="grid size-6 place-items-center rounded-md" style={{ background: `${d.hex}1f`, color: d.hex }}><OsIcon os={d.os} /></span>
+                        <span className="text-sm font-semibold">{d.os}</span>
+                        <span className="ml-auto text-xs text-muted-foreground tabular-nums">{((d.value / total) * 100).toFixed(1)}%</span>
+                      </div>
+                      <div className="mt-2 text-2xl font-bold tracking-tight tabular-nums">{fmtNum(d.value)}</div>
+                      <div className="mt-1"><Delta value={d.wow} label="WoW" /></div>
+                      <Spark data={d.series} label={d.os} grain="week" color={d.hex} />
+                    </Card>
+                  ))}
+                </div>
               </div>
-
-              <Card className="mt-4 border-l-4 border-l-amber-500 bg-amber-500/5 p-5">
-                <h3 className="text-sm font-semibold">⚠ Data-quality caveats (don&rsquo;t over-read)</h3>
-                <ul className="mt-2 space-y-1.5 text-sm text-muted-foreground">
-                  <li><strong>Engaged Attention</strong> is mobile-only — desktop <code>engagement_time_msec</code> is a cumulative counter (over-counts ~100×), so it was excluded. <em>tickets/ENGAGEMENT_TIME_MSEC_FIX.md</em></li>
-                  <li><strong>Desktop crashes</strong> (Windows/macOS) aren&rsquo;t instrumented. <em>tickets/DESKTOP_CRASH_TRACKING.md</em></li>
-                  <li><strong>April-2026</strong> was a desktop bot spike — excluded from weekly views, toggle on monthly. The Windows &ldquo;WAU up but stickiness lowest&rdquo; is real shallow usage (53% of Windows users active 1 day), not bots.</li>
-                </ul>
-              </Card>
+              <Read>
+                <p><strong>What this is.</strong> WAU decomposes into <strong>Retained {fmtNum(fl.retained)}</strong> + <strong>New {fmtNum(fl.new_active)}</strong> + <strong>Resurrected {fmtNum(fl.resurrected)}</strong>, with <strong>Churned {fmtNum(fl.churned)}</strong> shown to explain the net change. The trend &amp; donut split that total by platform.</p>
+                <p><strong>Insight.</strong> It&rsquo;s a <strong>leaky bucket</strong>: acquisition (new + resurrected = {fmtNum(fl.new_active + fl.resurrected)}) is large but churn ({fmtNum(fl.churned)}) is larger → net <strong className={net >= 0 ? "text-emerald-600" : "text-red-600"}>{net >= 0 ? "+" : "−"}{fmtNum(Math.abs(net))}</strong>. The product is <strong>~{fmtPct0(androidShare)} Android</strong>; desktop is a sliver. Adding installs won&rsquo;t grow WAU until retention improves.</p>
+              </Read>
             </Section>
 
-            <Section title="Browser — what to do next">
-              <Actions cols={[
-                { tone: "text-red-600", head: "🔴 Fix first", items: [worstVer ? `Hotfix v${worstVer.app_version} on Android (${fmtPct(worstVer.cf)} crash-free, Android-only)` : "Hotfix the worst Android release", `D7 retention ${fmtPct0(androidD7)} — far below Brave 39% / Edge 19%; fix week-1 activation`, "Desktop engagement_time_msec over-counts ~100× — ENGAGEMENT_TIME_MSEC_FIX.md"] },
-                { tone: "text-amber-600", head: "🟡 Invest in", items: ["Retain new Android users — high acquisition, fast week-1 drop-off", "Stabilize desktop device_id — churn/refill inflates new & resurrected", "Turn on Windows/macOS crash tracking — DESKTOP_CRASH_TRACKING.md"] },
-                { tone: "text-emerald-600", head: "🟢 Protect", items: [`Resurrection engine (~${fmtCompact(fl.resurrected)}/wk return)`, `iOS crash-free (${fmtPct(data.crash.ios_cf)})`, "Engaged attention (mobile)"] },
-              ]} />
-            </Section>
-
-            {/* ===================== WALLET ===================== */}
-            <Section title="Wallet — the story" aside={<span className="text-sm text-muted-foreground">an in-browser feature</span>}>
-              <Card className="border-l-4 border-l-primary p-5">
-                <p className="text-sm leading-relaxed">
-                  The wallet has a <strong>severe activation gap</strong>: of <strong>{fmtNum(wMau)}</strong> monthly-active wallets, only <strong className="text-red-600">~{fmtNum(wMtu)} ({fmtPct(txRate)})</strong> actually transact. People open it and never use it. Safety is worse — lifetime recovery-code backup is <strong className="text-red-600">{(lifeBackup * 100).toFixed(2)}%</strong> (dragged by April bot wallets; organic recent ~{fmtPctRaw(monBackup)}). Creation leaks at <strong>{leak.from} → {leak.to} (−{fmtPct0(leak.drop)})</strong>, swaps are <strong>{fmtPctRaw(swapNow)}</strong> success and <strong>{fmtPct0(topChain ? topChain.volume_usd / chainTotal : 0)} concentrated on {topChain?.chain_name}</strong>. The money + safety layers (funding, fee revenue, scam blocks) aren&rsquo;t instrumented yet.
-                </p>
-              </Card>
-
-              <div className="mt-4 grid gap-4 lg:grid-cols-2">
-                <Insight title="Activation gap (the headline)" metric={fmtPct(txRate)} tone="text-red-600">
-                  <p>Transacting wallets ÷ active wallets = <strong>{fmtNum(wMtu)} / {fmtNum(wMau)}</strong>.</p>
-                  <p><strong>Insight:</strong> &lt;1% of wallet users transact. A created-but-never-transacting wallet is a dead signup — the funnel below shows where they fall out.</p>
-                </Insight>
-                <Insight title="Safety — recovery backup" metric={`${(lifeBackup * 100).toFixed(2)}%`} tone="text-red-600">
-                  <p>Lifetime: <strong>{fmtNum(lifeBacked)}</strong> of <strong>{fmtNum(lifeCreated)}</strong> wallets saved a recovery code. Recent organic months ~{fmtPctRaw(monBackup)}.</p>
-                  <p><strong>Insight:</strong> the 0.x% lifetime figure is dominated by the April bot/airdrop wallets that never backed up; even the organic ~{fmtPctRaw(monBackup)} means most users risk an unrecoverable wallet.</p>
-                </Insight>
-                <Insight title="Creation funnel leak" metric={`−${fmtPct0(leak.drop)}`} tone="text-amber-600">
-                  <p>Biggest single drop: <strong>{leak.from} → {leak.to}</strong>.</p>
-                  <p><strong>Insight:</strong> nearly half of finishers are lost at one step — the highest-leverage fix in onboarding.</p>
-                </Insight>
-                <Insight title="Swaps & chain risk" metric={fmtPctRaw(swapNow)} tone={swapNow >= 80 ? "text-emerald-600" : "text-amber-600"}>
-                  <p>Swap success {fmtPctRaw(swapNow)} (target ≥ 80%). <strong>{fmtPct0(topChain ? topChain.volume_usd / chainTotal : 0)}</strong> of volume on {topChain?.chain_name}.</p>
-                  <p><strong>Insight:</strong> reliability is sliding below target, and volume is single-chain concentrated — both are risks.</p>
-                </Insight>
+            {/* Leading indicators */}
+            <Section title="Leading indicators" aside={<span className="text-sm text-muted-foreground">predict future WAU</span>}>
+              <div className="grid grid-cols-2 gap-4">
+                <Card className="gap-0 p-5">
+                  <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">New users / week</span>
+                  <div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{fmtNum(nuTotal)}</div>
+                  <div className="mt-1.5"><Delta value={nuDelta} label="WoW" /></div>
+                  <div className="mt-4 space-y-2">
+                    {nuOs.map((s) => (
+                      <div key={s.os} className="flex items-center gap-2 text-sm">
+                        <OsIcon os={s.os} className="size-3.5" /><span className="w-16 shrink-0 text-xs text-muted-foreground">{s.os}</span>
+                        <div className="h-2 flex-1 rounded-full bg-muted"><div className="h-2 rounded-full" style={{ width: `${(s.value / nuMax) * 100}%`, background: OS_COLOR[s.os] }} /></div>
+                        <span className="w-14 shrink-0 text-right tabular-nums">{fmtNum(s.value)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+                <Card className="gap-0 p-5">
+                  <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Stickiness (DAU/WAU)</span>
+                  <div className="mt-1.5 flex items-baseline gap-2"><span className="text-3xl font-bold tracking-tight tabular-nums">{fmtPct(stickOverall)}</span><span className="text-xs font-medium text-muted-foreground">≈ {(stickOverall * 7).toFixed(1)} days / week</span></div>
+                  <div className="mt-4 space-y-2">
+                    {stickOs.map((s) => (
+                      <div key={s.os} className="flex items-center gap-2 text-sm">
+                        <OsIcon os={s.os} className="size-3.5" /><span className="w-16 shrink-0 text-xs text-muted-foreground">{s.os}</span>
+                        <div className="h-2 flex-1 rounded-full bg-muted"><div className="h-2 rounded-full" style={{ width: `${(s.stick / stickMax) * 100}%`, background: OS_COLOR[s.os] }} /></div>
+                        <span className="w-12 shrink-0 text-right tabular-nums">{fmtPct(s.stick)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
               </div>
-
               <Card className="mt-4 p-5">
-                <h3 className="mb-3 text-sm font-semibold">Wallet type &amp; surface <span className="font-normal text-muted-foreground">· lifetime</span></h3>
-                <div className="grid gap-6 lg:grid-cols-2">
-                  <div>
-                    <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">Signing by wallet type</p>
-                    {data.walletTypeMix.map((t) => (
-                      <div key={t.wallet_tag_label} className="flex items-center gap-3 py-1.5 text-sm">
-                        <span className="w-24 shrink-0">{t.wallet_tag_label}</span>
-                        <div className="h-2 flex-1 rounded-full bg-muted"><div className="h-2 rounded-full bg-primary" style={{ width: `${(t.signing_events / typeTotal) * 100}%` }} /></div>
-                        <span className="w-12 shrink-0 text-right tabular-nums text-muted-foreground">{fmtPct0(t.signing_events / typeTotal)}</span>
-                      </div>
+                <h3 className="mb-3 text-sm font-semibold">Retention by platform <span className="font-normal text-muted-foreground">· matured cohorts (30–60d) · D1 / D7 / D30</span></h3>
+                <Table>
+                  <TableHeader><TableRow><TableHead>Platform</TableHead><TableHead className="text-right">Cohort</TableHead><TableHead className="text-right">D1</TableHead><TableHead className="text-right">D7</TableHead><TableHead className="text-right">D30</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {retRows.map((r) => (
+                      <TableRow key={r.os}>
+                        <TableCell><span className="flex items-center gap-2"><OsIcon os={r.os} className="size-3.5" />{r.os}</span></TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground">{r.has ? fmtNum(r.cohort) : "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums">{r.has ? fmtPct(r.d1) : "—"}</TableCell>
+                        <TableCell className={cn("text-right font-medium tabular-nums", r.has && (r.d7 >= TARGET.d7 ? "text-emerald-600" : "text-amber-600"))}>{r.has ? fmtPct(r.d7) : "—"}</TableCell>
+                        <TableCell className="text-right tabular-nums">{r.has ? fmtPct(r.d30) : "—"}</TableCell>
+                      </TableRow>
                     ))}
-                    <p className="mt-2 text-xs text-muted-foreground"><strong>Keyless dominates ({fmtPct0((keyless?.signing_events ?? 0) / typeTotal)})</strong> — seed-phrase &amp; private-key are a thin minority.</p>
-                  </div>
-                  <div>
-                    <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">Accounts by surface</p>
-                    {Object.entries(surf).sort((a, b) => b[1] - a[1]).map(([s, u]) => (
-                      <div key={s} className="flex items-center gap-3 py-1.5 text-sm">
-                        <span className="w-32 shrink-0">{s}</span>
-                        <div className="h-2 flex-1 rounded-full bg-muted"><div className="h-2 rounded-full bg-primary" style={{ width: `${(u / surfTotal) * 100}%` }} /></div>
-                        <span className="w-12 shrink-0 text-right tabular-nums text-muted-foreground">{fmtPct0(u / surfTotal)}</span>
-                      </div>
+                    <TableRow className="border-t-2 font-semibold hover:bg-transparent">
+                      <TableCell>Total · 4/4</TableCell><TableCell className="text-right tabular-nums">{fmtNum(cohortSum)}</TableCell><TableCell className="text-right tabular-nums">{fmtPct(totD1)}</TableCell><TableCell className={cn("text-right tabular-nums", totD7 >= TARGET.d7 ? "text-emerald-600" : "text-amber-600")}>{fmtPct(totD7)}</TableCell><TableCell className="text-right tabular-nums">{fmtPct(totD30)}</TableCell>
+                    </TableRow>
+                    <TableRow className="hover:bg-transparent"><TableCell colSpan={5} className="pt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Competitor browsers · Google Play · Android · Apr 2026</TableCell></TableRow>
+                    {COMPETITORS.map((c) => (
+                      <TableRow key={c.name} className="text-muted-foreground hover:bg-transparent">
+                        <TableCell><span className="font-medium text-foreground/80">{c.name}</span>{c.note && <span className="ml-1.5 text-[10px]">({c.note})</span>}</TableCell>
+                        <TableCell className="text-right">—</TableCell><TableCell className="text-right tabular-nums">{fmtPct(c.d1)}</TableCell><TableCell className="text-right tabular-nums">{fmtPct(c.d7)}</TableCell><TableCell className="text-right tabular-nums">{fmtPct(c.d30)}</TableCell>
+                      </TableRow>
                     ))}
-                    <p className="mt-2 text-xs text-muted-foreground"><strong>Extension &gt; Herond Browser</strong> — the wallet reaches more accounts as a standalone extension than through the Herond browser itself. (Lifetime distinct accounts, not monthly-active.)</p>
-                  </div>
+                    <TableRow className="text-muted-foreground hover:bg-transparent"><TableCell>Industry avg (mobile apps)</TableCell><TableCell className="text-right">—</TableCell><TableCell className="text-right tabular-nums">~25%</TableCell><TableCell className="text-right tabular-nums">~11%</TableCell><TableCell className="text-right tabular-nums">~6%</TableCell></TableRow>
+                  </TableBody>
+                </Table>
+              </Card>
+              <Read>
+                <p><strong>What these are.</strong> <em>New users</em> = first-time users this week, ranked by platform. <em>Stickiness</em> = DAU/WAU (days-per-week of use). <em>Retention</em> = of a cohort, the share still active at D1/D7/D30, benchmarked against competitor browsers (Google Play, Apr 2026; Chrome is the pre-installed default so it&rsquo;s structurally higher).</p>
+                <p><strong>Insight.</strong> Acquisition is <strong>~{fmtPct0(nuOs[0] && nuTotal ? nuOs[0].value / nuTotal : 0)} {nuOs[0]?.os}</strong>. Mobile is far stickier than desktop ({stickOs.map((s) => `${s.os} ${fmtPct0(s.stick)}`).join(" · ")}). The headline problem is retention: <strong className="text-red-600">D7 ≈ {fmtPct(androidD7)}</strong> on Android — below the generic-app average (~11%) and ~5× worse than Brave ({fmtPct0(0.385)}). D1 (~{fmtPct0(retRows.find((r) => r.os === "Android")?.d1 ?? 0)}) is fine, so the leak is <strong>week-1 activation → habit</strong>, not first impression.</p>
+              </Read>
+            </Section>
+
+            {/* Downloads */}
+            <Section title="Downloads &amp; acquisition" aside={<span className="flex items-center gap-2 text-sm text-muted-foreground"><Badge variant="secondary" className="font-semibold">Always monthly</Badge>installs · all platforms</span>}>
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                <MetricCard title="Downloads / month" value={fmtNum(dlTot(dlNow))} delta={dlMom} deltaLabel="MoM" ok={dlMom >= 0} spark={data.downloads.map((d) => ({ period: d.period, value: dlTot(d) }))} grain="month" />
+                <MetricCard title="Android" value={fmtNum(dlA.cur)} delta={dlA.delta} deltaLabel="MoM" spark={dlA.series} grain="month" accent="#16c784" />
+                <MetricCard title="iOS" value={fmtNum(dlI.cur)} delta={dlI.delta} deltaLabel="MoM" spark={dlI.series} grain="month" accent="#f59e0b" />
+                <MetricCard title="Desktop" value={fmtNum(dlD.cur)} sub="Win + macOS" delta={dlD.delta} deltaLabel="MoM" spark={dlD.series} grain="month" accent="#3373f6" />
+              </div>
+              <Card className="mt-4 p-5">
+                <h3 className="mb-3 text-sm font-semibold">Monthly downloads by platform</h3>
+                <ChartContainer config={dlConfig} className="h-[260px] w-full">
+                  <BarChart data={data.downloads} margin={{ left: 4, right: 8, top: 8 }}>
+                    <CartesianGrid vertical={false} />
+                    <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} minTickGap={20} tickFormatter={(v) => monthLabel(String(v))} />
+                    <YAxis tickLine={false} axisLine={false} width={44} tickFormatter={(v) => fmtCompact(v as number)} />
+                    <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => monthLabel(String(p?.[0]?.payload?.period ?? ""))} />} />
+                    <ChartLegend content={<ChartLegendContent />} />
+                    <Bar dataKey="Android" stackId="d" fill="var(--color-Android)" /><Bar dataKey="iOS" stackId="d" fill="var(--color-iOS)" /><Bar dataKey="Desktop" stackId="d" fill="var(--color-Desktop)" radius={[4, 4, 0, 0]} />
+                  </BarChart>
+                </ChartContainer>
+              </Card>
+              <Read>
+                <p><strong>What this is.</strong> Monthly installs by platform (always monthly — acquisition is reported per calendar month). Downloads feed the &ldquo;new users&rdquo; indicator above.</p>
+                <p><strong>Insight.</strong> Acquisition is <strong>mobile-led, Android-dominant</strong> and <strong>cooling</strong> ({dlMom >= 0 ? "+" : ""}{fmtPct(dlMom)} MoM, off the Feb ~83K peak toward ~{fmtCompact(dlTot(dlNow))}/mo). The slowdown is almost entirely the Android channel; iOS &amp; desktop are tiny but steady. Acquisition cooling + weak retention is the core growth risk.</p>
+              </Read>
+            </Section>
+
+            {/* Stability */}
+            <Section title="Stability · crash-free &amp; crash rate" aside={<span className="text-sm text-muted-foreground">mobile · 30-day · from app_exception</span>}>
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {os.map((o) => {
+                  const m = o === "Android" ? { cf: data.crash.android_cf, cu: data.crash.android_crashed, ce: data.crash.android_events } : o === "iOS" ? { cf: data.crash.ios_cf, cu: data.crash.ios_crashed, ce: data.crash.ios_events } : null;
+                  return (
+                    <Card key={o} className="gap-0 p-5">
+                      <div className="flex items-center justify-between gap-2"><span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground"><OsIcon os={o} className="size-3.5" />{o}</span>{m && <StatusPill ok={m.cf >= TARGET.crashFree} />}</div>
+                      {m ? (<><div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{fmtPct(m.cf)}</div><div className={cn("mt-1.5 flex items-center gap-1.5 text-sm font-medium", m.cf >= TARGET.crashFree ? "text-emerald-600" : "text-amber-600")}>crash rate {fmtPct(1 - m.cf)}{o === worstCrashOs && crashOs.length > 1 && <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-red-600">highest</span>}</div><div className="mt-1 text-xs text-muted-foreground tabular-nums">{fmtNum(m.cu)} users · {fmtNum(m.ce)} events</div></>) : (<><div className="mt-1.5 text-2xl font-semibold text-muted-foreground">—</div><div className="mt-1.5 text-sm text-muted-foreground">desktop crash not tracked yet</div></>)}
+                    </Card>
+                  );
+                })}
+              </div>
+              {worstVer && (
+                <div className="mt-4 rounded-lg border-l-[3px] border-l-amber-500 bg-amber-500/10 px-4 py-3"><p className="text-sm"><span className="font-bold">⚠ Watch this release.</span> v{worstVer.app_version} on <strong>{worstVer.platform}</strong> is only {fmtPct(worstVer.cf)} crash-free — {fmtNum(worstVer.cu)} of {fmtNum(worstVer.au)} users crashed ({fmtNum(worstVer.ce)} events), far below the ~99% of other builds.</p></div>
+              )}
+              <Card className="mt-4 p-5">
+                <h3 className="mb-3 text-sm font-semibold">App versions <span className="font-normal text-muted-foreground">· mobile · 30-day · by crash rate</span></h3>
+                <Table>
+                  <TableHeader><TableRow><TableHead>Version</TableHead><TableHead>Platform</TableHead><TableHead className="text-right">Active users</TableHead><TableHead className="text-right">Crash-free</TableHead><TableHead className="text-right">Crash rate</TableHead></TableRow></TableHeader>
+                  <TableBody>
+                    {versionsSorted.slice(0, 8).map((v, i) => (
+                      <TableRow key={`${v.platform}-${v.app_version}`} className={cn(i === 0 && v.cf < TARGET.crashFree && "bg-amber-500/10")}>
+                        <TableCell className="font-medium">v{v.app_version}{i === 0 && v.cf < TARGET.crashFree && <span className="ml-1.5 rounded bg-red-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-red-600">worst</span>}</TableCell>
+                        <TableCell><span className="flex items-center gap-1.5 text-muted-foreground">{(v.platform === "Android" || v.platform === "iOS") && <OsIcon os={v.platform} className="size-3.5" />}{v.platform}</span></TableCell>
+                        <TableCell className="text-right tabular-nums text-muted-foreground">{fmtNum(v.au)}</TableCell>
+                        <TableCell className={cn("text-right font-medium tabular-nums", v.cf >= TARGET.crashFree ? "text-emerald-600" : "text-amber-600")}>{fmtPct(v.cf)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{fmtPct(1 - v.cf)}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </Card>
+              <Read>
+                <p><strong>What this is.</strong> Crash-free users (30-day) per platform and per app version, from the <code>app_exception</code> event. Desktop (Windows/macOS) has no crash telemetry yet (<code>tickets/DESKTOP_CRASH_TRACKING.md</code>).</p>
+                <p><strong>Insight.</strong> Android is the <strong>highest-crashing</strong> platform ({fmtPct(1 - data.crash.android_cf)}) vs iOS ({fmtPct(1 - data.crash.ios_cf)}). The cause is concentrated in <strong>v{worstVer?.app_version} on Android ({worstVer ? fmtPct(worstVer.cf) : "—"} crash-free)</strong>{iosWorst ? <> — the same version on iOS is healthy ({fmtPct(iosWorst.cf)})</> : ""}, i.e. an <strong>Android-specific regression</strong>. Roll back / hotfix that one build.</p>
+              </Read>
+            </Section>
+
+            {/* Market quality */}
+            <Section title="Market quality" aside={<span className="text-sm text-muted-foreground">top mobile markets · WAU · WoW</span>}>
+              <Card className="p-5">
+                <div className="flex flex-col">
+                  {mq.map((m, i) => (
+                    <div key={m.country} className={cn("flex items-center gap-3 py-2.5", i > 0 && "border-t")}>
+                      <span className="w-28 shrink-0 text-sm font-medium">{m.country}</span>
+                      <div className="flex-1"><div className="h-2 rounded-full bg-muted"><div className="h-2 rounded-full bg-primary" style={{ width: `${(m.value / mqMax) * 100}%` }} /></div></div>
+                      <span className="w-16 shrink-0 text-right text-sm tabular-nums">{fmtCompact(m.value)}</span>
+                      {m.delta !== null ? <span className={cn("w-16 shrink-0 text-right text-sm font-semibold tabular-nums", m.delta >= 0 ? "text-emerald-600" : "text-red-600")}>{m.delta >= 0 ? "▲" : "▼"}{fmtPct(Math.abs(m.delta))}</span> : <span className="w-16 shrink-0" />}
+                    </div>
+                  ))}
                 </div>
               </Card>
+              <Read>
+                <p><strong>What this is.</strong> Top mobile markets by WAU, with WoW change.</p>
+                <p><strong>Insight.</strong> Reach is <strong>concentrated</strong> — {mq.slice(0, 2).map((m) => m.country).join(" + ")} ≈ 40% — and every top market is <strong>flat-to-shrinking WoW</strong>. That points to a <strong>reactivation</strong> play in the core markets, not just chasing new geographies.</p>
+              </Read>
             </Section>
 
-            <Section title="Wallet — what to do next">
-              <Actions cols={[
-                { tone: "text-red-600", head: "🔴 Fix first", items: [`Activation: only ${fmtPct(txRate)} of wallets transact — drive created → first transaction`, `Recovery backup ${(lifeBackup * 100).toFixed(2)}% lifetime — push backup in onboarding`, `Creation leak ${leak.from} → ${leak.to} (−${fmtPct0(leak.drop)})`] },
-                { tone: "text-amber-600", head: "🟡 Invest in", items: [`Swap reliability (${fmtPctRaw(swapNow)} → 80%+)`, `Multi-chain depth beyond ${topChain?.chain_name}`, "Convert browser users into wallet users (penetration low single-digit %)"] },
-                { tone: "text-emerald-600", head: "🟢 Protect", items: [`Real swap volume (${fmtUsd(data.totals.swap_volume)} lifetime)`, "Keyless onboarding (lowest-friction path)", "Organic-only measurement (bots filtered)"] },
-              ]} />
-              <Card className="mt-4 border-dashed p-5">
-                <h3 className="text-sm font-semibold">Not tracked yet — needed for a real wallet dashboard</h3>
-                <p className="mt-2 text-sm text-muted-foreground">Funded-wallet rate &amp; balance/TVL · swap fee revenue &amp; take rate · scam/phishing blocks · dApp sessions · wallet-scoped platform split. Specs in <code>tickets/WALLET_METRICS_SPEC.md</code>. Until then, the wallet&rsquo;s money &amp; safety layers are blind spots.</p>
+            {/* Bottom line */}
+            <Section title="Bottom line">
+              <Card className="border-l-4 border-l-primary p-5">
+                <p className="text-sm leading-relaxed">Herond Browser <strong>acquires but doesn&rsquo;t retain</strong>: WAU {fmtNum(total)} is flat, churn outruns acquisition (net {net >= 0 ? "+" : "−"}{fmtNum(Math.abs(net))}/wk), and D7 retention (~{fmtPct0(androidD7)}) trails every competitor. Acquisition is cooling and Android-only. Two fixes dominate — <strong>week-1 activation</strong> (the retention leak) and <strong>hotfix v{worstVer?.app_version} on Android</strong> (the crash regression) — while protecting the resurrection engine ({fmtCompact(fl.resurrected)}/wk) and iOS quality. Two signals are still untrustworthy and ticketed: desktop engaged-time and desktop crashes.</p>
               </Card>
             </Section>
           </>
