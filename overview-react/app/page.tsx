@@ -500,11 +500,11 @@ export default function Page() {
             </Section>
 
             {/* Downloads & acquisition */}
-            <Section title="Downloads &amp; acquisition" aside={<span className="text-sm text-muted-foreground">monthly installs · all platforms</span>}>
+            <Section title="Downloads &amp; acquisition" aside={<span className="flex items-center gap-2 text-sm text-muted-foreground"><Badge variant="secondary" className="font-semibold">Always monthly</Badge>installs · all platforms</span>}>
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 <MetricCard
                   title="Downloads / month"
-                  info={<><p><strong>What.</strong> App-store + desktop installs per month.</p><p><strong>How.</strong> Android + iOS + desktop monthly installs. Acquisition, not engagement — unaffected by the bot spike, so April is always kept here.</p><p>{`Window: current month = ${monthLabel(dlSeries.at(-1)?.period ?? "")}, compared to ${monthLabel(dlSeries.at(-2)?.period ?? "")}.`}</p></>}
+                  info={<><p><strong>What.</strong> App-store + desktop installs per month.</p><p><strong>How.</strong> Android + iOS + desktop monthly installs. Acquisition, not engagement — unaffected by the bot spike, so April is always kept here.</p><p><strong>Always monthly</strong> — this section ignores the Week/Month period toggle: installs are reported per calendar month (store convention + weekly desktop ≈ 60/wk is too noisy).</p><p>{`Window: current month = ${monthLabel(dlSeries.at(-1)?.period ?? "")}, compared to ${monthLabel(dlSeries.at(-2)?.period ?? "")}.`}</p></>}
                   value={fmtNum(dlTotal)} delta={dlMom} deltaLabel="MoM" ok={dlMom >= 0}
                   spark={dlSeries} grain="month"
                 />
