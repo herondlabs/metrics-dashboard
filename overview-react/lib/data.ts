@@ -131,7 +131,7 @@ const SQL = {
     FROM herond_apac.mobile_crash_by_version
     WHERE active_users >= 200
     ORDER BY active_users DESC
-    LIMIT 8`,
+    LIMIT 12`,
   walletNew: `SELECT strftime(month_start, '%Y-%m') AS period, new_wallets FROM herond_us.wallet_new_monthly ORDER BY month_start`,
   walletSwap: `SELECT strftime(month_start, '%Y-%m') AS period, success_rate, initiated FROM herond_us.wallet_swap_rate_monthly ORDER BY month_start`,
   walletBackup: `SELECT strftime(month_start, '%Y-%m') AS period, backup_pct FROM herond_us.wallet_backup_monthly ORDER BY month_start`,

@@ -67,6 +67,7 @@ export default function Page() {
   const [osSel, setOsSel] = useState<Os[]>([...OS_ALL]);
   const [cleanBotSpike, setCleanBotSpike] = useState(false);
   const [trendHidden, setTrendHidden] = useState<Os[]>([]); // platforms toggled off in the WAU/MAU trend
+  const [crashSort, setCrashSort] = useState<"users" | "rate">("users");
 
   const isMonth = grain !== "week";
   const dropApril = isMonth && cleanBotSpike;
@@ -247,6 +248,15 @@ export default function Page() {
         const stickWau = view.os.reduce((s, o) => s + Number((wkLast as Record<string, number>)[o] ?? 0), 0);
         const stickOverall = stickWau ? stickDau / stickWau : 0;
         const stickMax = Math.max(...stickOs.map((x) => x.stick), 0.0001);
+        // Crash: rank tracked platforms by crash rate (highest first) + sortable version list.
+        const crashOs = (view.os
+          .map((o) => o === "Android" ? { os: o, cf: data.crash.android_cf } : o === "iOS" ? { os: o, cf: data.crash.ios_cf } : null)
+          .filter(Boolean) as { os: Os; cf: number }[])
+          .sort((a, b) => a.cf - b.cf);
+        const worstCrashOs = crashOs[0]?.os;
+        const versionsSorted = crashSort === "rate"
+          ? [...data.crashVersions].sort((a, b) => a.cf - b.cf)
+          : [...data.crashVersions].sort((a, b) => b.au - a.au);
         return (
           <>
             {/* North-star band */}
@@ -535,7 +545,10 @@ export default function Page() {
                       {m ? (
                         <>
                           <div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{fmtPct(m.cf)}</div>
-                          <div className={cn("mt-1.5 text-sm font-medium", m.cf >= TARGET.crashFree ? "text-emerald-600" : "text-amber-600")}>crash rate {fmtPct(1 - m.cf)}</div>
+                          <div className={cn("mt-1.5 flex items-center gap-1.5 text-sm font-medium", m.cf >= TARGET.crashFree ? "text-emerald-600" : "text-amber-600")}>
+                            crash rate {fmtPct(1 - m.cf)}
+                            {o === worstCrashOs && crashOs.length > 1 && <span className="rounded bg-red-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-red-600">highest</span>}
+                          </div>
                           <div className="mt-1 text-xs text-muted-foreground tabular-nums">{fmtNum(m.cu)} users · {fmtNum(m.ce)} events</div>
                         </>
                       ) : (
@@ -545,13 +558,22 @@ export default function Page() {
                   );
                 })}
               </div>
+              {crashOs.length > 0 && (
+                <p className="mt-3 text-xs text-muted-foreground">Highest crash rate: {crashOs.map((c) => `${c.os} ${fmtPct(1 - c.cf)}`).join("  ›  ")}. Windows &amp; macOS not tracked yet — see <code>DESKTOP_CRASH_TRACKING.md</code>.</p>
+              )}
               {data.crashVersion && (
                 <div className="mt-4 rounded-lg border-l-[3px] border-l-amber-500 bg-amber-500/10 px-4 py-3">
                   <p className="text-sm"><span className="font-bold">⚠ Watch this release.</span> v{data.crashVersion.app_version} is only {fmtPct(data.crashVersion.cf)} crash-free — {fmtNum(data.crashVersion.cu)} of {fmtNum(data.crashVersion.au)} users crashed ({fmtNum(data.crashVersion.ce)} events), far below the ~99% of other builds.</p>
                 </div>
               )}
               <Card className="mt-4 p-5">
-                <h3 className="mb-3 text-sm font-semibold">Recent app versions <span className="font-normal text-muted-foreground">· mobile · by active users</span></h3>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold">App versions <span className="font-normal text-muted-foreground">· mobile · 30-day</span></h3>
+                  <ToggleGroup type="single" value={crashSort} onValueChange={(v) => v && setCrashSort(v as "users" | "rate")} variant="outline" size="sm">
+                    <ToggleGroupItem value="users" className="px-3">Active users</ToggleGroupItem>
+                    <ToggleGroupItem value="rate" className="px-3">Crash rate</ToggleGroupItem>
+                  </ToggleGroup>
+                </div>
                 <Table>
                   <TableHeader>
                     <TableRow>
@@ -563,9 +585,9 @@ export default function Page() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {data.crashVersions.map((v) => (
-                      <TableRow key={v.app_version}>
-                        <TableCell className="font-medium">v{v.app_version}</TableCell>
+                    {versionsSorted.map((v, i) => (
+                      <TableRow key={v.app_version} className={cn(crashSort === "rate" && i === 0 && v.cf < TARGET.crashFree && "bg-amber-500/10")}>
+                        <TableCell className="font-medium">v{v.app_version}{crashSort === "rate" && i === 0 && v.cf < TARGET.crashFree && <span className="ml-1.5 rounded bg-red-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-red-600">worst</span>}</TableCell>
                         <TableCell className="text-right tabular-nums text-muted-foreground">{fmtNum(v.au)}</TableCell>
                         <TableCell className={cn("text-right font-medium tabular-nums", v.cf >= TARGET.crashFree ? "text-emerald-600" : "text-amber-600")}>{fmtPct(v.cf)}</TableCell>
                         <TableCell className="text-right tabular-nums">{fmtPct(1 - v.cf)}</TableCell>
@@ -574,7 +596,7 @@ export default function Page() {
                     ))}
                   </TableBody>
                 </Table>
-                <p className="mt-3 text-xs text-muted-foreground">Below the {fmtPct0(TARGET.crashFree)} target is amber. <code>app_exception</code> gives the rate &amp; version, not the stack trace — root-cause needs Crashlytics export.</p>
+                <p className="mt-3 text-xs text-muted-foreground">Below the {fmtPct0(TARGET.crashFree)} target is amber; switch to <strong>Crash rate</strong> to surface the worst release (≥200 users). Versions are mobile, cross-OS (Android + iOS share version strings). <code>app_exception</code> gives the rate &amp; version, not the stack trace — root-cause needs Crashlytics export.</p>
               </Card>
             </Section>
 
