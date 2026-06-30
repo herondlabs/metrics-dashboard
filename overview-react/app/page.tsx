@@ -199,6 +199,19 @@ export default function Page() {
             })
           : data.markets.map((m) => ({ country: m.country, value: m.wau, delta: m.wow as number | null }));
         const mqMax = mq[0]?.value ?? 1;
+        // Per-platform stickiness = avg daily active ÷ latest-week WAU, ranked; respects the platform filter.
+        const wkLast = pivotSeries(data.weekly).data.at(-1) ?? {};
+        const stickOs = view.os
+          .map((o) => {
+            const wau = Number((wkLast as Record<string, number>)[o] ?? 0);
+            const dau = Number((data.dauOs as unknown as Record<string, number>)[o] ?? 0);
+            return { os: o, stick: wau ? dau / wau : 0 };
+          })
+          .sort((a, b) => b.stick - a.stick);
+        const stickDau = view.os.reduce((s, o) => s + Number((data.dauOs as unknown as Record<string, number>)[o] ?? 0), 0);
+        const stickWau = view.os.reduce((s, o) => s + Number((wkLast as Record<string, number>)[o] ?? 0), 0);
+        const stickOverall = stickWau ? stickDau / stickWau : 0;
+        const stickMax = Math.max(...stickOs.map((x) => x.stick), 0.0001);
         return (
           <>
             {/* North-star band */}
@@ -351,11 +364,28 @@ export default function Page() {
                   value={fmtNum(nu.value)} delta={nu.delta} deltaLabel={view.deltaLabel} ok={nu.delta >= 0}
                   spark={nu.s} grain={grain}
                 />
-                <MetricCard
-                  title="Stickiness (DAU/WAU)" grain={grain}
-                  info={<><p><strong>What.</strong> Of the users active this week, how many use Herond on a typical day — depth &amp; frequency of use.</p><p><strong>How.</strong> DAU ÷ WAU, all platforms ≈ {(data.pulse.stickiness * 7).toFixed(1)} active days per week. DAU comes from the desktop + mobile scorecards.</p><p>Note: this is DAU/<strong>WAU</strong>, not the more common DAU/MAU, so it reads higher — judge it on a 35–50% = healthy scale.</p></>}
-                  value={fmtPct(data.pulse.stickiness)} sub={`≈ ${(data.pulse.stickiness * 7).toFixed(1)} days / week`} hint="depth of weekly use"
-                />
+                <Card className="gap-0 p-5">
+                  <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                    Stickiness (DAU/WAU)
+                    <InfoTip><><p><strong>What.</strong> Of weekly users, how many use Herond on a typical day — depth &amp; frequency.</p><p><strong>How.</strong> avg daily active ÷ weekly active, per platform. Overall = the selected platforms combined; the bars rank platforms so you can see the stickiest (use the Platform filter to scope).</p><p>DAU/<strong>WAU</strong> (not DAU/MAU), so it reads higher — 35–50% is healthy.</p></></InfoTip>
+                  </span>
+                  <div className="mt-1.5 flex items-baseline gap-2">
+                    <span className="text-3xl font-bold tracking-tight tabular-nums">{fmtPct(stickOverall)}</span>
+                    <span className="text-xs font-medium text-muted-foreground">≈ {(stickOverall * 7).toFixed(1)} days / week</span>
+                  </div>
+                  <div className="mt-4 space-y-2">
+                    {stickOs.map((s) => (
+                      <div key={s.os} className="flex items-center gap-2 text-sm">
+                        <OsIcon os={s.os} className="size-3.5" />
+                        <span className="w-16 shrink-0 text-xs text-muted-foreground">{s.os}</span>
+                        <div className="h-2 flex-1 rounded-full bg-muted">
+                          <div className="h-2 rounded-full" style={{ width: `${(s.stick / stickMax) * 100}%`, background: OS_COLOR[s.os] }} />
+                        </div>
+                        <span className="w-12 shrink-0 text-right tabular-nums">{fmtPct(s.stick)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
               </div>
               <Card className="mt-4 p-5">
                 <h3 className="mb-3 text-sm font-semibold">Retention by platform <span className="font-normal text-muted-foreground">· matured cohorts (30–60d) · D1 / D7 / D30</span></h3>
