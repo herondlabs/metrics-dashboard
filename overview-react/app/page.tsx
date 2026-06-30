@@ -165,8 +165,11 @@ export default function Page() {
         const habit = grain === "week" ? pick(data.whuWeekly, "whu") : pick(data.mhuMonthly, "mhu");
         const habitTitle = grain === "week" ? "Weekly Habitual Users (≥3 days)" : "Monthly Habitual Users (≥10 days)";
         const nu = grain === "week" ? pick(data.newUsersWeekly, "new_users") : pick(data.newUsersMonthly, "new_users");
-        const f = data.wauFlow;
-        const net = f.wau - f.wau_prev;
+        const flow = data.wauFlowWeekly;
+        const fl = flow.at(-1) ?? { period: "", retained: 0, churned: 0, resurrected: 0, new_active: 0 };
+        const wauNow = fl.retained + fl.new_active + fl.resurrected;
+        const wauPrev = fl.retained + fl.churned;
+        const net = wauNow - wauPrev;
         const dlSeries = data.downloads.map((d) => ({ period: d.period, value: d.Android + d.iOS + d.Desktop }));
         const dlNow = data.downloads.at(-1);
         const dlTotal = dlSeries.at(-1)?.value ?? 0;
@@ -238,24 +241,25 @@ export default function Page() {
                     <InfoTip><><p><strong>What.</strong> How this week&rsquo;s WAU breaks down by where each user came from.</p><p><strong>Identity.</strong> WAU = Retained + New + Resurrected. Net change vs last week = (New + Resurrected) − Churned.</p><p>All platforms, week over week.</p></></InfoTip>
                   </h3>
                   <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                    <span className="text-2xl font-bold tabular-nums">{fmtNum(f.wau)}</span>
+                    <span className="text-2xl font-bold tabular-nums">{fmtNum(wauNow)}</span>
                     <span className="text-sm text-muted-foreground">WAU this week</span>
                     <span className={cn("text-sm font-semibold tabular-nums", net >= 0 ? "text-emerald-600" : "text-red-600")}>{net >= 0 ? "▲" : "▼"} {fmtNum(Math.abs(net))} vs last week</span>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {[
-                      { l: "Retained", v: f.retained, c: "text-foreground", s: "", tip: "Active last week AND this week — your stable core that carried over." },
-                      { l: "New", v: f.new_active, c: "text-emerald-600", s: "+", tip: "First-ever users this week (first seen within the last 10 weeks)." },
-                      { l: "Resurrected", v: f.resurrected, c: "text-emerald-600", s: "+", tip: "Returned this week after being away ≥1 week — win-backs." },
-                      { l: "Churned", v: f.churned, c: "text-red-600", s: "−", tip: "Active last week but NOT this week — they dropped out. Shown to explain the change; not part of this week's total." },
+                      { l: "Retained", v: fl.retained, key: "retained", c: "text-foreground", s: "", spk: "#64748b", tip: "Active last week AND this week — your stable core that carried over." },
+                      { l: "New", v: fl.new_active, key: "new_active", c: "text-emerald-600", s: "+", spk: "#16c784", tip: "First-ever users this week (first seen within the last 10 weeks)." },
+                      { l: "Resurrected", v: fl.resurrected, key: "resurrected", c: "text-emerald-600", s: "+", spk: "#16c784", tip: "Returned this week after being away ≥1 week — win-backs." },
+                      { l: "Churned", v: fl.churned, key: "churned", c: "text-red-600", s: "−", spk: "#ef4444", tip: "Active last week but NOT this week — they dropped out. Shown to explain the change; not part of this week's total." },
                     ].map((x) => (
                       <div key={x.l} className="rounded-lg border p-3">
                         <div className="flex items-center gap-1 text-xs text-muted-foreground">{x.l}<InfoTip>{x.tip}</InfoTip></div>
                         <div className={cn("mt-0.5 text-lg font-bold tabular-nums", x.c)}>{x.s}{fmtNum(x.v)}</div>
+                        <Spark data={flow.map((p) => ({ period: p.period, value: (p as unknown as Record<string, number>)[x.key] }))} label={x.l} grain="week" color={x.spk} className="mt-1.5 h-8 w-full" />
                       </div>
                     ))}
                   </div>
-                  <p className="mt-3 text-xs text-muted-foreground">Churn ({fmtNum(f.churned)}) {f.churned > f.new_active + f.resurrected ? "outpaces" : "is below"} acquisition ({fmtNum(f.new_active + f.resurrected)} new + resurrected) → net {net >= 0 ? "+" : "−"}{fmtNum(Math.abs(net))}.</p>
+                  <p className="mt-3 text-xs text-muted-foreground">Churn ({fmtNum(fl.churned)}) {fl.churned > fl.new_active + fl.resurrected ? "outpaces" : "is below"} acquisition ({fmtNum(fl.new_active + fl.resurrected)} new + resurrected) → net {net >= 0 ? "+" : "−"}{fmtNum(Math.abs(net))}.</p>
                 </Card>
               )}
 

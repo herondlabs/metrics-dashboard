@@ -1,0 +1,1 @@
+[{"name":"week_start","evidenceType":"date","typeFidelity":"precise"},{"name":"retained","evidenceType":"number","typeFidelity":"precise"},{"name":"churned","evidenceType":"number","typeFidelity":"precise"},{"name":"resurrected","evidenceType":"number","typeFidelity":"precise"},{"name":"new_active","evidenceType":"number","typeFidelity":"precise"}]

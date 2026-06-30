@@ -26,12 +26,12 @@ export function InfoTip({ children }: { children: ReactNode }) {
 }
 
 // A compact line trend with a hover tooltip that shows the value for each period.
-export function Spark({ data, label, grain, fmt = fmtNum, color = "var(--primary)" }: {
-  data: SparkPoint[]; label: string; grain: string; fmt?: (n: number) => string; color?: string;
+export function Spark({ data, label, grain, fmt = fmtNum, color = "var(--primary)", className }: {
+  data: SparkPoint[]; label: string; grain: string; fmt?: (n: number) => string; color?: string; className?: string;
 }) {
   const cfg: ChartConfig = { value: { label, color } };
   return (
-    <ChartContainer config={cfg} className="mt-3 h-12 w-full">
+    <ChartContainer config={cfg} className={cn("mt-3 h-12 w-full", className)}>
       <LineChart data={data} margin={{ top: 4, bottom: 0, left: 0, right: 0 }}>
         <ChartTooltip
           cursor={false}

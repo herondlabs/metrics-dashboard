@@ -10,7 +10,7 @@ export type Pulse = {
 };
 export type WalletKpi = { wallet_mau: number; new_wallets: number };
 export type RetOs = { platform: string; d1r: number; d7r: number; d30r: number; cohort: number };
-export type WauFlow = { retained: number; churned: number; resurrected: number; new_active: number; wau: number; wau_prev: number };
+export type WauFlowPoint = { period: string; retained: number; churned: number; resurrected: number; new_active: number };
 export type Market = { country: string; wau: number; wow: number };
 export type EngagedPoint = { period: string; engaged_minutes: number };
 export type DownloadRow = { period: string; Android: number; iOS: number; Desktop: number };
@@ -48,7 +48,7 @@ export type Overview = {
   walletSwap: WalletSwapPoint[];
   walletBackup: WalletBackupPoint[];
   retOs: RetOs[];
-  wauFlow: WauFlow;
+  wauFlowWeekly: WauFlowPoint[];
   markets: Market[];
   engaged: EngagedPoint[];
   engagedMonthly: EngagedPoint[];
@@ -137,14 +137,12 @@ const SQL = {
     SELECT
       (SELECT mau FROM herond_us.wallet_active_users_monthly ORDER BY month_start DESC LIMIT 1) AS wallet_mau,
       (SELECT new_wallets FROM herond_us.wallet_new_monthly ORDER BY month_start DESC LIMIT 1) AS new_wallets`,
-  wauFlow: `
-    SELECT
-      (SELECT retained FROM herond_us.overview_wau_flow) + (SELECT retained FROM herond_apac.overview_wau_flow) AS retained,
-      (SELECT churned FROM herond_us.overview_wau_flow) + (SELECT churned FROM herond_apac.overview_wau_flow) AS churned,
-      (SELECT resurrected FROM herond_us.overview_wau_flow) + (SELECT resurrected FROM herond_apac.overview_wau_flow) AS resurrected,
-      (SELECT new_active FROM herond_us.overview_wau_flow) + (SELECT new_active FROM herond_apac.overview_wau_flow) AS new_active,
-      (SELECT wau FROM herond_us.overview_wau_flow) + (SELECT wau FROM herond_apac.overview_wau_flow) AS wau,
-      (SELECT wau_prev FROM herond_us.overview_wau_flow) + (SELECT wau_prev FROM herond_apac.overview_wau_flow) AS wau_prev`,
+  wauFlowWeekly: `
+    SELECT period, SUM(retained) AS retained, SUM(churned) AS churned, SUM(resurrected) AS resurrected, SUM(new_active) AS new_active FROM (
+      SELECT strftime(week_start, '%Y-%m-%d') AS period, retained, churned, resurrected, new_active FROM herond_us.overview_wau_flow_weekly WHERE week_start >= DATE '2026-04-20'
+      UNION ALL
+      SELECT strftime(week_start, '%Y-%m-%d') AS period, retained, churned, resurrected, new_active FROM herond_apac.overview_wau_flow_weekly WHERE week_start >= DATE '2026-04-20'
+    ) GROUP BY period ORDER BY period`,
   markets: `SELECT country, wau, wow FROM herond_apac.overview_market_quality ORDER BY wau DESC`,
   downloads: `
     SELECT period, SUM(android) AS "Android", SUM(ios) AS "iOS", SUM(desktop) AS "Desktop" FROM (
@@ -220,7 +218,7 @@ const SQL = {
 };
 
 export async function loadOverview(): Promise<Overview> {
-  const [pulse, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, crashVersions, walletKpi, retOs, wauFlow, markets, engaged, engagedMonthly, mhuMonthly, whuWeekly, marketsMonthly, newUsersWeekly, newUsersMonthly, downloads, walletNew, walletSwap, walletBackup] =
+  const [pulse, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, crashVersions, walletKpi, retOs, wauFlowWeekly, markets, engaged, engagedMonthly, mhuMonthly, whuWeekly, marketsMonthly, newUsersWeekly, newUsersMonthly, downloads, walletNew, walletSwap, walletBackup] =
     await Promise.all([
       query<Pulse>(SQL.pulse),
       query<SeriesRow>(SQL.weekly),
@@ -235,7 +233,7 @@ export async function loadOverview(): Promise<Overview> {
       query<CrashVersion>(SQL.crashVersions),
       query<WalletKpi>(SQL.walletKpi),
       query<RetOs>(SQL.retOs),
-      query<WauFlow>(SQL.wauFlow),
+      query<WauFlowPoint>(SQL.wauFlowWeekly),
       query<Market>(SQL.markets),
       query<EngagedPoint>(SQL.engaged),
       query<EngagedPoint>(SQL.engagedMonthly),
@@ -253,7 +251,7 @@ export async function loadOverview(): Promise<Overview> {
     pulse: pulse[0], weekly, monthly, geo, funnel, chain,
     retention, totals: totals[0], crash: crash[0], crashVersion: crashVersion[0] ?? null,
     crashVersions, walletKpi: walletKpi[0], retOs,
-    wauFlow: wauFlow[0], markets, engaged, downloads,
+    wauFlowWeekly, markets, engaged, downloads,
     engagedMonthly, mhuMonthly, whuWeekly, marketsMonthly, newUsersWeekly, newUsersMonthly,
     walletNew, walletSwap, walletBackup,
   };
