@@ -1,1 +1,1 @@
-[{"name":"country","evidenceType":"string","typeFidelity":"precise"},{"name":"mau","evidenceType":"number","typeFidelity":"precise"},{"name":"mom","evidenceType":"number","typeFidelity":"precise"}]
+[{"name":"country","evidenceType":"string","typeFidelity":"precise"},{"name":"mau","evidenceType":"number","typeFidelity":"precise"},{"name":"mau_prev","evidenceType":"number","typeFidelity":"precise"},{"name":"mau_base","evidenceType":"number","typeFidelity":"precise"}]

@@ -14,6 +14,31 @@ export const fmtPct0 = (n: number) => Math.round(n * 100) + "%";
 // success_rate / backup_pct come back already on a 0–100 scale.
 export const fmtPctRaw = (n: number) => n.toFixed(1) + "%";
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+// "2026-05" → "May 2026"
+export function monthLabel(ym: string): string {
+  const [y, m] = ym.split("-").map(Number);
+  if (!y || !m || m < 1 || m > 12) return ym;
+  return `${MONTHS[m - 1]} ${y}`;
+}
+
+// Monday ISO date "2026-06-15" → "Jun 15–21" (or "Jun 29 – Jul 5" across a month edge).
+export function weekRangeLabel(iso: string): string {
+  const start = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(start.getTime())) return iso;
+  const end = new Date(start);
+  end.setUTCDate(start.getUTCDate() + 6);
+  const sm = MONTHS[start.getUTCMonth()], em = MONTHS[end.getUTCMonth()];
+  const sd = start.getUTCDate(), ed = end.getUTCDate();
+  return sm === em ? `${sm} ${sd}–${ed}` : `${sm} ${sd} – ${em} ${ed}`;
+}
+
+// Format a series period key for the active grain.
+export function periodLabel(period: string, grain: string): string {
+  return grain === "week" ? weekRangeLabel(period) : monthLabel(period);
+}
+
 export function Delta({ value, label }: { value: number; label: string }) {
   const up = value >= 0;
   return (

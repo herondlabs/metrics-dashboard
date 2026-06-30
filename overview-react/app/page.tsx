@@ -2,12 +2,13 @@
 
 import { useMemo, useState } from "react";
 import {
-  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Label, Line, LineChart,
+  Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Label,
   Pie, PieChart, XAxis, YAxis,
 } from "recharts";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Toggle } from "@/components/ui/toggle";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
@@ -15,10 +16,12 @@ import {
   type ChartConfig,
 } from "@/components/ui/chart";
 import { SiAndroid, SiApple } from "@icons-pack/react-simple-icons";
+import { Bug } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { pivotSeries } from "@/lib/data";
 import { useOverview } from "@/lib/use-overview";
-import { Delta, ErrorCard, fmtCompact, fmtNum, fmtPct, fmtPct0, Kpi, Section, StatusPill } from "@/components/dash";
+import { Delta, ErrorCard, fmtCompact, fmtNum, fmtPct, fmtPct0, Kpi, monthLabel, Section, StatusPill, weekRangeLabel } from "@/components/dash";
+import { InfoTip, MetricCard, Spark } from "@/components/metric";
 
 type Grain = "week" | "month" | "all";
 const OS_ALL = ["Windows", "macOS", "Android", "iOS"] as const;
@@ -45,20 +48,24 @@ function OsIcon({ os, className }: { os: Os; className?: string }) {
 }
 
 const TARGET = { crashFree: 0.995, d7: 0.1 };
+const APRIL = "2026-04"; // desktop bot-spike month
 
 export default function Page() {
   const { data, error } = useOverview();
   const [grain, setGrain] = useState<Grain>("week");
   const [osSel, setOsSel] = useState<Os[]>([...OS_ALL]);
+  const [cleanBotSpike, setCleanBotSpike] = useState(false);
+
+  const isMonth = grain !== "week";
+  const dropApril = isMonth && cleanBotSpike;
 
   const view = useMemo(() => {
     if (!data) return null;
     const os = (osSel.length ? osSel : [...OS_ALL]).slice().sort((a, b) => OS_ALL.indexOf(a) - OS_ALL.indexOf(b));
     const rawPivot = pivotSeries(grain === "week" ? data.weekly : data.monthly);
-    // Month mode: drop the April-2026 anomaly month so deltas (vs March) and the
-    // trend are clean — the spike was desktop-only and would otherwise dominate.
-    const pivot = grain === "week" ? rawPivot
-      : { data: rawPivot.data.filter((p) => p.period !== "2026-04"), platforms: rawPivot.platforms };
+    const pivot = dropApril
+      ? { data: rawPivot.data.filter((p) => p.period !== APRIL), platforms: rawPivot.platforms }
+      : rawPivot;
     const cfg: ChartConfig = {};
     for (const k of os) cfg[k] = { label: k, color: OS_COLOR[k] };
     const complete = pivot.data.filter((p) => os.every((k) => typeof p[k] === "number"));
@@ -67,7 +74,8 @@ export default function Page() {
     const perOs = os.map((k) => {
       const value = Number((last as Record<string, number>)[k] ?? 0);
       const prevVal = Number((prev as Record<string, number> | undefined)?.[k] ?? 0);
-      return { os: k, value, prevVal, wow: prevVal ? value / prevVal - 1 : 0, fill: `var(--color-${k})` };
+      const series = pivot.data.map((p) => ({ period: p.period as string, value: Number(p[k]) || 0 }));
+      return { os: k, value, prevVal, wow: prevVal ? value / prevVal - 1 : 0, fill: `var(--color-${k})`, hex: OS_COLOR[k], series };
     });
     const total = perOs.reduce((s, d) => s + d.value, 0);
     const prevTotal = perOs.reduce((s, d) => s + d.prevVal, 0);
@@ -76,14 +84,19 @@ export default function Page() {
       for (const k of os) o[k] = (p[k] as number) ?? 0;
       return o;
     });
-    const totalSeries = trendData.map((p) => ({ period: p.period as string, total: os.reduce((s, k) => s + (Number(p[k]) || 0), 0) }));
+    const totalSeries = trendData.map((p) => ({ period: p.period as string, value: os.reduce((s, k) => s + (Number(p[k]) || 0), 0) }));
     return {
       os, cfg, perOs, total, totalDelta: prevTotal ? total / prevTotal - 1 : 0, trendData, totalSeries,
+      curPeriod: (complete.at(-1)?.period as string) ?? "", prevPeriod: (complete.at(-2)?.period as string) ?? "",
       metric: grain === "week" ? "WAU" : "MAU", deltaLabel: grain === "week" ? "WoW" : "MoM",
     };
-  }, [data, grain, osSel]);
+  }, [data, grain, osSel, dropApril]);
 
   if (error) return <ErrorCard error={error} />;
+
+  const rangeText = !view ? "" : isMonth
+    ? `${monthLabel(view.curPeriod)} vs ${monthLabel(view.prevPeriod)}`
+    : `${weekRangeLabel(view.curPeriod)} vs ${weekRangeLabel(view.prevPeriod)}`;
 
   return (
     <main className="mx-auto max-w-[1180px] px-6 pb-24">
@@ -115,32 +128,49 @@ export default function Page() {
               <ToggleGroupItem value="all" className="px-3">12 mo</ToggleGroupItem>
             </ToggleGroup>
           </div>
+          {isMonth && (
+            <div className="flex items-center gap-3">
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Data</span>
+              <Toggle pressed={cleanBotSpike} onPressedChange={setCleanBotSpike} variant="outline" size="sm" className="gap-1.5 px-3 data-[state=on]:border-amber-500 data-[state=on]:bg-amber-500/15 data-[state=on]:text-amber-700">
+                <Bug className="size-3.5" /> Clean bot spike
+              </Toggle>
+            </div>
+          )}
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">Switching to Month re-scopes active users, engaged attention, habitual users, new users, markets &amp; the trend to monthly. MoM deltas compare the last complete month against the prior clean month — the April-2026 bot-spike month is skipped so the change isn&apos;t distorted. Retention cohorts, crash (30-day) and downloads are window-based.</p>
+        <p className="mt-3 max-w-[88ch] text-xs leading-relaxed text-muted-foreground">
+          {isMonth ? (
+            <>Monthly view — the <strong>current month</strong> is the last <em>complete</em> calendar month (not a rolling 30 days). {dropApril ? <>April-2026 (desktop bot-spike) is <strong>removed</strong>, so MoM compares the last two clean months.</> : <>April-2026 is <strong>kept</strong>; toggle <strong>Clean bot spike</strong> to drop that anomaly month.</>}</>
+          ) : (
+            <>Weekly view — the <strong>current week</strong> is the last complete ISO week (Mon–Sun); the Mar–Apr bot-spike weeks are already excluded.</>
+          )}
+          {view && <> Comparison: <strong className="text-foreground">{rangeText}</strong>.</>}
+        </p>
       </header>
 
       {!data || !view ? (
         <div className="mt-8 grid gap-4 lg:grid-cols-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-xl" />)}</div>
       ) : (() => {
-        const isMonth = grain !== "week";
-        // Month mode: April-2026 is excluded from comparisons (desktop bot anomaly),
-        // so the MoM deltas below are vs the prior clean month (≈ March).
-        const eng = isMonth ? data.engagedMonthly.filter((p) => p.period !== "2026-04") : data.engaged;
-        const engNow = eng.at(-1)?.engaged_minutes ?? 0;
-        const engPrev = eng.at(-2)?.engaged_minutes ?? 0;
-        const engWow = engPrev ? engNow / engPrev - 1 : 0;
-        const habitValue = isMonth ? data.mhu.mhu : data.pulse.total_whu;
-        const habitDelta = isMonth ? (data.mhu.mhu_base ? data.mhu.mhu / data.mhu.mhu_base - 1 : 0) : data.pulse.whu_wow;
-        const habitTitle = isMonth ? "Monthly Habitual Users (≥10 days)" : "Weekly Habitual Users (≥3 days)";
-        const newUsersValue = isMonth ? data.newUsersMonthly.new_cur : data.newUsers.new_cur;
-        const newUsersDelta = isMonth ? (data.newUsersMonthly.new_base ? data.newUsersMonthly.new_cur / data.newUsersMonthly.new_base - 1 : 0) : data.newUsers.new_wow;
-        const periodLabel = isMonth ? "MoM" : "WoW";
+        const winLine = (curP: string, prevP: string) => isMonth
+          ? `Window: current month = ${monthLabel(curP)}, compared to ${monthLabel(prevP)}.`
+          : `Window: current week = ${weekRangeLabel(curP)}, compared to ${weekRangeLabel(prevP)}.`;
+        // Pick last / prior point from a series, honouring the clean-bot-spike toggle.
+        const pick = (pts: { period: string }[], key: string) => {
+          const s = (dropApril ? pts.filter((p) => p.period !== APRIL) : pts)
+            .map((p) => ({ period: p.period, value: Number((p as unknown as Record<string, number>)[key]) || 0 }));
+          const value = s.at(-1)?.value ?? 0;
+          const prev = s.at(-2)?.value ?? 0;
+          return { s, value, delta: prev ? value / prev - 1 : 0, cur: s.at(-1)?.period ?? "", prevP: s.at(-2)?.period ?? "" };
+        };
+        const eng = pick(grain === "week" ? data.engaged : data.engagedMonthly, "engaged_minutes");
+        const habit = grain === "week" ? pick(data.whuWeekly, "whu") : pick(data.mhuMonthly, "mhu");
+        const habitTitle = grain === "week" ? "Weekly Habitual Users (≥3 days)" : "Monthly Habitual Users (≥10 days)";
+        const nu = grain === "week" ? pick(data.newUsersWeekly, "new_users") : pick(data.newUsersMonthly, "new_users");
         const f = data.wauFlow;
         const net = f.wau - f.wau_prev;
-        const dlSum = (r?: { Android: number; iOS: number; Desktop: number }) => (r ? r.Android + r.iOS + r.Desktop : 0);
+        const dlSeries = data.downloads.map((d) => ({ period: d.period, value: d.Android + d.iOS + d.Desktop }));
         const dlNow = data.downloads.at(-1);
-        const dlTotal = dlSum(dlNow);
-        const dlPrev = dlSum(data.downloads.at(-2));
+        const dlTotal = dlSeries.at(-1)?.value ?? 0;
+        const dlPrev = dlSeries.at(-2)?.value ?? 0;
         const dlMom = dlPrev ? dlTotal / dlPrev - 1 : 0;
         const dlConfig: ChartConfig = {
           Android: { label: "Android", color: "#16c784" },
@@ -159,41 +189,35 @@ export default function Page() {
         const totD7 = cohortSum ? retSel.reduce((s, r) => s + r.d7r, 0) / cohortSum : 0;
         const totD30 = cohortSum ? retSel.reduce((s, r) => s + r.d30r, 0) / cohortSum : 0;
         const mq = isMonth
-          ? data.marketsMonthly.map((m) => ({ country: m.country, value: m.mau, wow: m.mom as number | null }))
-          : data.markets.map((m) => ({ country: m.country, value: m.wau, wow: m.wow as number | null }));
+          ? data.marketsMonthly.map((m) => {
+              const base = cleanBotSpike ? m.mau_base : m.mau_prev;
+              return { country: m.country, value: m.mau, delta: base ? m.mau / base - 1 : null };
+            })
+          : data.markets.map((m) => ({ country: m.country, value: m.wau, delta: m.wow as number | null }));
         const mqMax = mq[0]?.value ?? 1;
         return (
           <>
             {/* North-star band */}
             <Section title="North-star" aside={<span className="text-sm text-muted-foreground">the numbers the whole team moves</span>}>
               <div className="grid gap-4 lg:grid-cols-3">
-                <Card className="gap-0 p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{isMonth ? "Monthly" : "Weekly"} Engaged Attention</span>
-                    <StatusPill ok={engWow >= 0} />
-                  </div>
-                  <div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{fmtCompact(engNow / 60)} h</div>
-                  <div className="mt-1.5"><Delta value={engWow} label={`${periodLabel} · all platforms`} /></div>
-                  <ChartContainer config={{ engaged_minutes: { label: "Engaged min", color: "var(--primary)" } }} className="mt-2 h-12 w-full">
-                    <LineChart data={eng} margin={{ top: 2, bottom: 2, left: 0, right: 0 }}>
-                      <Line type="monotone" dataKey="engaged_minutes" stroke="var(--color-engaged_minutes)" strokeWidth={2} dot={false} />
-                    </LineChart>
-                  </ChartContainer>
-                </Card>
-                <Card className="gap-0 p-5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Total {view.metric}</span>
-                    <StatusPill ok={view.totalDelta >= 0} />
-                  </div>
-                  <div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{fmtNum(view.total)}</div>
-                  <div className="mt-1.5"><Delta value={view.totalDelta} label={periodLabel} /></div>
-                  <ChartContainer config={{ total: { label: view.metric, color: "var(--primary)" } }} className="mt-2 h-12 w-full">
-                    <LineChart data={view.totalSeries} margin={{ top: 2, bottom: 2, left: 0, right: 0 }}>
-                      <Line type="monotone" dataKey="total" stroke="var(--color-total)" strokeWidth={2} dot={false} />
-                    </LineChart>
-                  </ChartContainer>
-                </Card>
-                <Kpi title={habitTitle} value={fmtNum(habitValue)} delta={habitDelta} deltaLabel={periodLabel} ok={habitDelta >= 0} />
+                <MetricCard
+                  title={`${isMonth ? "Monthly" : "Weekly"} Engaged Attention`}
+                  info={<><p><strong>What.</strong> Total time users actively engaged with the browser, all platforms.</p><p><strong>How.</strong> Sums measured <code>engagement_time_msec</code> (desktop + mobile) — a real signal, not the estimated desktop session count.</p><p>{winLine(eng.cur, eng.prevP)}</p></>}
+                  value={`${fmtCompact(eng.value / 60)} h`} delta={eng.delta} deltaLabel={`${view.deltaLabel} · all platforms`} ok={eng.delta >= 0}
+                  spark={eng.s} grain={grain} sparkFmt={(n) => `${fmtCompact(n / 60)} h`}
+                />
+                <MetricCard
+                  title={`Total ${view.metric}`}
+                  info={<><p><strong>What.</strong> Distinct active users across the selected platforms — {view.metric} ({isMonth ? "Monthly" : "Weekly"} Active Users).</p><p><strong>How.</strong> De-duplicated per identity; the Platform filter scopes it.</p><p>{winLine(view.curPeriod, view.prevPeriod)}</p></>}
+                  value={fmtNum(view.total)} delta={view.totalDelta} deltaLabel={view.deltaLabel} ok={view.totalDelta >= 0}
+                  spark={view.totalSeries} grain={grain}
+                />
+                <MetricCard
+                  title={habitTitle}
+                  info={<><p><strong>What.</strong> Loyal users — your stickiest base.</p><p><strong>How.</strong> {grain === "week" ? "Distinct users with ≥3 active days inside the 7-day week." : "Distinct users with ≥10 active days inside the calendar month."}</p><p>{winLine(habit.cur, habit.prevP)}</p></>}
+                  value={fmtNum(habit.value)} delta={habit.delta} deltaLabel={view.deltaLabel} ok={habit.delta >= 0}
+                  spark={habit.s} grain={grain}
+                />
               </div>
             </Section>
 
@@ -203,9 +227,9 @@ export default function Page() {
                 <Card className="p-5">
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <span className="text-2xl font-bold tabular-nums">{fmtNum(view.total)}</span>
-                    <span className="text-sm text-muted-foreground">{view.metric} this month</span>
+                    <span className="text-sm text-muted-foreground">{view.metric} · {monthLabel(view.curPeriod)}</span>
                   </div>
-                  <p className="mt-3 text-sm text-muted-foreground">The per-user flow (new / resurrected / churned) is a <strong>weekly</strong> diagnostic — a monthly comparison is distorted because the prior month is the April-2026 bot-spike anomaly. Switch to <strong>Week</strong> for the decomposition; the monthly trend is below.</p>
+                  <p className="mt-3 text-sm text-muted-foreground">The per-user flow (new / resurrected / churned) is a <strong>weekly</strong> diagnostic — switch to <strong>Week</strong> for the decomposition; the monthly trend is below.{!cleanBotSpike && <> Heads-up: with April kept, MoM is measured against the bot-spike month — toggle <strong>Clean bot spike</strong> for a clean comparison.</>}</p>
                 </Card>
               ) : (
                 <Card className="p-5">
@@ -236,16 +260,16 @@ export default function Page() {
                 <ChartContainer config={view.cfg} className="h-[280px] w-full">
                   <AreaChart data={view.trendData} margin={{ left: 4, right: 8, top: 8 }}>
                     <CartesianGrid vertical={false} />
-                    <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} />
+                    <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} tickFormatter={(v) => isMonth ? monthLabel(String(v)) : String(v)} />
                     <YAxis tickLine={false} axisLine={false} width={44} tickFormatter={(v) => fmtCompact(v as number)} />
-                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => { const k = String(p?.[0]?.payload?.period ?? ""); return isMonth ? monthLabel(k) : weekRangeLabel(k); }} />} />
                     <ChartLegend content={<ChartLegendContent />} />
                     {view.os.map((p) => (
                       <Area key={p} type="monotone" dataKey={p} stackId="1" stroke={`var(--color-${p})`} fill={`var(--color-${p})`} fillOpacity={0.25} strokeWidth={2} />
                     ))}
                   </AreaChart>
                 </ChartContainer>
-                <p className="mt-2 text-xs text-muted-foreground">{grain === "week" ? "Recent weeks; the Mar–Apr 2026 bot-spike weeks are excluded." : "Monthly; the April-2026 anomaly month is excluded so the trend & MoM stay clean."}</p>
+                <p className="mt-2 text-xs text-muted-foreground">{grain === "week" ? "Recent complete weeks; the Mar–Apr 2026 bot-spike weeks are excluded." : dropApril ? "Monthly; the April-2026 anomaly month is removed." : "Monthly; April-2026 (desktop bot spike) is included — toggle Clean bot spike to drop it."}</p>
               </Card>
             </Section>
 
@@ -273,12 +297,13 @@ export default function Page() {
                   {view.perOs.map((d) => (
                     <Card key={d.os} className="gap-0 p-5">
                       <div className="flex items-center gap-2">
-                        <span className="grid size-6 place-items-center rounded-md" style={{ background: `${d.fill}1f`, color: d.fill }}><OsIcon os={d.os} /></span>
+                        <span className="grid size-6 place-items-center rounded-md" style={{ background: `${d.hex}1f`, color: d.hex }}><OsIcon os={d.os} /></span>
                         <span className="text-sm font-semibold">{d.os}</span>
                         <span className="ml-auto text-xs text-muted-foreground tabular-nums">{((d.value / view.total) * 100).toFixed(1)}%</span>
                       </div>
                       <div className="mt-2 text-2xl font-bold tracking-tight tabular-nums">{fmtNum(d.value)}</div>
                       <div className="mt-1"><Delta value={d.wow} label={view.deltaLabel} /></div>
+                      <Spark data={d.series} label={d.os} grain={grain} color={d.hex} />
                     </Card>
                   ))}
                 </div>
@@ -286,9 +311,14 @@ export default function Page() {
             </Section>
 
             {/* Leading indicators */}
-            <Section title="Leading indicators" aside={<span className="text-sm text-muted-foreground">predict future WAU</span>}>
+            <Section title="Leading indicators" aside={<span className="text-sm text-muted-foreground">predict future {view.metric}</span>}>
               <div className="grid grid-cols-2 gap-4">
-                <Kpi title={isMonth ? "New users / month" : "New users / week"} value={fmtNum(newUsersValue)} delta={newUsersDelta} deltaLabel={periodLabel} ok={newUsersDelta >= 0} />
+                <MetricCard
+                  title={isMonth ? "New users / month" : "New users / week"}
+                  info={<><p><strong>What.</strong> First-time users acquired in the period — the top of the funnel.</p><p><strong>How.</strong> Sum of new desktop + mobile users from daily metrics.</p><p>{winLine(nu.cur, nu.prevP)}</p></>}
+                  value={fmtNum(nu.value)} delta={nu.delta} deltaLabel={view.deltaLabel} ok={nu.delta >= 0}
+                  spark={nu.s} grain={grain}
+                />
                 <Kpi title="Stickiness (DAU/WAU)" value={fmtPct(data.pulse.stickiness)} hint="depth of weekly use" />
               </div>
               <Card className="mt-4 p-5">
@@ -336,7 +366,12 @@ export default function Page() {
             {/* Downloads & acquisition */}
             <Section title="Downloads &amp; acquisition" aside={<span className="text-sm text-muted-foreground">monthly installs · all platforms</span>}>
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                <Kpi title="Downloads / month" value={fmtNum(dlTotal)} delta={dlMom} deltaLabel="MoM" ok={dlMom >= 0} />
+                <MetricCard
+                  title="Downloads / month"
+                  info={<><p><strong>What.</strong> App-store + desktop installs per month.</p><p><strong>How.</strong> Android + iOS + desktop monthly installs. Acquisition, not engagement — unaffected by the bot spike, so April is always kept here.</p><p>{`Window: current month = ${monthLabel(dlSeries.at(-1)?.period ?? "")}, compared to ${monthLabel(dlSeries.at(-2)?.period ?? "")}.`}</p></>}
+                  value={fmtNum(dlTotal)} delta={dlMom} deltaLabel="MoM" ok={dlMom >= 0}
+                  spark={dlSeries} grain="month"
+                />
                 <Kpi title="Android" value={fmtNum(dlNow?.Android ?? 0)} hint="latest month" />
                 <Kpi title="iOS" value={fmtNum(dlNow?.iOS ?? 0)} hint="latest month" />
                 <Kpi title="Desktop" value={fmtNum(dlNow?.Desktop ?? 0)} hint="Win + macOS" />
@@ -346,9 +381,9 @@ export default function Page() {
                 <ChartContainer config={dlConfig} className="h-[260px] w-full">
                   <BarChart data={data.downloads} margin={{ left: 4, right: 8, top: 8 }}>
                     <CartesianGrid vertical={false} />
-                    <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} minTickGap={20} />
+                    <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} minTickGap={20} tickFormatter={(v) => monthLabel(String(v))} />
                     <YAxis tickLine={false} axisLine={false} width={44} tickFormatter={(v) => fmtCompact(v as number)} />
-                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => monthLabel(String(p?.[0]?.payload?.period ?? ""))} />} />
                     <ChartLegend content={<ChartLegendContent />} />
                     <Bar dataKey="Android" stackId="d" fill="var(--color-Android)" radius={[0, 0, 0, 0]} />
                     <Bar dataKey="iOS" stackId="d" fill="var(--color-iOS)" radius={[0, 0, 0, 0]} />
@@ -430,13 +465,15 @@ export default function Page() {
                         </div>
                       </div>
                       <span className="w-16 shrink-0 text-right text-sm tabular-nums">{fmtCompact(m.value)}</span>
-                      {m.wow !== null
-                        ? <span className={cn("w-16 shrink-0 text-right text-sm font-semibold tabular-nums", m.wow >= 0 ? "text-emerald-600" : "text-red-600")}>{m.wow >= 0 ? "▲" : "▼"}{fmtPct(Math.abs(m.wow))}</span>
+                      {m.delta !== null
+                        ? <span className={cn("w-16 shrink-0 text-right text-sm font-semibold tabular-nums", m.delta >= 0 ? "text-emerald-600" : "text-red-600")}>{m.delta >= 0 ? "▲" : "▼"}{fmtPct(Math.abs(m.delta))}</span>
                         : <span className="w-16 shrink-0" />}
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 text-xs text-muted-foreground">{isMonth ? "Monthly active users by market, MoM vs the prior clean month (April excluded). Reach is concentrated — Indonesia + India ≈ 40%." : "Every top market is flat-to-shrinking WoW — reach is concentrated (Indonesia + India ≈ 40%) but not growing; a reactivation lever, not just acquisition."}</p>
+                <p className="mt-3 text-xs text-muted-foreground">{isMonth
+                  ? `Monthly active users by market, MoM ${cleanBotSpike ? "vs the prior clean month (April removed)" : "vs the previous month (April kept)"}. Reach is concentrated — Indonesia + India ≈ 40%.`
+                  : "Every top market is flat-to-shrinking WoW — reach is concentrated (Indonesia + India ≈ 40%) but not growing; a reactivation lever, not just acquisition."}</p>
               </Card>
             </Section>
 
@@ -459,10 +496,10 @@ export default function Page() {
             {/* Methodology */}
             <Section title="Methodology & data quality">
               <ul className="space-y-1.5 text-sm text-muted-foreground">
-                <li><strong className="text-foreground">North-star</strong> — Weekly Engaged Attention sums <code>engagement_time_msec</code> across all platforms (desktop + mobile) — a real measured signal (not the estimated desktop session count). A full company NSM additionally needs ad-revenue events to express it in $.</li>
+                <li><strong className="text-foreground">Periods</strong> — Week = last complete ISO week (Mon–Sun), WoW vs the week before. Month = last complete calendar month (e.g. {view.curPeriod && monthLabel(view.curPeriod)}), <em>not</em> a rolling 30 days; MoM vs the prior month. Hover any metric&rsquo;s <span className="font-medium">(i)</span> for its exact window.</li>
+                <li><strong className="text-foreground">North-star</strong> — Engaged Attention sums <code>engagement_time_msec</code> across all platforms — a real measured signal (not the estimated desktop session count). A full company NSM additionally needs ad-revenue events to express it in $.</li>
                 <li><strong className="text-foreground">WAU flow</strong> — new = first-seen in 10 weeks; resurrected = returned after ≥1 week away; computed per-user across consecutive weeks. All platforms, WoW.</li>
-                <li><strong className="text-foreground">Consistent metric</strong> — active users = WAU (Week) / MAU (Month, 12-mo); deltas WoW / MoM. Platform filter scopes the trend &amp; platform mix.</li>
-                <li><strong className="text-foreground">Crash-free</strong> — Android/iOS from <code>app_exception</code>; desktop untracked. The April-2026 desktop bot spike is excluded from both the weekly views and the monthly trend/MoM comparisons.</li>
+                <li><strong className="text-foreground">Bot spike</strong> — April-2026 was a desktop-only bot spike. Weekly views already exclude the spike weeks; in monthly views April is <strong>kept by default</strong> and removed by the <strong>Clean bot spike</strong> toggle (which then compares against the prior clean month).</li>
                 <li><strong className="text-foreground">Browser scope</strong> — this tab is the Herond Browser product; the in-browser Wallet feature has its own tab. Organic only; queried client-side from parquet via DuckDB-WASM.</li>
               </ul>
             </Section>

@@ -1,1 +1,1 @@
-[{"name":"mhu","evidenceType":"number","typeFidelity":"precise"},{"name":"mhu_base","evidenceType":"number","typeFidelity":"precise"}]
+[{"name":"month","evidenceType":"date","typeFidelity":"precise"},{"name":"mhu","evidenceType":"number","typeFidelity":"precise"}]

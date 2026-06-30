@@ -24,6 +24,7 @@ const TABLES: { schema: string; name: string }[] = [
   { schema: "herond_us", name: "overview_engaged_attention" },
   { schema: "herond_us", name: "overview_engaged_attention_monthly" },
   { schema: "herond_us", name: "overview_mhu" },
+  { schema: "herond_us", name: "overview_whu_weekly" },
   { schema: "herond_us", name: "desktop_downloads_monthly" },
   { schema: "herond_us", name: "desktop_downloads_total" },
   { schema: "herond_apac", name: "mobile_scorecards_wow" },
@@ -42,6 +43,7 @@ const TABLES: { schema: string; name: string }[] = [
   { schema: "herond_apac", name: "overview_engaged_attention" },
   { schema: "herond_apac", name: "overview_engaged_attention_monthly" },
   { schema: "herond_apac", name: "overview_mhu" },
+  { schema: "herond_apac", name: "overview_whu_weekly" },
 ];
 
 let ready: Promise<duckdb.AsyncDuckDB> | null = null;

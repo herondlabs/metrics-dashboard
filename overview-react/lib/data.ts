@@ -8,15 +8,19 @@ export type Pulse = {
   mobile_wow: number; desktop_wow: number; mobile_mau: number; desktop_mau: number;
   mobile_mau_mom: number; data_as_of: string;
 };
-export type NewUsers = { new_cur: number; new_prev: number; new_wow: number };
 export type WalletKpi = { wallet_mau: number; new_wallets: number };
 export type RetOs = { platform: string; d1r: number; d7r: number; d30r: number; cohort: number };
 export type WauFlow = { retained: number; churned: number; resurrected: number; new_active: number; wau: number; wau_prev: number };
 export type Market = { country: string; wau: number; wow: number };
 export type EngagedPoint = { period: string; engaged_minutes: number };
 export type DownloadRow = { period: string; Android: number; iOS: number; Desktop: number };
-export type MonthlyMarket = { country: string; mau: number; mom: number };
+// Top-market MAU for the last complete month + the two prior months, so the page
+// can compare against the adjacent month (dirty) or the prior clean month (clean).
+export type MonthlyMarket = { country: string; mau: number; mau_prev: number; mau_base: number };
 export type SeriesRow = { period: string; platform: string; active_users: number };
+export type MhuPoint = { period: string; mhu: number };
+export type WhuPoint = { period: string; whu: number };
+export type NewUsersPoint = { period: string; new_users: number };
 export type Totals = { swap_volume: number; wallets: number; markets: number };
 export type Crash = {
   android_cf: number; android_crashed: number; android_active: number; android_events: number;
@@ -29,7 +33,6 @@ export type WalletBackupPoint = { period: string; backup_pct: number };
 
 export type Overview = {
   pulse: Pulse;
-  newUsers: NewUsers;
   weekly: SeriesRow[];
   monthly: SeriesRow[];
   geo: { country: string; users: number; pct_share: number }[];
@@ -49,9 +52,11 @@ export type Overview = {
   markets: Market[];
   engaged: EngagedPoint[];
   engagedMonthly: EngagedPoint[];
-  mhu: { mhu: number; mhu_base: number };
+  mhuMonthly: MhuPoint[];
+  whuWeekly: WhuPoint[];
   marketsMonthly: MonthlyMarket[];
-  newUsersMonthly: { new_cur: number; new_base: number };
+  newUsersWeekly: NewUsersPoint[];
+  newUsersMonthly: NewUsersPoint[];
   downloads: DownloadRow[];
 };
 
@@ -75,18 +80,6 @@ const SQL = {
       (m.mau * 1.0 / NULLIF(m.mau_prev_month, 0)) - 1 AS mobile_mau_mom,
       d.data_as_of AS data_as_of
     FROM d, m, wu, wm`,
-  newUsers: `
-    WITH dd AS (
-      SELECT date, (new_users_windows + new_users_macos) AS n FROM herond_us.desktop_daily_metrics
-      UNION ALL
-      SELECT date, (new_users_android + new_users_ios) AS n FROM herond_apac.mobile_daily_metrics
-    ), mx AS (SELECT MAX(date) AS last_date FROM dd)
-    SELECT
-      SUM(CASE WHEN date > last_date - INTERVAL 7 DAY THEN n ELSE 0 END) AS new_cur,
-      SUM(CASE WHEN date > last_date - INTERVAL 14 DAY AND date <= last_date - INTERVAL 7 DAY THEN n ELSE 0 END) AS new_prev,
-      (SUM(CASE WHEN date > last_date - INTERVAL 7 DAY THEN n ELSE 0 END) * 1.0
-        / NULLIF(SUM(CASE WHEN date > last_date - INTERVAL 14 DAY AND date <= last_date - INTERVAL 7 DAY THEN n ELSE 0 END), 0)) - 1 AS new_wow
-    FROM dd, mx`,
   weekly: `
     SELECT strftime(week_start, '%Y-%m-%d') AS period, os AS platform, active_users
     FROM (
@@ -173,20 +166,45 @@ const SQL = {
       UNION ALL
       SELECT strftime(month, '%Y-%m') AS period, engaged_minutes FROM herond_us.overview_engaged_attention_monthly
     ) GROUP BY period ORDER BY period`,
-  mhu: `
-    SELECT (SELECT mhu FROM herond_us.overview_mhu) + (SELECT mhu FROM herond_apac.overview_mhu) AS mhu,
-           (SELECT mhu_base FROM herond_us.overview_mhu) + (SELECT mhu_base FROM herond_apac.overview_mhu) AS mhu_base`,
-  marketsMonthly: `SELECT country, mau, mom FROM herond_apac.overview_market_quality_monthly ORDER BY mau DESC`,
+  // Monthly Habitual Users series (us + apac), last ~12 complete months incl. April.
+  mhuMonthly: `
+    SELECT period, SUM(mhu) AS mhu FROM (
+      SELECT strftime(month, '%Y-%m') AS period, mhu FROM herond_us.overview_mhu
+      UNION ALL
+      SELECT strftime(month, '%Y-%m') AS period, mhu FROM herond_apac.overview_mhu
+    ) GROUP BY period ORDER BY period`,
+  // Weekly Habitual Users series (us + apac); pre-spike weeks dropped to match the
+  // active-weekly window (data starts 2026-04-20).
+  whuWeekly: `
+    SELECT period, SUM(whu) AS whu FROM (
+      SELECT strftime(week_start, '%Y-%m-%d') AS period, whu FROM herond_us.overview_whu_weekly WHERE week_start >= DATE '2026-04-20'
+      UNION ALL
+      SELECT strftime(week_start, '%Y-%m-%d') AS period, whu FROM herond_apac.overview_whu_weekly WHERE week_start >= DATE '2026-04-20'
+    ) GROUP BY period ORDER BY period`,
+  marketsMonthly: `SELECT country, mau, mau_prev, mau_base FROM herond_apac.overview_market_quality_monthly ORDER BY mau DESC`,
+  // New users / week series, summed across desktop + mobile daily metrics. Pre-spike
+  // weeks dropped and the current partial week excluded.
+  newUsersWeekly: `
+    WITH dd AS (
+      SELECT date, (new_users_windows + new_users_macos) AS n FROM herond_us.desktop_daily_metrics
+      UNION ALL
+      SELECT date, (new_users_android + new_users_ios) AS n FROM herond_apac.mobile_daily_metrics
+    )
+    SELECT strftime(date_trunc('week', date), '%Y-%m-%d') AS period, SUM(n) AS new_users
+    FROM dd
+    WHERE date >= DATE '2026-04-20' AND date < date_trunc('week', current_date)
+    GROUP BY 1 ORDER BY 1`,
+  // New users / month series; the current partial month excluded, April kept.
   newUsersMonthly: `
     WITH dd AS (
       SELECT date, (new_users_windows + new_users_macos) AS n FROM herond_us.desktop_daily_metrics
       UNION ALL
       SELECT date, (new_users_android + new_users_ios) AS n FROM herond_apac.mobile_daily_metrics
     )
-    SELECT
-      SUM(CASE WHEN date >= date_trunc('month', current_date) - INTERVAL 1 MONTH AND date < date_trunc('month', current_date) THEN n ELSE 0 END) AS new_cur,
-      SUM(CASE WHEN date >= date_trunc('month', current_date) - INTERVAL 3 MONTH AND date < date_trunc('month', current_date) - INTERVAL 2 MONTH THEN n ELSE 0 END) AS new_base
-    FROM dd`,
+    SELECT strftime(date_trunc('month', date), '%Y-%m') AS period, SUM(n) AS new_users
+    FROM dd
+    WHERE date < date_trunc('month', current_date)
+    GROUP BY 1 ORDER BY 1`,
   // D1/D7/D30 per OS from fully-matured cohorts (30–60 days old). Returns retained
   // sums + cohort so the page can show each OS and an exact size-weighted Total.
   retOs: `
@@ -202,10 +220,9 @@ const SQL = {
 };
 
 export async function loadOverview(): Promise<Overview> {
-  const [pulse, newUsers, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, crashVersions, walletKpi, retOs, wauFlow, markets, engaged, engagedMonthly, mhu, marketsMonthly, newUsersMonthly, downloads, walletNew, walletSwap, walletBackup] =
+  const [pulse, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, crashVersions, walletKpi, retOs, wauFlow, markets, engaged, engagedMonthly, mhuMonthly, whuWeekly, marketsMonthly, newUsersWeekly, newUsersMonthly, downloads, walletNew, walletSwap, walletBackup] =
     await Promise.all([
       query<Pulse>(SQL.pulse),
-      query<NewUsers>(SQL.newUsers),
       query<SeriesRow>(SQL.weekly),
       query<SeriesRow>(SQL.monthly),
       query<{ country: string; users: number; pct_share: number }>(SQL.geo),
@@ -222,20 +239,22 @@ export async function loadOverview(): Promise<Overview> {
       query<Market>(SQL.markets),
       query<EngagedPoint>(SQL.engaged),
       query<EngagedPoint>(SQL.engagedMonthly),
-      query<{ mhu: number; mhu_base: number }>(SQL.mhu),
+      query<MhuPoint>(SQL.mhuMonthly),
+      query<WhuPoint>(SQL.whuWeekly),
       query<MonthlyMarket>(SQL.marketsMonthly),
-      query<{ new_cur: number; new_base: number }>(SQL.newUsersMonthly),
+      query<NewUsersPoint>(SQL.newUsersWeekly),
+      query<NewUsersPoint>(SQL.newUsersMonthly),
       query<DownloadRow>(SQL.downloads),
       query<WalletNewPoint>(SQL.walletNew),
       query<WalletSwapPoint>(SQL.walletSwap),
       query<WalletBackupPoint>(SQL.walletBackup),
     ]);
   return {
-    pulse: pulse[0], newUsers: newUsers[0], weekly, monthly, geo, funnel, chain,
+    pulse: pulse[0], weekly, monthly, geo, funnel, chain,
     retention, totals: totals[0], crash: crash[0], crashVersion: crashVersion[0] ?? null,
     crashVersions, walletKpi: walletKpi[0], retOs,
     wauFlow: wauFlow[0], markets, engaged, downloads,
-    engagedMonthly, mhu: mhu[0] ?? { mhu: 0, mhu_base: 0 }, marketsMonthly, newUsersMonthly: newUsersMonthly[0] ?? { new_cur: 0, new_base: 0 },
+    engagedMonthly, mhuMonthly, whuWeekly, marketsMonthly, newUsersWeekly, newUsersMonthly,
     walletNew, walletSwap, walletBackup,
   };
 }
