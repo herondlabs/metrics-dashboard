@@ -282,7 +282,7 @@ export default function Page() {
                           onClick={() => setTrendHidden((h) => h.includes(p) ? h.filter((x) => x !== p) : [...h, p])}
                           className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors", on ? "bg-muted" : "text-muted-foreground opacity-55 hover:opacity-100")}
                         >
-                          <span className="size-2.5 rounded-full" style={{ background: OS_COLOR[p] }} />{p}
+                          <OsIcon os={p} className="size-3.5" />{p}
                         </button>
                       );
                     })}
