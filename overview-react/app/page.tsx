@@ -205,8 +205,10 @@ export default function Page() {
               <div className="grid gap-4 lg:grid-cols-3">
                 <MetricCard
                   title={`${isMonth ? "Monthly" : "Weekly"} Engaged Attention`}
-                  info={<><p><strong>What.</strong> Total time users actively engaged with the browser, all platforms.</p><p><strong>How.</strong> Sums measured <code>engagement_time_msec</code> (desktop + mobile) — a real signal, not the estimated desktop session count.</p><p>{winLine(eng.cur, eng.prevP)}</p></>}
-                  value={`${fmtCompact(eng.value / 60)} h`} delta={eng.delta} deltaLabel={`${view.deltaLabel} · all platforms`} ok={eng.delta >= 0}
+                  info={<><p><strong>What.</strong> Total time users actively engaged with the browser, all platforms.</p><p><strong>How.</strong> Sums measured <code>engagement_time_msec</code> (desktop + mobile) — a real signal, not the estimated desktop session count. The small figure is total ÷ active users = average engaged time per user this {isMonth ? "month" : "week"}.</p><p>{winLine(eng.cur, eng.prevP)}</p></>}
+                  value={`${fmtCompact(eng.value / 60)} h`}
+                  sub={view.total ? `≈ ${((eng.value / view.total) / 60).toFixed(1)} h / user` : undefined}
+                  delta={eng.delta} deltaLabel={`${view.deltaLabel} · all platforms`} ok={eng.delta >= 0}
                   spark={eng.s} grain={grain} sparkFmt={(n) => `${fmtCompact(n / 60)} h`}
                 />
                 <MetricCard
@@ -228,17 +230,21 @@ export default function Page() {
             <Section title="Growth — what changed" aside={<span className="text-sm text-muted-foreground">{isMonth ? "monthly active users" : "WAU flow · all platforms · WoW"}</span>}>
               {isMonth ? (
                 <Card className="p-5">
-                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+                    Monthly Active Users (MAU)
+                    <InfoTip><><p><strong>What.</strong> Distinct users active in the calendar month, all platforms.</p><p>{winLine(view.curPeriod, view.prevPeriod)}</p></></InfoTip>
+                  </h3>
+                  <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <span className="text-2xl font-bold tabular-nums">{fmtNum(view.total)}</span>
-                    <span className="text-sm text-muted-foreground">{view.metric} · {monthLabel(view.curPeriod)}</span>
+                    <span className="text-sm text-muted-foreground">{monthLabel(view.curPeriod)}</span>
                   </div>
                   <p className="mt-3 text-sm text-muted-foreground">The per-user flow (new / resurrected / churned) is a <strong>weekly</strong> diagnostic — switch to <strong>Week</strong> for the decomposition; the monthly trend is below.{!cleanBotSpike && <> Heads-up: with April kept, MoM is measured against the bot-spike month — toggle <strong>Clean bot spike</strong> for a clean comparison.</>}</p>
                 </Card>
               ) : (
                 <Card className="p-5">
                   <h3 className="flex items-center gap-1.5 text-sm font-semibold">
-                    Weekly Active Users (WAU) flow
-                    <InfoTip><><p><strong>What.</strong> How this week&rsquo;s WAU breaks down by where each user came from.</p><p><strong>Identity.</strong> WAU = Retained + New + Resurrected. Net change vs last week = (New + Resurrected) − Churned.</p><p>All platforms, week over week.</p></></InfoTip>
+                    Weekly Active Users (WAU)
+                    <InfoTip><><p><strong>What.</strong> Distinct users active this week, broken down by where each user came from.</p><p><strong>Identity.</strong> WAU = Retained + New + Resurrected. Net change vs last week = (New + Resurrected) − Churned.</p><p>All platforms, week over week.</p></></InfoTip>
                   </h3>
                   <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <span className="text-2xl font-bold tabular-nums">{fmtNum(wauNow)}</span>

@@ -53,8 +53,8 @@ export function Spark({ data, label, grain, fmt = fmtNum, color = "var(--primary
 }
 
 // North-star / leading-indicator stat card: title + info tooltip + value + delta + sparkline.
-export function MetricCard({ title, info, value, delta, deltaLabel, ok, spark, grain, sparkFmt, accent }: {
-  title: string; info?: ReactNode; value: string; delta?: number; deltaLabel?: string;
+export function MetricCard({ title, info, value, sub, delta, deltaLabel, ok, spark, grain, sparkFmt, accent }: {
+  title: string; info?: ReactNode; value: string; sub?: ReactNode; delta?: number; deltaLabel?: string;
   ok?: boolean; spark?: SparkPoint[]; grain: string; sparkFmt?: (n: number) => string; accent?: string;
 }) {
   return (
@@ -65,7 +65,10 @@ export function MetricCard({ title, info, value, delta, deltaLabel, ok, spark, g
         </span>
         {ok !== undefined && <StatusPill ok={ok} />}
       </div>
-      <div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{value}</div>
+      <div className="mt-1.5 flex items-baseline gap-2">
+        <span className="text-3xl font-bold tracking-tight tabular-nums">{value}</span>
+        {sub && <span className="text-xs font-medium text-muted-foreground">{sub}</span>}
+      </div>
       {delta !== undefined && <div className="mt-1.5"><Delta value={delta} label={deltaLabel ?? ""} /></div>}
       {spark && spark.length > 1 && <Spark data={spark} label={title} grain={grain} fmt={sparkFmt} color={accent} />}
     </Card>
