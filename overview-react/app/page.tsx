@@ -55,6 +55,7 @@ export default function Page() {
   const [grain, setGrain] = useState<Grain>("week");
   const [osSel, setOsSel] = useState<Os[]>([...OS_ALL]);
   const [cleanBotSpike, setCleanBotSpike] = useState(false);
+  const [trendHidden, setTrendHidden] = useState<Os[]>([]); // platforms toggled off in the WAU/MAU trend
 
   const isMonth = grain !== "week";
   const dropApril = isMonth && cleanBotSpike;
@@ -268,20 +269,37 @@ export default function Page() {
               )}
 
               <Card className="mt-4 p-5">
-                <h3 className="mb-3 text-sm font-semibold">{view.metric} trend — by platform</h3>
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold">{view.metric} trend — by platform</h3>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {view.os.map((p) => {
+                      const on = !trendHidden.includes(p);
+                      return (
+                        <button
+                          key={p}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => setTrendHidden((h) => h.includes(p) ? h.filter((x) => x !== p) : [...h, p])}
+                          className={cn("inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors", on ? "bg-muted" : "text-muted-foreground opacity-55 hover:opacity-100")}
+                        >
+                          <span className="size-2.5 rounded-full" style={{ background: OS_COLOR[p] }} />{p}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
                 <ChartContainer config={view.cfg} className="h-[280px] w-full">
                   <AreaChart data={view.trendData} margin={{ left: 4, right: 8, top: 8 }}>
                     <CartesianGrid vertical={false} />
                     <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} tickFormatter={(v) => isMonth ? monthLabel(String(v)) : String(v)} />
                     <YAxis tickLine={false} axisLine={false} width={44} tickFormatter={(v) => fmtCompact(v as number)} />
                     <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => { const k = String(p?.[0]?.payload?.period ?? ""); return isMonth ? monthLabel(k) : weekRangeLabel(k); }} />} />
-                    <ChartLegend content={<ChartLegendContent />} />
-                    {view.os.map((p) => (
+                    {view.os.filter((p) => !trendHidden.includes(p)).map((p) => (
                       <Area key={p} type="monotone" dataKey={p} stackId="1" stroke={`var(--color-${p})`} fill={`var(--color-${p})`} fillOpacity={0.25} strokeWidth={2} />
                     ))}
                   </AreaChart>
                 </ChartContainer>
-                <p className="mt-2 text-xs text-muted-foreground">{grain === "week" ? "Recent complete weeks; the Mar–Apr 2026 bot-spike weeks are excluded." : dropApril ? "Monthly; the April-2026 anomaly month is removed." : "Monthly; April-2026 (desktop bot spike) is included — toggle Clean bot spike to drop it."}</p>
+                <p className="mt-2 text-xs text-muted-foreground">{grain === "week" ? "Recent complete weeks; the Mar–Apr 2026 bot-spike weeks are excluded." : dropApril ? "Monthly; the April-2026 anomaly month is removed." : "Monthly; April-2026 (desktop bot spike) is included — toggle Clean bot spike to drop it."} Click a platform above to show or hide it.</p>
               </Card>
             </Section>
 
