@@ -15,7 +15,7 @@ export type WauFlow = { retained: number; churned: number; resurrected: number; 
 export type Market = { country: string; wau: number; wow: number };
 export type EngagedPoint = { period: string; engaged_minutes: number };
 export type DownloadRow = { period: string; Android: number; iOS: number; Desktop: number };
-export type MonthlyMarket = { country: string; mau: number };
+export type MonthlyMarket = { country: string; mau: number; mom: number };
 export type SeriesRow = { period: string; platform: string; active_users: number };
 export type Totals = { swap_volume: number; wallets: number; markets: number };
 export type Crash = {
@@ -49,9 +49,9 @@ export type Overview = {
   markets: Market[];
   engaged: EngagedPoint[];
   engagedMonthly: EngagedPoint[];
-  mhu: number;
+  mhu: { mhu: number; mhu_base: number };
   marketsMonthly: MonthlyMarket[];
-  newUsersMonthly: number;
+  newUsersMonthly: { new_cur: number; new_base: number };
   downloads: DownloadRow[];
 };
 
@@ -173,16 +173,19 @@ const SQL = {
       UNION ALL
       SELECT strftime(month, '%Y-%m') AS period, engaged_minutes FROM herond_us.overview_engaged_attention_monthly
     ) GROUP BY period ORDER BY period`,
-  mhu: `SELECT (SELECT mhu FROM herond_us.overview_mhu) + (SELECT mhu FROM herond_apac.overview_mhu) AS mhu`,
-  marketsMonthly: `SELECT country, mau FROM herond_apac.overview_market_quality_monthly ORDER BY mau DESC`,
+  mhu: `
+    SELECT (SELECT mhu FROM herond_us.overview_mhu) + (SELECT mhu FROM herond_apac.overview_mhu) AS mhu,
+           (SELECT mhu_base FROM herond_us.overview_mhu) + (SELECT mhu_base FROM herond_apac.overview_mhu) AS mhu_base`,
+  marketsMonthly: `SELECT country, mau, mom FROM herond_apac.overview_market_quality_monthly ORDER BY mau DESC`,
   newUsersMonthly: `
     WITH dd AS (
       SELECT date, (new_users_windows + new_users_macos) AS n FROM herond_us.desktop_daily_metrics
       UNION ALL
       SELECT date, (new_users_android + new_users_ios) AS n FROM herond_apac.mobile_daily_metrics
     )
-    SELECT SUM(CASE WHEN date >= date_trunc('month', current_date) - INTERVAL 1 MONTH
-                     AND date < date_trunc('month', current_date) THEN n ELSE 0 END) AS new_cur
+    SELECT
+      SUM(CASE WHEN date >= date_trunc('month', current_date) - INTERVAL 1 MONTH AND date < date_trunc('month', current_date) THEN n ELSE 0 END) AS new_cur,
+      SUM(CASE WHEN date >= date_trunc('month', current_date) - INTERVAL 3 MONTH AND date < date_trunc('month', current_date) - INTERVAL 2 MONTH THEN n ELSE 0 END) AS new_base
     FROM dd`,
   // D1/D7/D30 per OS from fully-matured cohorts (30–60 days old). Returns retained
   // sums + cohort so the page can show each OS and an exact size-weighted Total.
@@ -219,9 +222,9 @@ export async function loadOverview(): Promise<Overview> {
       query<Market>(SQL.markets),
       query<EngagedPoint>(SQL.engaged),
       query<EngagedPoint>(SQL.engagedMonthly),
-      query<{ mhu: number }>(SQL.mhu),
+      query<{ mhu: number; mhu_base: number }>(SQL.mhu),
       query<MonthlyMarket>(SQL.marketsMonthly),
-      query<{ new_cur: number }>(SQL.newUsersMonthly),
+      query<{ new_cur: number; new_base: number }>(SQL.newUsersMonthly),
       query<DownloadRow>(SQL.downloads),
       query<WalletNewPoint>(SQL.walletNew),
       query<WalletSwapPoint>(SQL.walletSwap),
@@ -232,7 +235,7 @@ export async function loadOverview(): Promise<Overview> {
     retention, totals: totals[0], crash: crash[0], crashVersion: crashVersion[0] ?? null,
     crashVersions, walletKpi: walletKpi[0], retOs,
     wauFlow: wauFlow[0], markets, engaged, downloads,
-    engagedMonthly, mhu: mhu[0]?.mhu ?? 0, marketsMonthly, newUsersMonthly: newUsersMonthly[0]?.new_cur ?? 0,
+    engagedMonthly, mhu: mhu[0] ?? { mhu: 0, mhu_base: 0 }, marketsMonthly, newUsersMonthly: newUsersMonthly[0] ?? { new_cur: 0, new_base: 0 },
     walletNew, walletSwap, walletBackup,
   };
 }

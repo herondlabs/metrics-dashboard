@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Label, Line, LineChart,
-  Pie, PieChart, ReferenceArea, XAxis, YAxis,
+  Pie, PieChart, XAxis, YAxis,
 } from "recharts";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -54,7 +54,11 @@ export default function Page() {
   const view = useMemo(() => {
     if (!data) return null;
     const os = (osSel.length ? osSel : [...OS_ALL]).slice().sort((a, b) => OS_ALL.indexOf(a) - OS_ALL.indexOf(b));
-    const pivot = pivotSeries(grain === "week" ? data.weekly : data.monthly);
+    const rawPivot = pivotSeries(grain === "week" ? data.weekly : data.monthly);
+    // Month mode: drop the April-2026 anomaly month so deltas (vs March) and the
+    // trend are clean — the spike was desktop-only and would otherwise dominate.
+    const pivot = grain === "week" ? rawPivot
+      : { data: rawPivot.data.filter((p) => p.period !== "2026-04"), platforms: rawPivot.platforms };
     const cfg: ChartConfig = {};
     for (const k of os) cfg[k] = { label: k, color: OS_COLOR[k] };
     const complete = pivot.data.filter((p) => os.every((k) => typeof p[k] === "number"));
@@ -112,22 +116,25 @@ export default function Page() {
             </ToggleGroup>
           </div>
         </div>
-        <p className="mt-3 text-xs text-muted-foreground">Switching to Month re-scopes active users, engaged attention, habitual users, new users, markets &amp; the trend to monthly — MoM deltas are hidden because the prior month is the April-2026 bot-spike anomaly. Retention cohorts, crash (30-day) and downloads are window-based.</p>
+        <p className="mt-3 text-xs text-muted-foreground">Switching to Month re-scopes active users, engaged attention, habitual users, new users, markets &amp; the trend to monthly. MoM deltas compare the last complete month against the prior clean month — the April-2026 bot-spike month is skipped so the change isn&apos;t distorted. Retention cohorts, crash (30-day) and downloads are window-based.</p>
       </header>
 
       {!data || !view ? (
         <div className="mt-8 grid gap-4 lg:grid-cols-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-36 rounded-xl" />)}</div>
       ) : (() => {
         const isMonth = grain !== "week";
-        // In Month mode every figure is monthly; MoM deltas are hidden because the
-        // prior month is the April-2026 bot-spike anomaly.
-        const eng = isMonth ? data.engagedMonthly : data.engaged;
+        // Month mode: April-2026 is excluded from comparisons (desktop bot anomaly),
+        // so the MoM deltas below are vs the prior clean month (≈ March).
+        const eng = isMonth ? data.engagedMonthly.filter((p) => p.period !== "2026-04") : data.engaged;
         const engNow = eng.at(-1)?.engaged_minutes ?? 0;
         const engPrev = eng.at(-2)?.engaged_minutes ?? 0;
         const engWow = engPrev ? engNow / engPrev - 1 : 0;
-        const habitValue = isMonth ? data.mhu : data.pulse.total_whu;
+        const habitValue = isMonth ? data.mhu.mhu : data.pulse.total_whu;
+        const habitDelta = isMonth ? (data.mhu.mhu_base ? data.mhu.mhu / data.mhu.mhu_base - 1 : 0) : data.pulse.whu_wow;
         const habitTitle = isMonth ? "Monthly Habitual Users (≥10 days)" : "Weekly Habitual Users (≥3 days)";
-        const newUsersValue = isMonth ? data.newUsersMonthly : data.newUsers.new_cur;
+        const newUsersValue = isMonth ? data.newUsersMonthly.new_cur : data.newUsers.new_cur;
+        const newUsersDelta = isMonth ? (data.newUsersMonthly.new_base ? data.newUsersMonthly.new_cur / data.newUsersMonthly.new_base - 1 : 0) : data.newUsers.new_wow;
+        const periodLabel = isMonth ? "MoM" : "WoW";
         const f = data.wauFlow;
         const net = f.wau - f.wau_prev;
         const dlSum = (r?: { Android: number; iOS: number; Desktop: number }) => (r ? r.Android + r.iOS + r.Desktop : 0);
@@ -152,7 +159,7 @@ export default function Page() {
         const totD7 = cohortSum ? retSel.reduce((s, r) => s + r.d7r, 0) / cohortSum : 0;
         const totD30 = cohortSum ? retSel.reduce((s, r) => s + r.d30r, 0) / cohortSum : 0;
         const mq = isMonth
-          ? data.marketsMonthly.map((m) => ({ country: m.country, value: m.mau, wow: null as number | null }))
+          ? data.marketsMonthly.map((m) => ({ country: m.country, value: m.mau, wow: m.mom as number | null }))
           : data.markets.map((m) => ({ country: m.country, value: m.wau, wow: m.wow as number | null }));
         const mqMax = mq[0]?.value ?? 1;
         return (
@@ -163,12 +170,10 @@ export default function Page() {
                 <Card className="gap-0 p-5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{isMonth ? "Monthly" : "Weekly"} Engaged Attention</span>
-                    {!isMonth && <StatusPill ok={engWow >= 0} />}
+                    <StatusPill ok={engWow >= 0} />
                   </div>
                   <div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{fmtCompact(engNow / 60)} h</div>
-                  {isMonth
-                    ? <div className="mt-1.5 text-sm text-muted-foreground">monthly · all platforms</div>
-                    : <div className="mt-1.5"><Delta value={engWow} label="WoW · all platforms" /></div>}
+                  <div className="mt-1.5"><Delta value={engWow} label={`${periodLabel} · all platforms`} /></div>
                   <ChartContainer config={{ engaged_minutes: { label: "Engaged min", color: "var(--primary)" } }} className="mt-2 h-12 w-full">
                     <LineChart data={eng} margin={{ top: 2, bottom: 2, left: 0, right: 0 }}>
                       <Line type="monotone" dataKey="engaged_minutes" stroke="var(--color-engaged_minutes)" strokeWidth={2} dot={false} />
@@ -178,21 +183,17 @@ export default function Page() {
                 <Card className="gap-0 p-5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Total {view.metric}</span>
-                    {!isMonth && <StatusPill ok={view.totalDelta >= 0} />}
+                    <StatusPill ok={view.totalDelta >= 0} />
                   </div>
                   <div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{fmtNum(view.total)}</div>
-                  {isMonth
-                    ? <div className="mt-1.5 text-sm text-muted-foreground">monthly · MoM hidden (Apr 2026 anomaly)</div>
-                    : <div className="mt-1.5"><Delta value={view.totalDelta} label="WoW" /></div>}
+                  <div className="mt-1.5"><Delta value={view.totalDelta} label={periodLabel} /></div>
                   <ChartContainer config={{ total: { label: view.metric, color: "var(--primary)" } }} className="mt-2 h-12 w-full">
                     <LineChart data={view.totalSeries} margin={{ top: 2, bottom: 2, left: 0, right: 0 }}>
                       <Line type="monotone" dataKey="total" stroke="var(--color-total)" strokeWidth={2} dot={false} />
                     </LineChart>
                   </ChartContainer>
                 </Card>
-                {grain === "week"
-                  ? <Kpi title={habitTitle} value={fmtNum(habitValue)} delta={data.pulse.whu_wow} deltaLabel="WoW" ok={data.pulse.whu_wow >= 0} />
-                  : <Kpi title={habitTitle} value={fmtNum(habitValue)} hint="monthly · MoM hidden (Apr 2026 anomaly)" />}
+                <Kpi title={habitTitle} value={fmtNum(habitValue)} delta={habitDelta} deltaLabel={periodLabel} ok={habitDelta >= 0} />
               </div>
             </Section>
 
@@ -235,7 +236,6 @@ export default function Page() {
                 <ChartContainer config={view.cfg} className="h-[280px] w-full">
                   <AreaChart data={view.trendData} margin={{ left: 4, right: 8, top: 8 }}>
                     <CartesianGrid vertical={false} />
-                    {grain !== "week" && <ReferenceArea x1="2026-04" x2="2026-04" fill="#f59e0b" fillOpacity={0.12} label={{ value: "Apr anomaly", position: "insideTop", fontSize: 10, fill: "#b45309" }} />}
                     <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} minTickGap={24} />
                     <YAxis tickLine={false} axisLine={false} width={44} tickFormatter={(v) => fmtCompact(v as number)} />
                     <ChartTooltip content={<ChartTooltipContent />} />
@@ -245,16 +245,50 @@ export default function Page() {
                     ))}
                   </AreaChart>
                 </ChartContainer>
-                <p className="mt-2 text-xs text-muted-foreground">{grain === "week" ? "Recent weeks; the Mar–Apr 2026 bot-spike weeks are excluded." : "⚠ April 2026 desktop is inflated by a tracking anomaly."}</p>
+                <p className="mt-2 text-xs text-muted-foreground">{grain === "week" ? "Recent weeks; the Mar–Apr 2026 bot-spike weeks are excluded." : "Monthly; the April-2026 anomaly month is excluded so the trend & MoM stay clean."}</p>
               </Card>
+            </Section>
+
+            {/* Platform mix (detail) — sits right under the headline trend so the total decomposes into its OS parts */}
+            <Section title={`Platform mix · ${view.metric}`} aside={<span className="text-sm text-muted-foreground">{view.os.join(" · ")}</span>}>
+              <div className="grid gap-4 lg:grid-cols-3">
+                <Card className="p-5">
+                  <h3 className="text-sm font-semibold">Total &amp; mix</h3>
+                  <ChartContainer config={view.cfg} className="mx-auto aspect-square max-h-[210px] w-full">
+                    <PieChart>
+                      <ChartTooltip cursor={false} content={<ChartTooltipContent nameKey="os" />} />
+                      <Pie data={view.perOs} dataKey="value" nameKey="os" innerRadius={58} strokeWidth={3}>
+                        {view.perOs.map((d) => <Cell key={d.os} fill={d.fill} />)}
+                        <Label content={({ viewBox }) => viewBox && "cx" in viewBox ? (
+                          <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
+                            <tspan x={viewBox.cx} y={viewBox.cy} className="fill-foreground text-2xl font-bold">{fmtNum(view.total)}</tspan>
+                            <tspan x={viewBox.cx} y={(viewBox.cy ?? 0) + 20} className="fill-muted-foreground text-xs">{view.metric}</tspan>
+                          </text>
+                        ) : null} />
+                      </Pie>
+                    </PieChart>
+                  </ChartContainer>
+                </Card>
+                <div className="grid grid-cols-2 gap-4 lg:col-span-2">
+                  {view.perOs.map((d) => (
+                    <Card key={d.os} className="gap-0 p-5">
+                      <div className="flex items-center gap-2">
+                        <span className="grid size-6 place-items-center rounded-md" style={{ background: `${d.fill}1f`, color: d.fill }}><OsIcon os={d.os} /></span>
+                        <span className="text-sm font-semibold">{d.os}</span>
+                        <span className="ml-auto text-xs text-muted-foreground tabular-nums">{((d.value / view.total) * 100).toFixed(1)}%</span>
+                      </div>
+                      <div className="mt-2 text-2xl font-bold tracking-tight tabular-nums">{fmtNum(d.value)}</div>
+                      <div className="mt-1"><Delta value={d.wow} label={view.deltaLabel} /></div>
+                    </Card>
+                  ))}
+                </div>
+              </div>
             </Section>
 
             {/* Leading indicators */}
             <Section title="Leading indicators" aside={<span className="text-sm text-muted-foreground">predict future WAU</span>}>
               <div className="grid grid-cols-2 gap-4">
-                {grain === "week"
-                  ? <Kpi title="New users / week" value={fmtNum(newUsersValue)} delta={data.newUsers.new_wow} deltaLabel="WoW" ok={data.newUsers.new_wow >= 0} />
-                  : <Kpi title="New users / month" value={fmtNum(newUsersValue)} hint="monthly · MoM hidden (Apr 2026 anomaly)" />}
+                <Kpi title={isMonth ? "New users / month" : "New users / week"} value={fmtNum(newUsersValue)} delta={newUsersDelta} deltaLabel={periodLabel} ok={newUsersDelta >= 0} />
                 <Kpi title="Stickiness (DAU/WAU)" value={fmtPct(data.pulse.stickiness)} hint="depth of weekly use" />
               </div>
               <Card className="mt-4 p-5">
@@ -384,7 +418,7 @@ export default function Page() {
             </Section>
 
             {/* Market quality */}
-            <Section title="Market quality" aside={<span className="text-sm text-muted-foreground">top mobile markets · {isMonth ? "MAU (month)" : "WoW WAU"}</span>}>
+            <Section title="Market quality" aside={<span className="text-sm text-muted-foreground">top mobile markets · {isMonth ? "MAU · MoM" : "WAU · WoW"}</span>}>
               <Card className="p-5">
                 <div className="flex flex-col">
                   {mq.map((m, i) => (
@@ -402,44 +436,8 @@ export default function Page() {
                     </div>
                   ))}
                 </div>
-                <p className="mt-3 text-xs text-muted-foreground">{isMonth ? "Monthly active users by market — reach is concentrated (Indonesia + India ≈ 40%)." : "Every top market is flat-to-shrinking WoW — reach is concentrated (Indonesia + India ≈ 40%) but not growing; a reactivation lever, not just acquisition."}</p>
+                <p className="mt-3 text-xs text-muted-foreground">{isMonth ? "Monthly active users by market, MoM vs the prior clean month (April excluded). Reach is concentrated — Indonesia + India ≈ 40%." : "Every top market is flat-to-shrinking WoW — reach is concentrated (Indonesia + India ≈ 40%) but not growing; a reactivation lever, not just acquisition."}</p>
               </Card>
-            </Section>
-
-            {/* Platform mix (detail) */}
-            <Section title={`Platform mix · ${view.metric}`} aside={<span className="text-sm text-muted-foreground">{view.os.join(" · ")}</span>}>
-              <div className="grid gap-4 lg:grid-cols-3">
-                <Card className="p-5">
-                  <h3 className="text-sm font-semibold">Total &amp; mix</h3>
-                  <ChartContainer config={view.cfg} className="mx-auto aspect-square max-h-[210px] w-full">
-                    <PieChart>
-                      <ChartTooltip cursor={false} content={<ChartTooltipContent nameKey="os" />} />
-                      <Pie data={view.perOs} dataKey="value" nameKey="os" innerRadius={58} strokeWidth={3}>
-                        {view.perOs.map((d) => <Cell key={d.os} fill={d.fill} />)}
-                        <Label content={({ viewBox }) => viewBox && "cx" in viewBox ? (
-                          <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
-                            <tspan x={viewBox.cx} y={viewBox.cy} className="fill-foreground text-2xl font-bold">{fmtNum(view.total)}</tspan>
-                            <tspan x={viewBox.cx} y={(viewBox.cy ?? 0) + 20} className="fill-muted-foreground text-xs">{view.metric}</tspan>
-                          </text>
-                        ) : null} />
-                      </Pie>
-                    </PieChart>
-                  </ChartContainer>
-                </Card>
-                <div className="grid grid-cols-2 gap-4 lg:col-span-2">
-                  {view.perOs.map((d) => (
-                    <Card key={d.os} className="gap-0 p-5">
-                      <div className="flex items-center gap-2">
-                        <span className="grid size-6 place-items-center rounded-md" style={{ background: `${d.fill}1f`, color: d.fill }}><OsIcon os={d.os} /></span>
-                        <span className="text-sm font-semibold">{d.os}</span>
-                        <span className="ml-auto text-xs text-muted-foreground tabular-nums">{((d.value / view.total) * 100).toFixed(1)}%</span>
-                      </div>
-                      <div className="mt-2 text-2xl font-bold tracking-tight tabular-nums">{fmtNum(d.value)}</div>
-                      <div className="mt-1"><Delta value={d.wow} label={view.deltaLabel} /></div>
-                    </Card>
-                  ))}
-                </div>
-              </div>
             </Section>
 
             {/* Actions */}
@@ -464,7 +462,7 @@ export default function Page() {
                 <li><strong className="text-foreground">North-star</strong> — Weekly Engaged Attention sums <code>engagement_time_msec</code> across all platforms (desktop + mobile) — a real measured signal (not the estimated desktop session count). A full company NSM additionally needs ad-revenue events to express it in $.</li>
                 <li><strong className="text-foreground">WAU flow</strong> — new = first-seen in 10 weeks; resurrected = returned after ≥1 week away; computed per-user across consecutive weeks. All platforms, WoW.</li>
                 <li><strong className="text-foreground">Consistent metric</strong> — active users = WAU (Week) / MAU (Month, 12-mo); deltas WoW / MoM. Platform filter scopes the trend &amp; platform mix.</li>
-                <li><strong className="text-foreground">Crash-free</strong> — Android/iOS from <code>app_exception</code>; desktop untracked. April 2026 bot spike excluded from weekly views, flagged in monthly.</li>
+                <li><strong className="text-foreground">Crash-free</strong> — Android/iOS from <code>app_exception</code>; desktop untracked. The April-2026 desktop bot spike is excluded from both the weekly views and the monthly trend/MoM comparisons.</li>
                 <li><strong className="text-foreground">Browser scope</strong> — this tab is the Herond Browser product; the in-browser Wallet feature has its own tab. Organic only; queried client-side from parquet via DuckDB-WASM.</li>
               </ul>
             </Section>
