@@ -1,21 +1,25 @@
 "use client";
 
+import { useState } from "react";
 import { Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, XAxis, YAxis } from "recharts";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Toggle } from "@/components/ui/toggle";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { Bug } from "lucide-react";
 import { useOverview } from "@/lib/use-overview";
 import { pivotSeries } from "@/lib/data";
 import { ErrorCard, Section, fmtCompact, fmtNum, fmtPct, fmtPct0, fmtPctRaw, fmtUsd, monthLabel } from "@/components/dash";
 import { InfoTip, MetricCard, type SparkPoint } from "@/components/metric";
 
-const APRIL = "2026-04"; // bot/airdrop spike month — excluded from MoM + trends
+const APRIL = "2026-04"; // bot/airdrop spike month — kept by default, dropped by the Clean bot spike toggle
 
 type MonthlyRow = { period: string };
 
 export default function WalletPage() {
   const { data, error } = useOverview();
+  const [cleanBotSpike, setCleanBotSpike] = useState(false);
   if (error) return <ErrorCard error={error} />;
 
   return (
@@ -33,16 +37,23 @@ export default function WalletPage() {
           </div>
           {data && <Badge variant="secondary" className="gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />as of {data.pulse.data_as_of}</Badge>}
         </div>
-        <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <div className="mt-4 flex flex-wrap items-center gap-3">
           <Badge variant="secondary" className="font-semibold">Always monthly</Badge>
-          Wallet telemetry is monthly only. MoM compares the last complete month against the prior clean month — the April-2026 bot/airdrop spike is excluded.
+          <Toggle pressed={cleanBotSpike} onPressedChange={setCleanBotSpike} variant="outline" size="sm" className="gap-1.5 px-3 data-[state=on]:border-amber-500 data-[state=on]:bg-amber-500/15 data-[state=on]:text-amber-700">
+            <Bug className="size-3.5" /> Clean bot spike
+          </Toggle>
+        </div>
+        <p className="mt-2 max-w-[88ch] text-xs text-muted-foreground">
+          Wallet telemetry is monthly only. {cleanBotSpike
+            ? "April-2026 (bot/airdrop spike) is removed, so MoM compares the last two clean months."
+            : "April-2026 is included by default; toggle Clean bot spike to drop that anomaly month from MoM and the trends."}
         </p>
       </header>
 
       {!data ? (
         <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}</div>
       ) : (() => {
-        const clean = <T extends MonthlyRow>(rows: T[]) => rows.filter((p) => p.period !== APRIL);
+        const clean = <T extends MonthlyRow>(rows: T[]) => (cleanBotSpike ? rows.filter((p) => p.period !== APRIL) : rows);
         const mkSeries = (rows: MonthlyRow[], key: string): SparkPoint[] =>
           clean(rows).map((p) => ({ period: p.period, value: Number((p as unknown as Record<string, number>)[key]) || 0 }));
         const mom = (s: SparkPoint[]) => {
@@ -50,7 +61,7 @@ export default function WalletPage() {
           const prev = s.at(-2)?.value ?? 0;
           return { cur, delta: prev ? cur / prev - 1 : 0, curP: s.at(-1)?.period ?? "", prevP: s.at(-2)?.period ?? "", s };
         };
-        const win = (curP: string, prevP: string) => `Window: ${monthLabel(curP)} vs ${monthLabel(prevP)} (April excluded).`;
+        const win = (curP: string, prevP: string) => `Window: ${monthLabel(curP)} vs ${monthLabel(prevP)}${cleanBotSpike ? " (April excluded)" : ""}.`;
 
         const mau = mom(mkSeries(data.walletMauMonthly, "mau"));
         const nw = mom(mkSeries(data.walletNew, "new_wallets"));
@@ -109,7 +120,7 @@ export default function WalletPage() {
                 />
                 <MetricCard
                   title="New wallets / mo" grain="month" value={fmtNum(nw.cur)} delta={nw.delta} deltaLabel="MoM" spark={nw.s} accent="var(--chart-2)"
-                  info={<><p><strong>What.</strong> First-time wallet creations (organic).</p><p>April-2026 (205K) is a bot/airdrop spike and is excluded.</p><p>{win(nw.curP, nw.prevP)}</p></>}
+                  info={<><p><strong>What.</strong> First-time wallet creations (organic).</p><p>{cleanBotSpike ? "April-2026 (205K) bot/airdrop spike is excluded." : "Includes the April-2026 (205K) bot/airdrop spike — toggle Clean bot spike to drop it."}</p><p>{win(nw.curP, nw.prevP)}</p></>}
                 />
                 <MetricCard
                   title="Swap success rate" grain="month" value={fmtPctRaw(swap.cur)} delta={swap.delta} deltaLabel="MoM" ok={swap.cur >= 80}
@@ -188,7 +199,7 @@ export default function WalletPage() {
             </Section>
 
             {/* Trends */}
-            <Section title="Trends" aside={<span className="text-sm text-muted-foreground">monthly · April excluded</span>}>
+            <Section title="Trends" aside={<span className="text-sm text-muted-foreground">monthly · {cleanBotSpike ? "April excluded" : "April included"}</span>}>
               <div className="grid gap-4 lg:grid-cols-2">
                 <Card className="p-5">
                   <h3 className="mb-3 text-sm font-semibold">New wallets / month <span className="font-normal text-muted-foreground">· organic</span></h3>
@@ -201,7 +212,7 @@ export default function WalletPage() {
                       <Bar dataKey="new_wallets" fill="var(--color-new_wallets)" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ChartContainer>
-                  <p className="mt-2 text-xs text-muted-foreground">April 2026 (205K) excluded — a bot/airdrop spike, not organic signups.</p>
+                  <p className="mt-2 text-xs text-muted-foreground">{cleanBotSpike ? "April 2026 (205K) excluded — a bot/airdrop spike, not organic signups." : "The April-2026 spike (205K) is a bot/airdrop event, not organic — toggle Clean bot spike to exclude it."}</p>
                 </Card>
                 <Card className="p-5">
                   <h3 className="mb-3 text-sm font-semibold">Swap success rate / month <span className={swap.cur >= 80 ? "font-normal text-muted-foreground" : "font-normal text-amber-600"}>· ~{swap.cur.toFixed(0)}%</span></h3>
@@ -237,9 +248,9 @@ export default function WalletPage() {
             {/* Methodology */}
             <Section title="Methodology & data quality">
               <ul className="space-y-1.5 text-sm text-muted-foreground">
-                <li><strong className="text-foreground">Cadence</strong> — wallet telemetry is monthly only (no weekly). MoM compares the last complete month vs the prior clean month; April-2026 is skipped.</li>
+                <li><strong className="text-foreground">Cadence</strong> — wallet telemetry is monthly only (no weekly). MoM compares the last complete month vs the prior month; April-2026 is included by default and dropped by the <strong>Clean bot spike</strong> toggle.</li>
                 <li><strong className="text-foreground">Penetration</strong> — wallet MAU ÷ browser MAU (all platforms); rough (denominators span platform-bucket noise) but directionally low single-digit %.</li>
-                <li><strong className="text-foreground">April 2026</strong> — the 205K new-wallet spike is a bot/airdrop event; excluded from MoM and trends, kept in lifetime totals.</li>
+                <li><strong className="text-foreground">April 2026</strong> — the 205K new-wallet spike is a bot/airdrop event; shown by default and removed by the Clean bot spike toggle, always kept in lifetime totals.</li>
                 <li><strong className="text-foreground">Jan–Apr volume gap</strong> — a known tracking-pipeline gap (zeros), recovered from May; lifetime volume is understated for that window.</li>
                 <li><strong className="text-foreground">Organic only</strong> — excludes <code>script</code>-tagged bot traffic; queried client-side from parquet via DuckDB-WASM.</li>
               </ul>
