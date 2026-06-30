@@ -1,12 +1,18 @@
 "use client";
 
-import { Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, LabelList, Line, LineChart, XAxis, YAxis } from "recharts";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { useOverview } from "@/lib/use-overview";
-import { ErrorCard, Kpi, Section, fmtCompact, fmtNum, fmtPct, fmtPctRaw, fmtUsd } from "@/components/dash";
+import { pivotSeries } from "@/lib/data";
+import { ErrorCard, Section, fmtCompact, fmtNum, fmtPct, fmtPct0, fmtPctRaw, fmtUsd, monthLabel } from "@/components/dash";
+import { InfoTip, MetricCard, type SparkPoint } from "@/components/metric";
+
+const APRIL = "2026-04"; // bot/airdrop spike month — excluded from MoM + trends
+
+type MonthlyRow = { period: string };
 
 export default function WalletPage() {
   const { data, error } = useOverview();
@@ -27,44 +33,115 @@ export default function WalletPage() {
           </div>
           {data && <Badge variant="secondary" className="gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />as of {data.pulse.data_as_of}</Badge>}
         </div>
+        <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+          <Badge variant="secondary" className="font-semibold">Always monthly</Badge>
+          Wallet telemetry is monthly only. MoM compares the last complete month against the prior clean month — the April-2026 bot/airdrop spike is excluded.
+        </p>
       </header>
 
       {!data ? (
         <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)}</div>
       ) : (() => {
-        const swapNow = data.walletSwap.at(-1)?.success_rate ?? 0;
-        const backupNow = data.walletBackup.at(-1)?.backup_pct ?? 0;
-        const penetration = data.walletKpi.wallet_mau / (data.pulse.mobile_mau + data.pulse.desktop_mau);
-        const newClean = data.walletNew.filter((p) => p.period !== "2026-04"); // drop the April bot spike
+        const clean = <T extends MonthlyRow>(rows: T[]) => rows.filter((p) => p.period !== APRIL);
+        const mkSeries = (rows: MonthlyRow[], key: string): SparkPoint[] =>
+          clean(rows).map((p) => ({ period: p.period, value: Number((p as unknown as Record<string, number>)[key]) || 0 }));
+        const mom = (s: SparkPoint[]) => {
+          const cur = s.at(-1)?.value ?? 0;
+          const prev = s.at(-2)?.value ?? 0;
+          return { cur, delta: prev ? cur / prev - 1 : 0, curP: s.at(-1)?.period ?? "", prevP: s.at(-2)?.period ?? "", s };
+        };
+        const win = (curP: string, prevP: string) => `Window: ${monthLabel(curP)} vs ${monthLabel(prevP)} (April excluded).`;
+
+        const mau = mom(mkSeries(data.walletMauMonthly, "mau"));
+        const nw = mom(mkSeries(data.walletNew, "new_wallets"));
+        const swap = mom(mkSeries(data.walletSwap, "success_rate"));
+        const backup = mom(mkSeries(data.walletBackup, "backup_pct"));
+
+        // Penetration trend = wallet MAU ÷ browser MAU per month.
+        const pv = pivotSeries(data.monthly);
+        const brByPeriod = new Map<string, number>();
+        for (const row of pv.data) brByPeriod.set(row.period as string, pv.platforms.reduce((s, k) => s + (Number(row[k]) || 0), 0));
+        const penSeries: SparkPoint[] = clean(data.walletMauMonthly)
+          .map((w) => { const br = brByPeriod.get(w.period) ?? 0; return { period: w.period, value: br ? w.mau / br : 0 }; })
+          .filter((p) => p.value > 0);
+        const pen = mom(penSeries);
+
+        // Creation funnel conversion + biggest leak.
+        const steps = data.funnel;
+        const fTop = steps[0]?.unique_users || 1;
+        const overallConv = (steps.at(-1)?.unique_users ?? 0) / fTop;
+        let leak = { from: "", to: "", drop: 0 };
+        for (let i = 1; i < steps.length; i++) {
+          const d = steps[i - 1].unique_users ? 1 - steps[i].unique_users / steps[i - 1].unique_users : 0;
+          if (d > leak.drop) leak = { from: steps[i - 1].step_label, to: steps[i].step_label, drop: d };
+        }
+        const funnelData = steps.map((s) => ({ ...s, conv: s.unique_users / fTop }));
+
+        // Chain concentration.
+        const chainTotal = data.chain.reduce((s, c) => s + c.volume_usd, 0) || 1;
+        const topChain = data.chain[0];
+        const topChainPct = topChain ? topChain.volume_usd / chainTotal : 0;
+
+        const newClean = clean(data.walletNew);
+
         return (
           <>
+            {/* Adoption */}
             <Section title="Adoption" aside={<span className="text-sm text-muted-foreground">a feature of the browser, not a separate product</span>}>
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-                <Kpi title="Wallet penetration" value={fmtPct(penetration)} hint="wallet MAU ÷ browser MAU" />
-                <Kpi title="Wallet MAU" value={fmtNum(data.walletKpi.wallet_mau)} hint="monthly active wallets" />
-                <Kpi title="New wallets / mo" value={fmtNum(data.walletKpi.new_wallets)} hint="latest month, organic" />
-                <Kpi title="Cumulative swap volume" value={fmtUsd(data.totals.swap_volume)} hint="98.5% on BSC" />
-                <Kpi title="Swap success rate" value={fmtPctRaw(swapNow)} ok={swapNow >= 80} hint="latest month" />
-                <Kpi title="Backup adoption" value={fmtPctRaw(backupNow)} ok={backupNow >= 25} hint="of new wallets, latest month" />
+                <MetricCard
+                  title="Wallet MAU" grain="month" value={fmtNum(mau.cur)} delta={mau.delta} deltaLabel="MoM" spark={mau.s} accent="var(--chart-2)"
+                  info={<><p><strong>What.</strong> Distinct wallets active in the month.</p><p>{win(mau.curP, mau.prevP)}</p></>}
+                />
+                <MetricCard
+                  title="Penetration" grain="month" value={fmtPct(pen.cur)} delta={pen.delta} deltaLabel="MoM" spark={pen.s} sparkFmt={fmtPct} accent="var(--chart-3)"
+                  info={<><p><strong>What.</strong> Share of browser users who use the wallet.</p><p><strong>How.</strong> Wallet MAU ÷ browser MAU (all platforms), per month. Rough — denominators span platform-bucket noise.</p><p>{win(pen.curP, pen.prevP)}</p></>}
+                />
+                <MetricCard
+                  title="New wallets / mo" grain="month" value={fmtNum(nw.cur)} delta={nw.delta} deltaLabel="MoM" spark={nw.s} accent="var(--chart-2)"
+                  info={<><p><strong>What.</strong> First-time wallet creations (organic).</p><p>April-2026 (205K) is a bot/airdrop spike and is excluded.</p><p>{win(nw.curP, nw.prevP)}</p></>}
+                />
+                <MetricCard
+                  title="Swap success rate" grain="month" value={fmtPctRaw(swap.cur)} delta={swap.delta} deltaLabel="MoM" ok={swap.cur >= 80}
+                  spark={swap.s} sparkFmt={(n) => `${n.toFixed(0)}%`} accent="var(--primary)"
+                  info={<><p><strong>What.</strong> Share of initiated swaps that complete.</p><p>Target ≥ 80%. {win(swap.curP, swap.prevP)}</p></>}
+                />
+                <MetricCard
+                  title="Backup adoption" grain="month" value={fmtPctRaw(backup.cur)} delta={backup.delta} deltaLabel="MoM" ok={backup.cur >= 25}
+                  spark={backup.s} sparkFmt={(n) => `${n.toFixed(0)}%`} accent="var(--chart-2)"
+                  info={<><p><strong>What.</strong> Share of new wallets that back up their seed phrase — a safety/retention signal.</p><p>Target ≥ 25%. {win(backup.curP, backup.prevP)}</p></>}
+                />
+                <MetricCard
+                  title="Cumulative swap volume" grain="month" value={fmtUsd(data.totals.swap_volume)} hint={`${topChain?.chain_name ?? ""} ≈ ${fmtPct0(topChainPct)}`}
+                  info={<><p><strong>What.</strong> Lifetime USD swapped through the wallet.</p><p>Concentrated on {topChain?.chain_name} ({fmtPct0(topChainPct)} of volume). Jan–Apr had a tracking gap (zeros), recovered from May.</p></>}
+                />
               </div>
             </Section>
 
+            {/* Creation funnel & chain mix */}
             <Section title="Creation funnel & chain mix">
               <div className="grid gap-4 lg:grid-cols-2">
                 <Card className="p-5">
-                  <h3 className="mb-3 text-sm font-semibold">Wallet creation funnel <span className="font-normal text-muted-foreground">· ~38% leak after password</span></h3>
+                  <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+                    Wallet creation funnel
+                    <span className="font-normal text-muted-foreground">· {fmtPct0(overallConv)} complete</span>
+                    <InfoTip><><p><strong>What.</strong> Unique users reaching each step of wallet creation.</p><p>Conversion = step ÷ first step. {fmtPct0(overallConv)} of starters finish; biggest single drop is {leak.from} → {leak.to} (−{fmtPct0(leak.drop)}).</p></></InfoTip>
+                  </h3>
                   <ChartContainer config={{ unique_users: { label: "Users", color: "var(--chart-3)" } }} className="h-[280px] w-full">
-                    <BarChart data={data.funnel} layout="vertical" margin={{ left: 8, right: 16 }}>
+                    <BarChart data={funnelData} layout="vertical" margin={{ left: 8, right: 56 }}>
                       <CartesianGrid horizontal={false} />
                       <XAxis type="number" tickFormatter={(v) => fmtCompact(v as number)} tickLine={false} axisLine={false} />
                       <YAxis type="category" dataKey="step_label" width={150} tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
                       <ChartTooltip content={<ChartTooltipContent />} />
-                      <Bar dataKey="unique_users" fill="var(--color-unique_users)" radius={4} />
+                      <Bar dataKey="unique_users" fill="var(--color-unique_users)" radius={4}>
+                        <LabelList dataKey="conv" position="right" formatter={(v) => (v == null ? "" : fmtPct0(Number(v)))} className="fill-muted-foreground" fontSize={11} />
+                      </Bar>
                     </BarChart>
                   </ChartContainer>
+                  <p className="mt-2 text-xs text-muted-foreground">Biggest leak: <strong className="text-foreground">{leak.from} → {leak.to}</strong> drops {fmtPct0(leak.drop)}. Labels show % of users who started.</p>
                 </Card>
                 <Card className="p-5">
-                  <h3 className="mb-3 text-sm font-semibold">Swap volume by chain <span className="font-normal text-muted-foreground">· BSC ≈ 98.5%</span></h3>
+                  <h3 className="mb-3 text-sm font-semibold">Swap volume by chain <span className="font-normal text-muted-foreground">· {topChain?.chain_name} ≈ {fmtPct0(topChainPct)}</span></h3>
                   <ChartContainer config={{ volume_usd: { label: "Volume", color: "var(--chart-4)" } }} className="h-[280px] w-full">
                     <BarChart data={data.chain} layout="vertical" margin={{ left: 8, right: 16 }}>
                       <CartesianGrid horizontal={false} />
@@ -74,33 +151,35 @@ export default function WalletPage() {
                       <Bar dataKey="volume_usd" fill="var(--color-volume_usd)" radius={4} />
                     </BarChart>
                   </ChartContainer>
+                  <p className="mt-2 text-xs text-muted-foreground">{fmtPct0(topChainPct)} of volume sits on {topChain?.chain_name} — single-chain concentration risk; multi-chain depth is thin.</p>
                 </Card>
               </div>
             </Section>
 
-            <Section title="Trends" aside={<span className="text-sm text-muted-foreground">monthly</span>}>
+            {/* Trends */}
+            <Section title="Trends" aside={<span className="text-sm text-muted-foreground">monthly · April excluded</span>}>
               <div className="grid gap-4 lg:grid-cols-2">
                 <Card className="p-5">
                   <h3 className="mb-3 text-sm font-semibold">New wallets / month <span className="font-normal text-muted-foreground">· organic</span></h3>
                   <ChartContainer config={{ new_wallets: { label: "New wallets", color: "var(--chart-2)" } }} className="h-[260px] w-full">
                     <BarChart data={newClean} margin={{ left: 4, right: 8, top: 8 }}>
                       <CartesianGrid vertical={false} />
-                      <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
+                      <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} tickFormatter={(v) => monthLabel(String(v))} />
                       <YAxis tickLine={false} axisLine={false} width={40} tickFormatter={(v) => fmtCompact(v as number)} />
-                      <ChartTooltip content={<ChartTooltipContent />} />
+                      <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => monthLabel(String(p?.[0]?.payload?.period ?? ""))} />} />
                       <Bar dataKey="new_wallets" fill="var(--color-new_wallets)" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ChartContainer>
-                  <p className="mt-2 text-xs text-muted-foreground">April 2026 (205K) is excluded — a bot/airdrop spike, not organic signups.</p>
+                  <p className="mt-2 text-xs text-muted-foreground">April 2026 (205K) excluded — a bot/airdrop spike, not organic signups.</p>
                 </Card>
                 <Card className="p-5">
-                  <h3 className="mb-3 text-sm font-semibold">Swap success rate / month <span className="font-normal text-amber-600">· slipping to ~68%</span></h3>
+                  <h3 className="mb-3 text-sm font-semibold">Swap success rate / month <span className={swap.cur >= 80 ? "font-normal text-muted-foreground" : "font-normal text-amber-600"}>· ~{swap.cur.toFixed(0)}%</span></h3>
                   <ChartContainer config={{ success_rate: { label: "Success", color: "var(--primary)" } }} className="h-[260px] w-full">
                     <LineChart data={data.walletSwap} margin={{ left: 4, right: 12, top: 8 }}>
                       <CartesianGrid vertical={false} />
-                      <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} />
+                      <XAxis dataKey="period" tickLine={false} axisLine={false} tickMargin={8} minTickGap={16} tickFormatter={(v) => monthLabel(String(v))} />
                       <YAxis domain={[50, 100]} tickFormatter={(v) => `${v}%`} tickLine={false} axisLine={false} width={40} />
-                      <ChartTooltip content={<ChartTooltipContent />} />
+                      <ChartTooltip content={<ChartTooltipContent labelFormatter={(_, p) => monthLabel(String(p?.[0]?.payload?.period ?? ""))} />} />
                       <Line type="monotone" dataKey="success_rate" stroke="var(--color-success_rate)" strokeWidth={2.5} dot={{ r: 3 }} />
                     </LineChart>
                   </ChartContainer>
@@ -108,12 +187,13 @@ export default function WalletPage() {
               </div>
             </Section>
 
+            {/* What to do next */}
             <Section title="What to do next">
               <div className="grid gap-4 lg:grid-cols-3">
                 {[
-                  { tone: "text-red-600", head: "🔴 Fix first", items: ["Wallet creation failures (~38% after password confirm)", "Swap success rate sliding (92% → ~68%)", "Investigate BSC concentration risk (98.5% of volume)"] },
-                  { tone: "text-amber-600", head: "🟡 Invest in", items: ["Drive penetration from active browser users (~1.7% today)", "Day-1 / day-7 return hooks for new wallets", "Multi-chain depth beyond BSC"] },
-                  { tone: "text-emerald-600", head: "🟢 Protect", items: ["Backup adoption climbing (0% → ~29%)", "Real swap volume ($3.6M lifetime)", "Organic-only measurement (bots filtered)"] },
+                  { tone: "text-red-600", head: "🔴 Fix first", items: [`Creation leak: ${leak.from} → ${leak.to} drops ${fmtPct0(leak.drop)}`, `Swap success ${fmtPctRaw(swap.cur)} — ${swap.cur >= 80 ? "hold above" : "below"} the 80% target`, `${topChain?.chain_name} concentration ${fmtPct0(topChainPct)} — single-chain risk`] },
+                  { tone: "text-amber-600", head: "🟡 Invest in", items: [`Penetration ${fmtPct(pen.cur)} of browser MAU — convert active browser users`, "Day-1 / day-7 return hooks for new wallets", `Multi-chain depth beyond ${topChain?.chain_name}`] },
+                  { tone: "text-emerald-600", head: "🟢 Protect", items: [`Backup adoption ${fmtPctRaw(backup.cur)} (safety + retention)`, `Real swap volume (${fmtUsd(data.totals.swap_volume)} lifetime)`, "Organic-only measurement (April bot spike filtered)"] },
                 ].map((col) => (
                   <Card key={col.head} className="p-5">
                     <h3 className={`mb-3 text-sm font-semibold ${col.tone}`}>{col.head}</h3>
@@ -123,11 +203,13 @@ export default function WalletPage() {
               </div>
             </Section>
 
+            {/* Methodology */}
             <Section title="Methodology & data quality">
               <ul className="space-y-1.5 text-sm text-muted-foreground">
-                <li><strong className="text-foreground">Penetration</strong> — wallet MAU ÷ browser MAU; rough (denominators span platform-bucket noise) but directionally low single-digit %.</li>
-                <li><strong className="text-foreground">April 2026</strong> — the 205K new-wallet spike is a bot/airdrop event; excluded from the trend, flagged in lifetime totals.</li>
-                <li><strong className="text-foreground">Jan–Apr volume gap</strong> — a known tracking-pipeline gap (zeros), recovered from May.</li>
+                <li><strong className="text-foreground">Cadence</strong> — wallet telemetry is monthly only (no weekly). MoM compares the last complete month vs the prior clean month; April-2026 is skipped.</li>
+                <li><strong className="text-foreground">Penetration</strong> — wallet MAU ÷ browser MAU (all platforms); rough (denominators span platform-bucket noise) but directionally low single-digit %.</li>
+                <li><strong className="text-foreground">April 2026</strong> — the 205K new-wallet spike is a bot/airdrop event; excluded from MoM and trends, kept in lifetime totals.</li>
+                <li><strong className="text-foreground">Jan–Apr volume gap</strong> — a known tracking-pipeline gap (zeros), recovered from May; lifetime volume is understated for that window.</li>
                 <li><strong className="text-foreground">Organic only</strong> — excludes <code>script</code>-tagged bot traffic; queried client-side from parquet via DuckDB-WASM.</li>
               </ul>
             </Section>
