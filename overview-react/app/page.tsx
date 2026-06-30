@@ -165,7 +165,19 @@ export default function Page() {
         const eng = pick(grain === "week" ? data.engaged : data.engagedMonthly, "engaged_minutes");
         const habit = grain === "week" ? pick(data.whuWeekly, "whu") : pick(data.mhuMonthly, "mhu");
         const habitTitle = grain === "week" ? "Weekly Habitual Users (≥3 days)" : "Monthly Habitual Users (≥10 days)";
-        const nu = grain === "week" ? pick(data.newUsersWeekly, "new_users") : pick(data.newUsersMonthly, "new_users");
+        // New users per platform (grain-aware, honours the clean toggle + platform filter).
+        const nuSeriesAll = grain === "week" ? data.newUsersOsWeekly : data.newUsersOsMonthly;
+        const nuSeries = dropApril ? nuSeriesAll.filter((p) => p.period !== APRIL) : nuSeriesAll;
+        const nuLast = nuSeries.at(-1);
+        const nuPrevRow = nuSeries.at(-2);
+        const nuVal = (row: typeof nuLast, o: Os) => Number((row as unknown as Record<string, number>)?.[o] ?? 0);
+        const nuOs = view.os.map((o) => ({ os: o, value: nuVal(nuLast, o) })).sort((a, b) => b.value - a.value);
+        const nuTotal = view.os.reduce((s, o) => s + nuVal(nuLast, o), 0);
+        const nuPrev = view.os.reduce((s, o) => s + nuVal(nuPrevRow, o), 0);
+        const nuDelta = nuPrev ? nuTotal / nuPrev - 1 : 0;
+        const nuMax = Math.max(...nuOs.map((x) => x.value), 1);
+        const nuCur = nuLast?.period ?? "";
+        const nuPrevP = nuPrevRow?.period ?? "";
         const flow = data.wauFlowWeekly;
         const fl = flow.at(-1) ?? { period: "", retained: 0, churned: 0, resurrected: 0, new_active: 0 };
         const wauNow = fl.retained + fl.new_active + fl.resurrected;
@@ -358,12 +370,29 @@ export default function Page() {
             {/* Leading indicators */}
             <Section title="Leading indicators" aside={<span className="text-sm text-muted-foreground">predict future {view.metric}</span>}>
               <div className="grid grid-cols-2 gap-4">
-                <MetricCard
-                  title={isMonth ? "New users / month" : "New users / week"}
-                  info={<><p><strong>What.</strong> First-time users acquired in the period — the top of the funnel.</p><p><strong>How.</strong> Sum of new desktop + mobile users from daily metrics.</p><p>{winLine(nu.cur, nu.prevP)}</p></>}
-                  value={fmtNum(nu.value)} delta={nu.delta} deltaLabel={view.deltaLabel} ok={nu.delta >= 0}
-                  spark={nu.s} grain={grain}
-                />
+                <Card className="gap-0 p-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                      {isMonth ? "New users / month" : "New users / week"}
+                      <InfoTip><><p><strong>What.</strong> First-time users acquired in the period — top of the funnel.</p><p><strong>How.</strong> New users per platform from daily metrics (<code>is_new_user</code> on desktop, <code>first_open</code> on mobile); overall = the selected platforms combined, bars rank platforms (use the Platform filter to scope).</p><p>{winLine(nuCur, nuPrevP)}</p></></InfoTip>
+                    </span>
+                    <StatusPill ok={nuDelta >= 0} />
+                  </div>
+                  <div className="mt-1.5 text-3xl font-bold tracking-tight tabular-nums">{fmtNum(nuTotal)}</div>
+                  <div className="mt-1.5"><Delta value={nuDelta} label={view.deltaLabel} /></div>
+                  <div className="mt-4 space-y-2">
+                    {nuOs.map((s) => (
+                      <div key={s.os} className="flex items-center gap-2 text-sm">
+                        <OsIcon os={s.os} className="size-3.5" />
+                        <span className="w-16 shrink-0 text-xs text-muted-foreground">{s.os}</span>
+                        <div className="h-2 flex-1 rounded-full bg-muted">
+                          <div className="h-2 rounded-full" style={{ width: `${(s.value / nuMax) * 100}%`, background: OS_COLOR[s.os] }} />
+                        </div>
+                        <span className="w-14 shrink-0 text-right tabular-nums">{fmtNum(s.value)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
                 <Card className="gap-0 p-5">
                   <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                     Stickiness (DAU/WAU)

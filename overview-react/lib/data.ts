@@ -20,7 +20,7 @@ export type MonthlyMarket = { country: string; mau: number; mau_prev: number; ma
 export type SeriesRow = { period: string; platform: string; active_users: number };
 export type MhuPoint = { period: string; mhu: number };
 export type WhuPoint = { period: string; whu: number };
-export type NewUsersPoint = { period: string; new_users: number };
+export type NewUsersOsRow = { period: string; Windows: number; macOS: number; Android: number; iOS: number };
 export type DauOs = { Windows: number; macOS: number; Android: number; iOS: number };
 export type Totals = { swap_volume: number; wallets: number; markets: number };
 export type Crash = {
@@ -56,8 +56,8 @@ export type Overview = {
   mhuMonthly: MhuPoint[];
   whuWeekly: WhuPoint[];
   marketsMonthly: MonthlyMarket[];
-  newUsersWeekly: NewUsersPoint[];
-  newUsersMonthly: NewUsersPoint[];
+  newUsersOsWeekly: NewUsersOsRow[];
+  newUsersOsMonthly: NewUsersOsRow[];
   downloads: DownloadRow[];
   dauOs: DauOs;
 };
@@ -192,26 +192,28 @@ const SQL = {
       (SELECT AVG(dau_macos)   FROM herond_us.desktop_daily_metrics, dm WHERE date > dm.d - INTERVAL 7 DAY) AS "macOS",
       (SELECT AVG(dau_android) FROM herond_apac.mobile_daily_metrics, mm WHERE date > mm.d - INTERVAL 7 DAY) AS "Android",
       (SELECT AVG(dau_ios)     FROM herond_apac.mobile_daily_metrics, mm WHERE date > mm.d - INTERVAL 7 DAY) AS "iOS"`,
-  // New users / week series, summed across desktop + mobile daily metrics. Pre-spike
+  // New users per OS, weekly series (desktop + mobile daily metrics). Pre-spike
   // weeks dropped and the current partial week excluded.
-  newUsersWeekly: `
+  newUsersOsWeekly: `
     WITH dd AS (
-      SELECT date, (new_users_windows + new_users_macos) AS n FROM herond_us.desktop_daily_metrics
+      SELECT date, new_users_windows AS w, new_users_macos AS m, 0 AS a, 0 AS i FROM herond_us.desktop_daily_metrics
       UNION ALL
-      SELECT date, (new_users_android + new_users_ios) AS n FROM herond_apac.mobile_daily_metrics
+      SELECT date, 0, 0, new_users_android, new_users_ios FROM herond_apac.mobile_daily_metrics
     )
-    SELECT strftime(date_trunc('week', date), '%Y-%m-%d') AS period, SUM(n) AS new_users
+    SELECT strftime(date_trunc('week', date), '%Y-%m-%d') AS period,
+      SUM(w) AS "Windows", SUM(m) AS "macOS", SUM(a) AS "Android", SUM(i) AS "iOS"
     FROM dd
     WHERE date >= DATE '2026-04-20' AND date < date_trunc('week', current_date)
     GROUP BY 1 ORDER BY 1`,
-  // New users / month series; the current partial month excluded, April kept.
-  newUsersMonthly: `
+  // New users per OS, monthly series; the current partial month excluded, April kept.
+  newUsersOsMonthly: `
     WITH dd AS (
-      SELECT date, (new_users_windows + new_users_macos) AS n FROM herond_us.desktop_daily_metrics
+      SELECT date, new_users_windows AS w, new_users_macos AS m, 0 AS a, 0 AS i FROM herond_us.desktop_daily_metrics
       UNION ALL
-      SELECT date, (new_users_android + new_users_ios) AS n FROM herond_apac.mobile_daily_metrics
+      SELECT date, 0, 0, new_users_android, new_users_ios FROM herond_apac.mobile_daily_metrics
     )
-    SELECT strftime(date_trunc('month', date), '%Y-%m') AS period, SUM(n) AS new_users
+    SELECT strftime(date_trunc('month', date), '%Y-%m') AS period,
+      SUM(w) AS "Windows", SUM(m) AS "macOS", SUM(a) AS "Android", SUM(i) AS "iOS"
     FROM dd
     WHERE date < date_trunc('month', current_date)
     GROUP BY 1 ORDER BY 1`,
@@ -230,7 +232,7 @@ const SQL = {
 };
 
 export async function loadOverview(): Promise<Overview> {
-  const [pulse, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, crashVersions, walletKpi, retOs, wauFlowWeekly, markets, engaged, engagedMonthly, mhuMonthly, whuWeekly, marketsMonthly, newUsersWeekly, newUsersMonthly, downloads, walletNew, walletSwap, walletBackup, dauOs] =
+  const [pulse, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, crashVersions, walletKpi, retOs, wauFlowWeekly, markets, engaged, engagedMonthly, mhuMonthly, whuWeekly, marketsMonthly, newUsersOsWeekly, newUsersOsMonthly, downloads, walletNew, walletSwap, walletBackup, dauOs] =
     await Promise.all([
       query<Pulse>(SQL.pulse),
       query<SeriesRow>(SQL.weekly),
@@ -252,8 +254,8 @@ export async function loadOverview(): Promise<Overview> {
       query<MhuPoint>(SQL.mhuMonthly),
       query<WhuPoint>(SQL.whuWeekly),
       query<MonthlyMarket>(SQL.marketsMonthly),
-      query<NewUsersPoint>(SQL.newUsersWeekly),
-      query<NewUsersPoint>(SQL.newUsersMonthly),
+      query<NewUsersOsRow>(SQL.newUsersOsWeekly),
+      query<NewUsersOsRow>(SQL.newUsersOsMonthly),
       query<DownloadRow>(SQL.downloads),
       query<WalletNewPoint>(SQL.walletNew),
       query<WalletSwapPoint>(SQL.walletSwap),
@@ -265,7 +267,7 @@ export async function loadOverview(): Promise<Overview> {
     retention, totals: totals[0], crash: crash[0], crashVersion: crashVersion[0] ?? null,
     crashVersions, walletKpi: walletKpi[0], retOs,
     wauFlowWeekly, markets, engaged, downloads,
-    engagedMonthly, mhuMonthly, whuWeekly, marketsMonthly, newUsersWeekly, newUsersMonthly,
+    engagedMonthly, mhuMonthly, whuWeekly, marketsMonthly, newUsersOsWeekly, newUsersOsMonthly,
     walletNew, walletSwap, walletBackup, dauOs: dauOs[0] ?? { Windows: 0, macOS: 0, Android: 0, iOS: 0 },
   };
 }
