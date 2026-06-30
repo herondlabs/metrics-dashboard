@@ -354,7 +354,7 @@ export default function Page() {
                 <MetricCard
                   title="Stickiness (DAU/WAU)" grain={grain}
                   info={<><p><strong>What.</strong> Of the users active this week, how many use Herond on a typical day — depth &amp; frequency of use.</p><p><strong>How.</strong> DAU ÷ WAU, all platforms ≈ {(data.pulse.stickiness * 7).toFixed(1)} active days per week. DAU comes from the desktop + mobile scorecards.</p><p>Note: this is DAU/<strong>WAU</strong>, not the more common DAU/MAU, so it reads higher — judge it on a 35–50% = healthy scale.</p></>}
-                  value={fmtPct(data.pulse.stickiness)} hint="depth of weekly use"
+                  value={fmtPct(data.pulse.stickiness)} sub={`≈ ${(data.pulse.stickiness * 7).toFixed(1)} days / week`} hint="depth of weekly use"
                 />
               </div>
               <Card className="mt-4 p-5">
