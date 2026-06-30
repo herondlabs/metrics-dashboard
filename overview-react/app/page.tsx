@@ -233,20 +233,24 @@ export default function Page() {
                 </Card>
               ) : (
                 <Card className="p-5">
-                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h3 className="flex items-center gap-1.5 text-sm font-semibold">
+                    Weekly Active Users (WAU) flow
+                    <InfoTip><><p><strong>What.</strong> How this week&rsquo;s WAU breaks down by where each user came from.</p><p><strong>Identity.</strong> WAU = Retained + New + Resurrected. Net change vs last week = (New + Resurrected) − Churned.</p><p>All platforms, week over week.</p></></InfoTip>
+                  </h3>
+                  <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <span className="text-2xl font-bold tabular-nums">{fmtNum(f.wau)}</span>
-                    <span className="text-sm text-muted-foreground">this week</span>
+                    <span className="text-sm text-muted-foreground">WAU this week</span>
                     <span className={cn("text-sm font-semibold tabular-nums", net >= 0 ? "text-emerald-600" : "text-red-600")}>{net >= 0 ? "▲" : "▼"} {fmtNum(Math.abs(net))} vs last week</span>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {[
-                      { l: "Retained", v: f.retained, c: "text-foreground", s: "" },
-                      { l: "New", v: f.new_active, c: "text-emerald-600", s: "+" },
-                      { l: "Resurrected", v: f.resurrected, c: "text-emerald-600", s: "+" },
-                      { l: "Churned", v: f.churned, c: "text-red-600", s: "−" },
+                      { l: "Retained", v: f.retained, c: "text-foreground", s: "", tip: "Active last week AND this week — your stable core that carried over." },
+                      { l: "New", v: f.new_active, c: "text-emerald-600", s: "+", tip: "First-ever users this week (first seen within the last 10 weeks)." },
+                      { l: "Resurrected", v: f.resurrected, c: "text-emerald-600", s: "+", tip: "Returned this week after being away ≥1 week — win-backs." },
+                      { l: "Churned", v: f.churned, c: "text-red-600", s: "−", tip: "Active last week but NOT this week — they dropped out. Shown to explain the change; not part of this week's total." },
                     ].map((x) => (
                       <div key={x.l} className="rounded-lg border p-3">
-                        <div className="text-xs text-muted-foreground">{x.l}</div>
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground">{x.l}<InfoTip>{x.tip}</InfoTip></div>
                         <div className={cn("mt-0.5 text-lg font-bold tabular-nums", x.c)}>{x.s}{fmtNum(x.v)}</div>
                       </div>
                     ))}
