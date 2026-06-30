@@ -638,9 +638,9 @@ export default function Page() {
             <Section title="What to do next">
               <div className="grid gap-4 lg:grid-cols-3">
                 {[
-                  { tone: "text-red-600", head: "🔴 Fix first", items: ["Instrument core browser features (Shield / set-default) — 0 events today", "Churn > acquisition — plug the leak before buying more installs", "Watch release v2.6.6 (91.3% crash-free)"] },
-                  { tone: "text-amber-600", head: "🟡 Invest in", items: ["Reactivation in Indonesia / India (markets flat-to-shrinking)", "Set-default-browser activation flow", "Wallet adoption — see the Wallet tab"] },
-                  { tone: "text-emerald-600", head: "🟢 Protect", items: ["Windows retention gains (9% → 27%)", "Crash-free rate (98–99%)", "Resurrection engine (4.2K/wk return)"] },
+                  { tone: "text-red-600", head: "🔴 Fix first", items: ["Hotfix v2.6.6 on Android — 88.6% crash-free, Android-only (iOS fine)", "D7 retention ~7% — far below Brave 38% / Edge 19%; fix first-week activation", "Desktop engagement_time_msec over-counts ~100× — ENGAGEMENT_TIME_MSEC_FIX.md"] },
+                  { tone: "text-amber-600", head: "🟡 Invest in", items: ["Retain new Android users — high acquisition, fast week-1 drop-off", "Stabilize desktop device_id — churn/refill inflates new & resurrected", "Turn on Windows/macOS crash tracking — DESKTOP_CRASH_TRACKING.md"] },
+                  { tone: "text-emerald-600", head: "🟢 Protect", items: ["Resurrection engine (~4.2K/wk return)", "iOS crash-free (99%)", "Engaged attention (mobile)"] },
                 ].map((col) => (
                   <Card key={col.head} className="p-5">
                     <h3 className={cn("mb-3 text-sm font-semibold", col.tone)}>{col.head}</h3>
