@@ -20,7 +20,7 @@ import { Bug } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { pivotSeries } from "@/lib/data";
 import { useOverview } from "@/lib/use-overview";
-import { Delta, ErrorCard, fmtCompact, fmtNum, fmtPct, fmtPct0, Kpi, monthLabel, Section, StatusPill, weekRangeLabel } from "@/components/dash";
+import { Delta, ErrorCard, fmtCompact, fmtNum, fmtPct, fmtPct0, monthLabel, Section, StatusPill, weekRangeLabel } from "@/components/dash";
 import { InfoTip, MetricCard, Spark } from "@/components/metric";
 
 type Grain = "week" | "month" | "all";
@@ -201,9 +201,16 @@ export default function Page() {
         const net = wauNow - wauPrev;
         const dlSeries = data.downloads.map((d) => ({ period: d.period, value: d.Android + d.iOS + d.Desktop }));
         const dlNow = data.downloads.at(-1);
+        const dlPrevRow = data.downloads.at(-2);
         const dlTotal = dlSeries.at(-1)?.value ?? 0;
         const dlPrev = dlSeries.at(-2)?.value ?? 0;
         const dlMom = dlPrev ? dlTotal / dlPrev - 1 : 0;
+        const dlCard = (k: "Android" | "iOS" | "Desktop") => {
+          const cur = Number(dlNow?.[k] ?? 0);
+          const prev = Number(dlPrevRow?.[k] ?? 0);
+          return { cur, delta: prev ? cur / prev - 1 : 0, series: data.downloads.map((d) => ({ period: d.period, value: d[k] })) };
+        };
+        const dlA = dlCard("Android"), dlI = dlCard("iOS"), dlD = dlCard("Desktop");
         const dlConfig: ChartConfig = {
           Android: { label: "Android", color: "#16c784" },
           iOS: { label: "iOS", color: "#f59e0b" },
@@ -491,9 +498,9 @@ export default function Page() {
                   value={fmtNum(dlTotal)} delta={dlMom} deltaLabel="MoM" ok={dlMom >= 0}
                   spark={dlSeries} grain="month"
                 />
-                <Kpi title="Android" value={fmtNum(dlNow?.Android ?? 0)} hint="latest month" />
-                <Kpi title="iOS" value={fmtNum(dlNow?.iOS ?? 0)} hint="latest month" />
-                <Kpi title="Desktop" value={fmtNum(dlNow?.Desktop ?? 0)} hint="Win + macOS" />
+                <MetricCard title="Android" value={fmtNum(dlA.cur)} delta={dlA.delta} deltaLabel="MoM" spark={dlA.series} grain="month" accent="#16c784" />
+                <MetricCard title="iOS" value={fmtNum(dlI.cur)} delta={dlI.delta} deltaLabel="MoM" spark={dlI.series} grain="month" accent="#f59e0b" />
+                <MetricCard title="Desktop" value={fmtNum(dlD.cur)} sub="Win + macOS" delta={dlD.delta} deltaLabel="MoM" spark={dlD.series} grain="month" accent="#3373f6" />
               </div>
               <Card className="mt-4 p-5">
                 <h3 className="mb-3 text-sm font-semibold">Monthly downloads by platform</h3>
