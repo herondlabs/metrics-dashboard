@@ -248,7 +248,6 @@ export default function Page() {
                   </h3>
                   <div className="mt-2 flex flex-wrap items-baseline gap-x-3 gap-y-1">
                     <span className="text-2xl font-bold tabular-nums">{fmtNum(wauNow)}</span>
-                    <span className="text-sm text-muted-foreground">WAU this week</span>
                     <span className={cn("text-sm font-semibold tabular-nums", net >= 0 ? "text-emerald-600" : "text-red-600")}>{net >= 0 ? "▲" : "▼"} {fmtNum(Math.abs(net))} vs last week</span>
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -265,7 +264,6 @@ export default function Page() {
                       </div>
                     ))}
                   </div>
-                  <p className="mt-3 text-xs text-muted-foreground">Churn ({fmtNum(fl.churned)}) {fl.churned > fl.new_active + fl.resurrected ? "outpaces" : "is below"} acquisition ({fmtNum(fl.new_active + fl.resurrected)} new + resurrected) → net {net >= 0 ? "+" : "−"}{fmtNum(Math.abs(net))}.</p>
                 </Card>
               )}
 
