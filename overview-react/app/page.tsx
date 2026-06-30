@@ -328,11 +328,7 @@ export default function Page() {
               </Card>
 
               {/* Platform mix — decompose the total into its OS parts, kept inside Growth */}
-              <div className="mt-8 mb-4 flex items-baseline justify-between gap-3">
-                <h3 className="border-l-4 border-primary/40 pl-3 text-base font-bold tracking-tight">Platform mix · {view.metric}</h3>
-                <span className="text-sm text-muted-foreground">{view.os.join(" · ")}</span>
-              </div>
-              <div className="grid gap-4 lg:grid-cols-3">
+              <div className="mt-4 grid gap-4 lg:grid-cols-3">
                 <Card className="p-5">
                   <h3 className="text-sm font-semibold">Total &amp; mix</h3>
                   <ChartContainer config={view.cfg} className="mx-auto aspect-square max-h-[210px] w-full">
