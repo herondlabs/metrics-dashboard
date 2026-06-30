@@ -82,6 +82,12 @@ export default function WalletPage() {
         const topChain = data.chain[0];
         const topChainPct = topChain ? topChain.volume_usd / chainTotal : 0;
 
+        // Transacting depth + meaningful retention (newly surfaced).
+        const mtu = mom(mkSeries(data.walletMtu, "active_wallets"));
+        const signing = mom(mkSeries(data.walletSigning, "signing_monthly"));
+        const signingCumul = data.walletSigning.at(-1)?.signing_cumul ?? 0;
+        const ret = mom(clean(data.walletRetention7d).filter((r) => r.creators > 0).map((r) => ({ period: r.period, value: r.retention_pct })));
+
         const newClean = clean(data.walletNew);
 
         return (
@@ -91,7 +97,11 @@ export default function WalletPage() {
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
                 <MetricCard
                   title="Wallet MAU" grain="month" value={fmtNum(mau.cur)} delta={mau.delta} deltaLabel="MoM" spark={mau.s} accent="var(--chart-2)"
-                  info={<><p><strong>What.</strong> Distinct wallets active in the month.</p><p>{win(mau.curP, mau.prevP)}</p></>}
+                  info={<><p><strong>What.</strong> Distinct wallets active in the month (opened the wallet).</p><p>{win(mau.curP, mau.prevP)}</p></>}
+                />
+                <MetricCard
+                  title="Transacting wallets / mo" grain="month" value={fmtNum(mtu.cur)} delta={mtu.delta} deltaLabel="MoM" spark={mtu.s} accent="var(--primary)"
+                  info={<><p><strong>What.</strong> Wallets that signed ≥1 action (swap / send / approve) — the closest thing to a transacting-users north star (MTU). A funded, transacting wallet is the real unit of value, vs just &ldquo;opened&rdquo;.</p><p>{win(mtu.curP, mtu.prevP)}</p></>}
                 />
                 <MetricCard
                   title="Penetration" grain="month" value={fmtPct(pen.cur)} delta={pen.delta} deltaLabel="MoM" spark={pen.s} sparkFmt={fmtPct} accent="var(--chart-3)"
@@ -156,6 +166,27 @@ export default function WalletPage() {
               </div>
             </Section>
 
+            {/* Activity & retention — transacting behaviour, newly surfaced */}
+            <Section title="Activity & retention" aside={<span className="text-sm text-muted-foreground">do they transact — and come back?</span>}>
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+                <MetricCard
+                  title="7-day swap retention" grain="month" value={fmtPctRaw(ret.cur)} delta={ret.delta} deltaLabel="MoM" ok={ret.cur >= 10}
+                  spark={ret.s} sparkFmt={(n) => `${n.toFixed(0)}%`} accent="var(--chart-2)"
+                  info={<><p><strong>What.</strong> Of wallets created in a cohort month, the share that completed a swap within 7 days — the meaningful &ldquo;did they actually use it&rdquo; retention (not app-open).</p><p>{win(ret.curP, ret.prevP)}</p></>}
+                />
+                <MetricCard
+                  title="Transacting rate" grain="month" value={fmtPct(mau.cur ? mtu.cur / mau.cur : 0)} ok={mau.cur ? mtu.cur / mau.cur >= 0.1 : false}
+                  hint={`${fmtNum(mtu.cur)} of ${fmtNum(mau.cur)} active wallets`}
+                  info={<><p><strong>What.</strong> Transacting wallets ÷ active wallets — the activation gap. Under ~1% means almost everyone who opens the wallet never transacts.</p></>}
+                />
+                <MetricCard
+                  title="Signing events / mo" grain="month" value={fmtNum(signing.cur)} delta={signing.delta} deltaLabel="MoM" spark={signing.s} accent="var(--primary)"
+                  info={<><p><strong>What.</strong> Swap / send / approve confirmation <em>events</em> per month (not users, and not identity-filtered — so far above the transacting-wallet count). {fmtNum(signingCumul)} lifetime.</p><p>{win(signing.curP, signing.prevP)}</p></>}
+                />
+              </div>
+              <p className="mt-3 text-xs text-muted-foreground">Only ~{fmtPct(mau.cur ? mtu.cur / mau.cur : 0)} of monthly-active wallets transact — a large activation gap. Wallet adoption by platform/surface isn&rsquo;t shown: the available source counts all browser users, not wallet users (see WALLET_METRICS_SPEC.md).</p>
+            </Section>
+
             {/* Trends */}
             <Section title="Trends" aside={<span className="text-sm text-muted-foreground">monthly · April excluded</span>}>
               <div className="grid gap-4 lg:grid-cols-2">
@@ -192,7 +223,7 @@ export default function WalletPage() {
               <div className="grid gap-4 lg:grid-cols-3">
                 {[
                   { tone: "text-red-600", head: "🔴 Fix first", items: [`Creation leak: ${leak.from} → ${leak.to} drops ${fmtPct0(leak.drop)}`, `Swap success ${fmtPctRaw(swap.cur)} — ${swap.cur >= 80 ? "hold above" : "below"} the 80% target`, `${topChain?.chain_name} concentration ${fmtPct0(topChainPct)} — single-chain risk`] },
-                  { tone: "text-amber-600", head: "🟡 Invest in", items: [`Penetration ${fmtPct(pen.cur)} of browser MAU — convert active browser users`, "Day-1 / day-7 return hooks for new wallets", `Multi-chain depth beyond ${topChain?.chain_name}`] },
+                  { tone: "text-amber-600", head: "🟡 Invest in", items: [`Penetration ${fmtPct(pen.cur)} of browser MAU — convert active browser users`, `Only ${fmtPctRaw(ret.cur)} swap within 7 days — drive created → first transaction`, `Multi-chain depth beyond ${topChain?.chain_name}`] },
                   { tone: "text-emerald-600", head: "🟢 Protect", items: [`Backup adoption ${fmtPctRaw(backup.cur)} (safety + retention)`, `Real swap volume (${fmtUsd(data.totals.swap_volume)} lifetime)`, "Organic-only measurement (April bot spike filtered)"] },
                 ].map((col) => (
                   <Card key={col.head} className="p-5">
