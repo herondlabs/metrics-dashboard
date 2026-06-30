@@ -50,6 +50,17 @@ function OsIcon({ os, className }: { os: Os; className?: string }) {
 const TARGET = { crashFree: 0.995, d7: 0.1 };
 const APRIL = "2026-04"; // desktop bot-spike month
 
+// Competitor browser retention — Google Play, all countries, April 2026 (third-party
+// estimate). Android installs, so compare to our Android row. Chrome is the pre-installed
+// Android default → its curve is structurally inflated (users don't choose to install it).
+const COMPETITORS: { name: string; d1: number; d7: number; d30: number; note?: string }[] = [
+  { name: "Chrome", d1: 0.708875, d7: 0.677619, d30: 0.662972, note: "pre-installed default" },
+  { name: "Brave", d1: 0.497262, d7: 0.385097, d30: 0.326653 },
+  { name: "Cốc Cốc", d1: 0.456423, d7: 0.32385, d30: 0.241362 },
+  { name: "Firefox", d1: 0.391823, d7: 0.277418, d30: 0.225197 },
+  { name: "Edge", d1: 0.296411, d7: 0.186582, d30: 0.130704 },
+];
+
 export default function Page() {
   const { data, error } = useOverview();
   const [grain, setGrain] = useState<Grain>("week");
@@ -446,8 +457,20 @@ export default function Page() {
                       <TableCell className={cn("text-right tabular-nums", totD7 >= TARGET.d7 ? "text-emerald-600" : "text-amber-600")}>{fmtPct(totD7)}</TableCell>
                       <TableCell className="text-right tabular-nums">{fmtPct(totD30)}</TableCell>
                     </TableRow>
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={5} className="pt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Competitor browsers · Google Play · Android · Apr 2026</TableCell>
+                    </TableRow>
+                    {COMPETITORS.map((c) => (
+                      <TableRow key={c.name} className="text-muted-foreground hover:bg-transparent">
+                        <TableCell><span className="font-medium text-foreground/80">{c.name}</span>{c.note && <span className="ml-1.5 text-[10px]">({c.note})</span>}</TableCell>
+                        <TableCell className="text-right">—</TableCell>
+                        <TableCell className="text-right tabular-nums">{fmtPct(c.d1)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{fmtPct(c.d7)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{fmtPct(c.d30)}</TableCell>
+                      </TableRow>
+                    ))}
                     <TableRow className="text-muted-foreground hover:bg-transparent">
-                      <TableCell>Industry avg (mobile apps)*</TableCell>
+                      <TableCell>Industry avg (mobile apps)</TableCell>
                       <TableCell className="text-right">—</TableCell>
                       <TableCell className="text-right tabular-nums">~25%</TableCell>
                       <TableCell className="text-right tabular-nums">~11%</TableCell>
@@ -455,7 +478,7 @@ export default function Page() {
                     </TableRow>
                   </TableBody>
                 </Table>
-                <p className="mt-3 text-xs text-muted-foreground">D7 target ≥ {fmtPct0(TARGET.d7)}. Per-browser retention (Brave / Chrome / Edge / Firefox) isn&rsquo;t public — benchmarked vs general mobile-app retention. macOS cohort is tiny (~84).</p>
+                <p className="mt-3 text-xs text-muted-foreground">D7 target ≥ {fmtPct0(TARGET.d7)}. Competitor rows = Google Play retention, all countries, Apr 2026 (third-party estimate) — Android installs, so compare to our <strong>Android</strong> row; Chrome is the pre-installed Android default, so its curve is structurally higher. Our figures are all-platform matured cohorts (30–60d). macOS cohort is tiny (~84).</p>
               </Card>
             </Section>
 
