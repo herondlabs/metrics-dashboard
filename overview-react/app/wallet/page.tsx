@@ -17,6 +17,21 @@ const APRIL = "2026-04"; // bot/airdrop spike month — kept by default, dropped
 
 type MonthlyRow = { period: string };
 
+// Placeholder for a metric we know we want but don't yet instrument. Keeps the
+// gap visible so the team picks it up (details in tickets/WALLET_METRICS_SPEC.md).
+function NotTracked({ title, note }: { title: string; note: string }) {
+  return (
+    <Card className="gap-0 border-dashed p-5">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{title}</span>
+        <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Not tracked yet</span>
+      </div>
+      <div className="mt-1.5 text-3xl font-bold tracking-tight text-muted-foreground/30">—</div>
+      <p className="mt-1.5 text-xs text-muted-foreground">{note}</p>
+    </Card>
+  );
+}
+
 export default function WalletPage() {
   const { data, error } = useOverview();
   const [cleanBotSpike, setCleanBotSpike] = useState(false);
@@ -101,8 +116,39 @@ export default function WalletPage() {
 
         const newClean = clean(data.walletNew);
 
+        // Lifetime recovery-code backup rate (respects Clean bot spike).
+        const buRows = clean(data.walletBackup);
+        const lifeCreated = buRows.reduce((s, r) => s + r.created, 0);
+        const lifeBacked = buRows.reduce((s, r) => s + r.backed_up, 0);
+        const lifeBackupRate = lifeCreated ? lifeBacked / lifeCreated : 0;
+        // Wallet type — signing activity.
+        const typeTotal = data.walletTypeMix.reduce((s, t) => s + t.signing_events, 0) || 1;
+        const typeMax = data.walletTypeMix[0]?.signing_events ?? 1;
+        // Platform distribution (lifetime distinct accounts); aggregate duplicate labels.
+        const platAggMap = data.walletPlatform.reduce((m, p) => {
+          (m[p.platform_label] ??= { platform_label: p.platform_label, surface: p.surface, users: 0 }).users += p.users;
+          return m;
+        }, {} as Record<string, { platform_label: string; surface: string; users: number }>);
+        const platAgg = Object.values(platAggMap).sort((a, b) => b.users - a.users);
+        const platTotal = platAgg.reduce((s, p) => s + p.users, 0) || 1;
+        const platMax = platAgg[0]?.users ?? 1;
+        const surfaceTotals = platAgg.reduce((m, p) => { m[p.surface] = (m[p.surface] ?? 0) + p.users; return m; }, {} as Record<string, number>);
+
         return (
           <>
+            {/* Critical signals — lifetime safety/trust, with placeholders for gaps */}
+            <Section title="Critical signals · Lifetime" aside={<span className="text-sm text-muted-foreground">safety &amp; trust</span>}>
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+                <MetricCard
+                  title="Recovery code backup rate" grain="month" value={`${(lifeBackupRate * 100).toFixed(2)}%`} ok={lifeBackupRate >= 0.25}
+                  hint={`${fmtNum(lifeBacked)} of ${fmtNum(lifeCreated)} created wallets`}
+                  info={<><p><strong>What.</strong> Share of all created wallets that saved a recovery code (<code>toast_setup_recovery_code_success</code>), lifetime. No backup = unrecoverable wallet.</p><p>{cleanBotSpike ? "April excluded." : "Dragged down by April bot/airdrop wallets that never backed up — toggle Clean bot spike for the organic rate."}</p></>}
+                />
+                <NotTracked title="Scam / phishing blocks" note="Tx-simulation warnings shown & heeded, malicious-dApp blocks. Needs a security event — tickets/WALLET_METRICS_SPEC.md." />
+                <NotTracked title="Funded-wallet rate" note="% of created wallets that ever hold a balance — the activation gate. Needs a funding/balance event — tickets/WALLET_METRICS_SPEC.md." />
+              </div>
+            </Section>
+
             {/* Adoption */}
             <Section title="Adoption" aside={<span className="text-sm text-muted-foreground">a feature of the browser, not a separate product</span>}>
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
@@ -195,7 +241,41 @@ export default function WalletPage() {
                   info={<><p><strong>What.</strong> Swap / send / approve confirmation <em>events</em> per month (not users, and not identity-filtered — so far above the transacting-wallet count). {fmtNum(signingCumul)} lifetime.</p><p>{win(signing.curP, signing.prevP)}</p></>}
                 />
               </div>
-              <p className="mt-3 text-xs text-muted-foreground">Only ~{fmtPct(mau.cur ? mtu.cur / mau.cur : 0)} of monthly-active wallets transact — a large activation gap. Wallet adoption by platform/surface isn&rsquo;t shown: the available source counts all browser users, not wallet users (see tickets/WALLET_METRICS_SPEC.md).</p>
+              <p className="mt-3 text-xs text-muted-foreground">Only ~{fmtPct(mau.cur ? mtu.cur / mau.cur : 0)} of monthly-active wallets transact — a large activation gap; created → first transaction is the lever.</p>
+            </Section>
+
+            {/* Wallet type & platform — lifetime distribution */}
+            <Section title="Wallet type & platform · Lifetime" aside={<span className="text-sm text-muted-foreground">where signing &amp; accounts live</span>}>
+              <div className="grid gap-4 lg:grid-cols-2">
+                <Card className="p-5">
+                  <h3 className="mb-3 text-sm font-semibold">Wallet type — signing activity <span className="font-normal text-muted-foreground">· signing events</span></h3>
+                  <div className="flex flex-col">
+                    {data.walletTypeMix.map((t, i) => (
+                      <div key={t.wallet_tag_label} className={`flex items-center gap-3 py-2.5 ${i > 0 ? "border-t" : ""}`}>
+                        <span className="w-28 shrink-0 text-sm font-medium">{t.wallet_tag_label}</span>
+                        <div className="h-2 flex-1 rounded-full bg-muted"><div className="h-2 rounded-full bg-primary" style={{ width: `${(t.signing_events / typeMax) * 100}%` }} /></div>
+                        <span className="w-16 shrink-0 text-right text-sm tabular-nums">{fmtNum(t.signing_events)}</span>
+                        <span className="w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{fmtPct0(t.signing_events / typeTotal)}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-xs text-muted-foreground">Keyless dominates signing ({fmtPct0((data.walletTypeMix[0]?.signing_events ?? 0) / typeTotal)}) — seed-phrase &amp; private-key wallets are a thin minority.</p>
+                </Card>
+                <Card className="p-5">
+                  <h3 className="mb-1 text-sm font-semibold">Platform distribution <span className="font-normal text-muted-foreground">· distinct accounts, lifetime</span></h3>
+                  <p className="mb-3 text-xs text-muted-foreground">{Object.entries(surfaceTotals).sort((a, b) => b[1] - a[1]).map(([s, u]) => `${s} ${fmtPct0(u / platTotal)}`).join("  ·  ")}</p>
+                  <div className="flex flex-col">
+                    {platAgg.map((p, i) => (
+                      <div key={p.platform_label} className={`flex items-center gap-3 py-1.5 ${i > 0 ? "border-t" : ""}`}>
+                        <span className="w-40 shrink-0 text-sm">{p.platform_label}</span>
+                        <div className="h-2 flex-1 rounded-full bg-muted"><div className="h-2 rounded-full bg-primary" style={{ width: `${(p.users / platMax) * 100}%` }} /></div>
+                        <span className="w-16 shrink-0 text-right text-sm tabular-nums">{fmtCompact(p.users)}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-xs text-muted-foreground">Distinct accounts (<code>user_id</code>) by platform, all-time — Extension-led, Windows-heavy. Lifetime accounts, not monthly-active (cf. Wallet MAU). A wallet-signing-scoped version is in tickets/WALLET_METRICS_SPEC.md.</p>
+                </Card>
+              </div>
             </Section>
 
             {/* Trends */}
@@ -226,6 +306,15 @@ export default function WalletPage() {
                     </LineChart>
                   </ChartContainer>
                 </Card>
+              </div>
+            </Section>
+
+            {/* Monetization — not instrumented yet */}
+            <Section title="Monetization" aside={<span className="text-sm text-muted-foreground">not instrumented yet</span>}>
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+                <NotTracked title="Swap fee revenue" note="USD fees earned on swaps — the wallet's revenue line. Needs fee_usd on swap-success events — tickets/WALLET_METRICS_SPEC.md." />
+                <NotTracked title="Take rate (bps)" note="Fee ÷ swap volume. Needs fee_usd on swaps — tickets/WALLET_METRICS_SPEC.md." />
+                <NotTracked title="Assets held / TVL" note="USD balance held in wallets. Needs a balance snapshot or on-chain indexer — tickets/WALLET_METRICS_SPEC.md." />
               </div>
             </Section>
 

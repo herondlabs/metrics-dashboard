@@ -30,11 +30,13 @@ export type Crash = {
 export type CrashVersion = { platform: string; app_version: string; cf: number; au: number; cu: number; ce: number };
 export type WalletNewPoint = { period: string; new_wallets: number };
 export type WalletSwapPoint = { period: string; success_rate: number; initiated: number };
-export type WalletBackupPoint = { period: string; backup_pct: number };
+export type WalletBackupPoint = { period: string; backup_pct: number; created: number; backed_up: number };
 export type WalletMauPoint = { period: string; mau: number };
 export type WalletMtuPoint = { period: string; active_wallets: number };
 export type WalletSigningPoint = { period: string; signing_monthly: number; signing_cumul: number };
 export type WalletRetentionPoint = { period: string; creators: number; retained_7d: number; retention_pct: number };
+export type WalletTypeRow = { wallet_tag_label: string; signing_events: number };
+export type WalletPlatformRow = { platform_label: string; surface: string; users: number };
 
 export type Overview = {
   pulse: Pulse;
@@ -56,6 +58,8 @@ export type Overview = {
   walletMtu: WalletMtuPoint[];
   walletSigning: WalletSigningPoint[];
   walletRetention7d: WalletRetentionPoint[];
+  walletTypeMix: WalletTypeRow[];
+  walletPlatform: WalletPlatformRow[];
   retOs: RetOs[];
   wauFlowWeekly: WauFlowPoint[];
   markets: Market[];
@@ -142,11 +146,13 @@ const SQL = {
     LIMIT 20`,
   walletNew: `SELECT strftime(month_start, '%Y-%m') AS period, new_wallets FROM herond_us.wallet_new_monthly ORDER BY month_start`,
   walletSwap: `SELECT strftime(month_start, '%Y-%m') AS period, success_rate, initiated FROM herond_us.wallet_swap_rate_monthly ORDER BY month_start`,
-  walletBackup: `SELECT strftime(month_start, '%Y-%m') AS period, backup_pct FROM herond_us.wallet_backup_monthly ORDER BY month_start`,
+  walletBackup: `SELECT strftime(month_start, '%Y-%m') AS period, backup_pct, created, backed_up FROM herond_us.wallet_backup_monthly ORDER BY month_start`,
   walletMauMonthly: `SELECT strftime(month_start, '%Y-%m') AS period, mau FROM herond_us.wallet_active_users_monthly ORDER BY month_start`,
   walletMtu: `SELECT strftime(month, '%Y-%m') AS period, active_wallets FROM herond_us.wallet_active_signing_users_monthly ORDER BY month`,
   walletSigning: `SELECT strftime(month_start, '%Y-%m') AS period, signing_monthly, signing_cumul FROM herond_us.wallet_signing_monthly ORDER BY month_start`,
   walletRetention7d: `SELECT strftime(cohort_month, '%Y-%m') AS period, creators, retained_7d, retention_pct FROM herond_us.wallet_retention_7d ORDER BY cohort_month`,
+  walletTypeMix: `SELECT wallet_tag_label, signing_events FROM herond_us.wallet_type_mix ORDER BY signing_events DESC`,
+  walletPlatform: `SELECT platform_label, surface, users FROM herond_us.wallet_platform_users ORDER BY users DESC`,
   walletKpi: `
     SELECT
       (SELECT mau FROM herond_us.wallet_active_users_monthly ORDER BY month_start DESC LIMIT 1) AS wallet_mau,
@@ -237,7 +243,7 @@ const SQL = {
 };
 
 export async function loadOverview(): Promise<Overview> {
-  const [pulse, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, crashVersions, walletKpi, retOs, wauFlowWeekly, markets, engaged, engagedMonthly, mhuMonthly, whuWeekly, marketsMonthly, newUsersOsWeekly, newUsersOsMonthly, downloads, walletNew, walletSwap, walletBackup, dauOs, walletMauMonthly, walletMtu, walletSigning, walletRetention7d] =
+  const [pulse, weekly, monthly, geo, funnel, chain, retention, totals, crash, crashVersion, crashVersions, walletKpi, retOs, wauFlowWeekly, markets, engaged, engagedMonthly, mhuMonthly, whuWeekly, marketsMonthly, newUsersOsWeekly, newUsersOsMonthly, downloads, walletNew, walletSwap, walletBackup, dauOs, walletMauMonthly, walletMtu, walletSigning, walletRetention7d, walletTypeMix, walletPlatform] =
     await Promise.all([
       query<Pulse>(SQL.pulse),
       query<SeriesRow>(SQL.weekly),
@@ -270,6 +276,8 @@ export async function loadOverview(): Promise<Overview> {
       query<WalletMtuPoint>(SQL.walletMtu),
       query<WalletSigningPoint>(SQL.walletSigning),
       query<WalletRetentionPoint>(SQL.walletRetention7d),
+      query<WalletTypeRow>(SQL.walletTypeMix),
+      query<WalletPlatformRow>(SQL.walletPlatform),
     ]);
   return {
     pulse: pulse[0], weekly, monthly, geo, funnel, chain,
@@ -277,7 +285,7 @@ export async function loadOverview(): Promise<Overview> {
     crashVersions, walletKpi: walletKpi[0], retOs,
     wauFlowWeekly, markets, engaged, downloads,
     engagedMonthly, mhuMonthly, whuWeekly, marketsMonthly, newUsersOsWeekly, newUsersOsMonthly,
-    walletNew, walletSwap, walletBackup, walletMauMonthly, walletMtu, walletSigning, walletRetention7d,
+    walletNew, walletSwap, walletBackup, walletMauMonthly, walletMtu, walletSigning, walletRetention7d, walletTypeMix, walletPlatform,
     dauOs: dauOs[0] ?? { Windows: 0, macOS: 0, Android: 0, iOS: 0 },
   };
 }

@@ -23,6 +23,8 @@ const TABLES: { schema: string; name: string }[] = [
   { schema: "herond_us", name: "wallet_active_signing_users_monthly" },
   { schema: "herond_us", name: "wallet_signing_monthly" },
   { schema: "herond_us", name: "wallet_retention_7d" },
+  { schema: "herond_us", name: "wallet_type_mix" },
+  { schema: "herond_us", name: "wallet_platform_users" },
   { schema: "herond_us", name: "overview_wau_flow" },
   { schema: "herond_us", name: "overview_wau_flow_weekly" },
   { schema: "herond_us", name: "overview_engaged_attention" },
