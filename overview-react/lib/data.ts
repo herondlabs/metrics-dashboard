@@ -168,7 +168,7 @@ const SQL = {
     ) GROUP BY period ORDER BY period`,
   // Mobile-only: desktop engagement_time_msec is a cumulative/wall-clock value
   // (not a GA4-style incremental delta) and over-counts ~100x, so it is excluded
-  // until the client field is fixed. See ENGAGEMENT_TIME_MSEC_FIX.md.
+  // until the client field is fixed. See tickets/ENGAGEMENT_TIME_MSEC_FIX.md.
   engaged: `SELECT strftime(week_start, '%Y-%m-%d') AS period, engaged_minutes FROM herond_apac.overview_engaged_attention ORDER BY week_start`,
   engagedMonthly: `SELECT strftime(month, '%Y-%m') AS period, engaged_minutes FROM herond_apac.overview_engaged_attention_monthly ORDER BY month`,
   // Monthly Habitual Users series (us + apac), last ~12 complete months incl. April.

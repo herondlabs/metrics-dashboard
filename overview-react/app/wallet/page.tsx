@@ -184,7 +184,7 @@ export default function WalletPage() {
                   info={<><p><strong>What.</strong> Swap / send / approve confirmation <em>events</em> per month (not users, and not identity-filtered — so far above the transacting-wallet count). {fmtNum(signingCumul)} lifetime.</p><p>{win(signing.curP, signing.prevP)}</p></>}
                 />
               </div>
-              <p className="mt-3 text-xs text-muted-foreground">Only ~{fmtPct(mau.cur ? mtu.cur / mau.cur : 0)} of monthly-active wallets transact — a large activation gap. Wallet adoption by platform/surface isn&rsquo;t shown: the available source counts all browser users, not wallet users (see WALLET_METRICS_SPEC.md).</p>
+              <p className="mt-3 text-xs text-muted-foreground">Only ~{fmtPct(mau.cur ? mtu.cur / mau.cur : 0)} of monthly-active wallets transact — a large activation gap. Wallet adoption by platform/surface isn&rsquo;t shown: the available source counts all browser users, not wallet users (see tickets/WALLET_METRICS_SPEC.md).</p>
             </Section>
 
             {/* Trends */}

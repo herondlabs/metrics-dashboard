@@ -561,7 +561,7 @@ export default function Page() {
                 })}
               </div>
               {crashOs.length > 0 && (
-                <p className="mt-3 text-xs text-muted-foreground">Highest crash rate: {crashOs.map((c) => `${c.os} ${fmtPct(1 - c.cf)}`).join("  ›  ")}. Windows &amp; macOS not tracked yet — see <code>DESKTOP_CRASH_TRACKING.md</code>.</p>
+                <p className="mt-3 text-xs text-muted-foreground">Highest crash rate: {crashOs.map((c) => `${c.os} ${fmtPct(1 - c.cf)}`).join("  ›  ")}. Windows &amp; macOS not tracked yet — see <code>tickets/DESKTOP_CRASH_TRACKING.md</code>.</p>
               )}
               {worstVer && (
                 <div className="mt-4 rounded-lg border-l-[3px] border-l-amber-500 bg-amber-500/10 px-4 py-3">
@@ -638,8 +638,8 @@ export default function Page() {
             <Section title="What to do next">
               <div className="grid gap-4 lg:grid-cols-3">
                 {[
-                  { tone: "text-red-600", head: "🔴 Fix first", items: ["Hotfix v2.6.6 on Android — 88.6% crash-free, Android-only (iOS fine)", "D7 retention ~7% — far below Brave 38% / Edge 19%; fix first-week activation", "Desktop engagement_time_msec over-counts ~100× — ENGAGEMENT_TIME_MSEC_FIX.md"] },
-                  { tone: "text-amber-600", head: "🟡 Invest in", items: ["Retain new Android users — high acquisition, fast week-1 drop-off", "Stabilize desktop device_id — churn/refill inflates new & resurrected", "Turn on Windows/macOS crash tracking — DESKTOP_CRASH_TRACKING.md"] },
+                  { tone: "text-red-600", head: "🔴 Fix first", items: ["Hotfix v2.6.6 on Android — 88.6% crash-free, Android-only (iOS fine)", "D7 retention ~7% — far below Brave 38% / Edge 19%; fix first-week activation", "Desktop engagement_time_msec over-counts ~100× — tickets/ENGAGEMENT_TIME_MSEC_FIX.md"] },
+                  { tone: "text-amber-600", head: "🟡 Invest in", items: ["Retain new Android users — high acquisition, fast week-1 drop-off", "Stabilize desktop device_id — churn/refill inflates new & resurrected", "Turn on Windows/macOS crash tracking — tickets/DESKTOP_CRASH_TRACKING.md"] },
                   { tone: "text-emerald-600", head: "🟢 Protect", items: ["Resurrection engine (~4.2K/wk return)", "iOS crash-free (99%)", "Engaged attention (mobile)"] },
                 ].map((col) => (
                   <Card key={col.head} className="p-5">
@@ -654,7 +654,7 @@ export default function Page() {
             <Section title="Methodology & data quality">
               <ul className="space-y-1.5 text-sm text-muted-foreground">
                 <li><strong className="text-foreground">Periods</strong> — Week = last complete ISO week (Mon–Sun), WoW vs the week before. Month = last complete calendar month (e.g. {view.curPeriod && monthLabel(view.curPeriod)}), <em>not</em> a rolling 30 days; MoM vs the prior month. Hover any metric&rsquo;s <span className="font-medium">(i)</span> for its exact window.</li>
-                <li><strong className="text-foreground">North-star</strong> — Engaged Attention sums <code>engagement_time_msec</code>, <strong>mobile only (Android + iOS)</strong> for now. Desktop is temporarily excluded: its <code>engagement_time_msec</code> is cumulative/wall-clock (one event can report days of time) rather than a per-interval delta, which over-counts ~100× — fix tracked in <code>ENGAGEMENT_TIME_MSEC_FIX.md</code>. A full company NSM also needs ad-revenue events to express it in $.</li>
+                <li><strong className="text-foreground">North-star</strong> — Engaged Attention sums <code>engagement_time_msec</code>, <strong>mobile only (Android + iOS)</strong> for now. Desktop is temporarily excluded: its <code>engagement_time_msec</code> is cumulative/wall-clock (one event can report days of time) rather than a per-interval delta, which over-counts ~100× — fix tracked in <code>tickets/ENGAGEMENT_TIME_MSEC_FIX.md</code>. A full company NSM also needs ad-revenue events to express it in $.</li>
                 <li><strong className="text-foreground">WAU flow</strong> — new = first-seen in 10 weeks; resurrected = returned after ≥1 week away; computed per-user across consecutive weeks. All platforms, WoW.</li>
                 <li><strong className="text-foreground">Bot spike</strong> — April-2026 was a desktop-only bot spike. Weekly views already exclude the spike weeks; in monthly views April is <strong>kept by default</strong> and removed by the <strong>Clean bot spike</strong> toggle (which then compares against the prior clean month).</li>
                 <li><strong className="text-foreground">Browser scope</strong> — this tab is the Herond Browser product; the in-browser Wallet feature has its own tab. Organic only; queried client-side from parquet via DuckDB-WASM.</li>
