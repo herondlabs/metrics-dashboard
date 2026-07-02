@@ -436,8 +436,8 @@ ORDER BY so
 
   <div class="kpi-static-card">
     <p class="label">Web3 Audience</p>
-    <div class="value">18%</div>
-    <p class="sub">of MAU (May)</p>
+    <div class="value">14.4%</div>
+    <p class="sub">of external browsers · domain_view</p>
   </div>
   <div class="kpi-static-card">
     <p class="label">Wallet Linked</p>
