@@ -22,8 +22,11 @@ export type NamedCount = { name: string; value: number };
 export type PlatformRow = { platform: string; earners: number; hp_events: number };
 export type EventRow = { event_name: string; events: number; identified_users: number };
 
+export type NewPointsUsers = { new_points_users_7d: number; prev_7d: number };
+
 export type HerondPoint = {
   kpi: HpKpi;
+  newPointsUsers: NewPointsUsers;
   asOf: string;
   weekly: EarnerPoint[];
   monthly: EarnerPoint[];
@@ -40,6 +43,7 @@ export type HerondPoint = {
 
 const SQL = {
   kpi: `SELECT * FROM herond_us.hp_kpi`,
+  newPointsUsers: `SELECT new_points_users_7d, prev_7d FROM herond_us.hp_new_points_users`,
   asOf: `SELECT strftime(MAX(date), '%Y-%m-%d') AS data_as_of FROM herond_us.hp_sessions_daily`,
   weekly: `SELECT strftime(week_start, '%Y-%m-%d') AS period, active_earners, hp_events, session_starts
            FROM herond_us.hp_weekly_earners ORDER BY week_start`,
@@ -59,9 +63,10 @@ const SQL = {
 };
 
 export async function loadHerondPoint(): Promise<HerondPoint> {
-  const [kpi, asOf, weekly, monthly, daily, actions, streak, questFunnel, questDest, entry, endReason, platform, events] =
+  const [kpi, newPointsUsers, asOf, weekly, monthly, daily, actions, streak, questFunnel, questDest, entry, endReason, platform, events] =
     await Promise.all([
       query<HpKpi>(SQL.kpi),
+      query<NewPointsUsers>(SQL.newPointsUsers),
       query<{ data_as_of: string }>(SQL.asOf),
       query<EarnerPoint>(SQL.weekly),
       query<EarnerPoint>(SQL.monthly),
@@ -76,7 +81,8 @@ export async function loadHerondPoint(): Promise<HerondPoint> {
       query<EventRow>(SQL.events),
     ]);
   return {
-    kpi: kpi[0], asOf: asOf[0]?.data_as_of ?? "",
+    kpi: kpi[0], newPointsUsers: newPointsUsers[0] ?? { new_points_users_7d: 0, prev_7d: 0 },
+    asOf: asOf[0]?.data_as_of ?? "",
     weekly, monthly, daily, actions, streak, questFunnel, questDest, entry, endReason, platform, events,
   };
 }

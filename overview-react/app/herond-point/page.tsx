@@ -104,6 +104,17 @@ function EngageTile({ label, participants, events, evPerP, color, earners, upcom
   );
 }
 
+function ForkCol({ title, desc, tone, chip }: { title: string; desc: string; tone: "warn" | "blue" | "good"; chip?: string }) {
+  const c = tone === "warn" ? "#f59e0b" : tone === "good" ? "#16c784" : "#3373f6";
+  return (
+    <div>
+      <div className="flex items-center gap-2 text-[12px] font-semibold"><span className="h-2 w-2 rounded-full" style={{ background: c }} />{title}</div>
+      <div className="mt-1 text-[11px] leading-relaxed text-muted-foreground">{desc}</div>
+      {chip && <span className="mt-2 inline-block rounded-full bg-amber-500/12 px-2 py-0.5 text-[9px] font-bold uppercase text-amber-600">{chip}</span>}
+    </div>
+  );
+}
+
 type Lens = "growth" | "product";
 type Grain = "week" | "month" | "all";
 
@@ -172,23 +183,28 @@ export default function Page() {
               info={<><p>Distinct logged-in <code>user_id</code> with ≥1 Herond Point event this period. A floor: many HP events carry no user_id.</p></>}
               value={fmtNum(view.earners)} delta={view.delta} deltaLabel={view.deltaLabel}
               spark={view.series.map((r) => ({ period: r.period, value: r.active_earners }))} />
-            <NotTracked title="New Points Users" need="first-HP-earn flag per account (points_earn_events)" />
+            <MetricCard grain={grain} title="New Points Users" sub="7d first-earn · floor"
+              info="Distinct accounts whose first HP-earn event (check-in / browse / quest / lottery) falls in the last 7 days."
+              value={fmtNum(data.newPointsUsers.new_points_users_7d)} hint={`${fmtNum(data.newPointsUsers.prev_7d)} in the prior 7d`} />
             <NotTracked title="Landing → Activated" need="web analytics on points.herond.org (/welcome → activated)" />
             <NotTracked title="Earner retention D30" need="stable per-account session id (hp_session_id is a constant)" />
           </div>
 
           {lens === "growth" ? (
             <>
-              {/* FUNNEL */}
-              <Section title="The funnel" aside={<span className="text-sm text-muted-foreground">count · % of prior step</span>}>
+              {/* FUNNEL — 3 landing entry paths → check-in → earn */}
+              <Section title="The funnel" aside={<span className="text-sm text-muted-foreground">3 landing paths → check-in → earn</span>}>
                 <Card className="p-5">
-                  <FunnelStep name="Landing" side="/welcome sessions" frac={1} tracked={false} />
-                  <FunnelStep name="Clicked entry CTA" side="Download / Earn Point" frac={0.88} tracked={false} />
-                  <FunnelStep name="Login success" side="auth · otp_success" frac={0.55} tracked={false} />
-                  <FunnelStep name="Reached Points Home" side="start_hp_session" count={data.kpi.session_starts} frac={0.42} conv="partial" tracked={true} />
-                  <FunnelStep name="First HP earned" side="points_earn_events" count={view.earners} frac={0.33} conv="" tracked={true} />
+                  <FunnelStep name="Landing" side="points.herond.org" frac={1} tracked={false} />
+                  <div className="my-3 grid gap-3 rounded-xl border border-dashed border-amber-400/40 bg-amber-500/[0.03] p-3.5 sm:grid-cols-3">
+                    <ForkCol tone="warn" title="Non-Herond browser" desc="sees Download button → goes to the download page" chip="install not attributable" />
+                    <ForkCol tone="blue" title="Herond · logged-out" desc="sees Earn point → account login → redirects back to HP" />
+                    <ForkCol tone="good" title="Herond · logged-in" desc="straight into the Herond Point check-in UI" />
+                  </div>
+                  <FunnelStep name="Reached HP UI (check-in)" side="start_hp_session" count={data.kpi.session_starts} frac={0.42} conv="partial" tracked={true} />
+                  <FunnelStep name="First HP earned" side="points_earn_events" count={view.earners} frac={0.33} tracked={true} />
                   <FunnelStep name="Retained" side="returned & earned" frac={0.12} tracked={false} />
-                  <p className="mt-2 text-xs text-muted-foreground">Only <strong>Reached Points Home</strong> (from <code>start_hp_session</code>, lifecycle unreliable) and <strong>First HP earned</strong> are measured today. Landing / CTA / Login / Retained need the points.herond.org web-analytics + a stable session id.</p>
+                  <p className="mt-2 text-xs text-muted-foreground">Landing splits by browser and login state (3 paths above). Only <strong>Reached HP UI</strong> (<code>start_hp_session</code>, lifecycle unreliable) and <strong>First HP earned</strong> are measured; landing / download / login steps need points.herond.org web-analytics + install attribution.</p>
                 </Card>
               </Section>
 
@@ -202,14 +218,11 @@ export default function Page() {
             </>
           ) : (
             <>
-              {/* ECONOMY (placeholder — backend DB) */}
-              <Section title="Points economy" aside={<span className="text-sm text-muted-foreground">balances live in the product backend, not analytics</span>}>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <NotTracked title="Users with points" need="balance snapshot (backend)" />
-                  <NotTracked title="HP distributed" need="points_earn_events value (backend)" />
-                  <NotTracked title="HP burnt / redeemed" need="points_spend_events (backend)" />
-                  <NotTracked title="Circulating supply" need="Σ balance snapshot (backend)" />
-                </div>
+              {/* ECONOMY — comes from Herond backend -> BigQuery, out of scope here */}
+              <Section title="Points economy">
+                <Card className="border-dashed p-5">
+                  <div className="text-sm leading-relaxed text-muted-foreground">Exact HP amounts (distributed / burnt / balances / circulating supply / leaderboard) are sourced from the <strong className="text-foreground">Herond backend → BigQuery</strong> pipeline and are not modeled in this dashboard.</div>
+                </Card>
               </Section>
 
               {/* QUESTS (real) */}
@@ -271,7 +284,6 @@ export default function Page() {
                 </div>
                 <div className="mt-4 grid gap-4 lg:grid-cols-2">
                   <PieBlock title="Session entry surface" unit="sessions" info="Where HP sessions start." data={data.entry} />
-                  <NotTracked title="Leaderboard (top HP balance)" need="balance snapshot + herond.id (backend); internal-only" big />
                 </div>
               </Section>
 
