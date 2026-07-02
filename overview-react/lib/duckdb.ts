@@ -51,6 +51,22 @@ const TABLES: { schema: string; name: string }[] = [
   { schema: "herond_apac", name: "overview_engaged_attention_monthly" },
   { schema: "herond_apac", name: "overview_mhu" },
   { schema: "herond_apac", name: "overview_whu_weekly" },
+  // Herond Point (browse-to-earn rewards) — all custom-telemetry (herond_us).
+  { schema: "herond_us", name: "hp_kpi" },
+  { schema: "herond_us", name: "hp_weekly_earners" },
+  { schema: "herond_us", name: "hp_monthly_earners" },
+  { schema: "herond_us", name: "hp_sessions_daily" },
+  { schema: "herond_us", name: "hp_actions_daily" },
+  { schema: "herond_us", name: "hp_checkin_streak" },
+  { schema: "herond_us", name: "hp_quest_funnel" },
+  { schema: "herond_us", name: "hp_quest_destination" },
+  { schema: "herond_us", name: "hp_entry_source" },
+  { schema: "herond_us", name: "hp_session_end_reason" },
+  { schema: "herond_us", name: "hp_platform_mix" },
+  { schema: "herond_us", name: "hp_event_volume" },
+  // Web3 Audience (domain_view, non-Herond) — Snapshot page.
+  { schema: "herond_us", name: "web3_audience" },
+  { schema: "herond_us", name: "web3_audience_category" },
 ];
 
 let ready: Promise<duckdb.AsyncDuckDB> | null = null;

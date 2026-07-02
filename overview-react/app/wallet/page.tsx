@@ -13,7 +13,7 @@ import { pivotSeries } from "@/lib/data";
 import { ErrorCard, Section, fmtCompact, fmtNum, fmtPct, fmtPct0, fmtPctRaw, fmtUsd, monthLabel } from "@/components/dash";
 import { InfoTip, MetricCard, type SparkPoint } from "@/components/metric";
 
-const APRIL = "2026-04"; // bot/airdrop spike month — kept by default, dropped by the Clean bot spike toggle
+const APRIL = "2026-04"; // bot/airdrop spike month, kept by default, dropped by the Clean bot spike toggle
 
 type MonthlyRow = { period: string };
 
@@ -47,7 +47,7 @@ export default function WalletPage() {
           <div>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Wallet</h1>
             <p className="mt-2 max-w-[58ch] text-muted-foreground">
-              The in-browser Web3 wallet, measured as a feature of the browser — adoption, creation funnel, swaps and backup discipline.
+              The in-browser Web3 wallet, measured as a feature of the browser, adoption, creation funnel, swaps and backup discipline.
             </p>
           </div>
           {data && <Badge variant="secondary" className="gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />as of {data.pulse.data_as_of}</Badge>}
@@ -121,7 +121,7 @@ export default function WalletPage() {
         const lifeCreated = buRows.reduce((s, r) => s + r.created, 0);
         const lifeBacked = buRows.reduce((s, r) => s + r.backed_up, 0);
         const lifeBackupRate = lifeCreated ? lifeBacked / lifeCreated : 0;
-        // Wallet type — signing activity.
+        // Wallet type, signing activity.
         const typeTotal = data.walletTypeMix.reduce((s, t) => s + t.signing_events, 0) || 1;
         const typeMax = data.walletTypeMix[0]?.signing_events ?? 1;
         // Platform distribution (lifetime distinct accounts); aggregate duplicate labels.
@@ -136,16 +136,16 @@ export default function WalletPage() {
 
         return (
           <>
-            {/* Critical signals — lifetime safety/trust, with placeholders for gaps */}
+            {/* Critical signals, lifetime safety/trust, with placeholders for gaps */}
             <Section title="Critical signals · Lifetime" aside={<span className="text-sm text-muted-foreground">safety &amp; trust</span>}>
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
                 <MetricCard
                   title="Recovery code backup rate" grain="month" value={`${(lifeBackupRate * 100).toFixed(2)}%`} ok={lifeBackupRate >= 0.25}
                   hint={`${fmtNum(lifeBacked)} of ${fmtNum(lifeCreated)} created wallets`}
-                  info={<><p><strong>What.</strong> Share of all created wallets that saved a recovery code (<code>toast_setup_recovery_code_success</code>), lifetime. No backup = unrecoverable wallet.</p><p>{cleanBotSpike ? "April excluded." : "Dragged down by April bot/airdrop wallets that never backed up — toggle Clean bot spike for the organic rate."}</p></>}
+                  info={<><p><strong>What.</strong> Share of all created wallets that saved a recovery code (<code>toast_setup_recovery_code_success</code>), lifetime. No backup = unrecoverable wallet.</p><p>{cleanBotSpike ? "April excluded." : "Dragged down by April bot/airdrop wallets that never backed up, toggle Clean bot spike for the organic rate."}</p></>}
                 />
-                <NotTracked title="Scam / phishing blocks" note="Tx-simulation warnings shown & heeded, malicious-dApp blocks. Needs a security event — tickets/WALLET_METRICS_SPEC.md." />
-                <NotTracked title="Funded-wallet rate" note="% of created wallets that ever hold a balance — the activation gate. Needs a funding/balance event — tickets/WALLET_METRICS_SPEC.md." />
+                <NotTracked title="Scam / phishing blocks" note="Tx-simulation warnings shown & heeded, malicious-dApp blocks. Needs a security event, tickets/WALLET_METRICS_SPEC.md." />
+                <NotTracked title="Funded-wallet rate" note="% of created wallets that ever hold a balance, the activation gate. Needs a funding/balance event, tickets/WALLET_METRICS_SPEC.md." />
               </div>
             </Section>
 
@@ -158,15 +158,15 @@ export default function WalletPage() {
                 />
                 <MetricCard
                   title="Transacting wallets / mo" grain="month" value={fmtNum(mtu.cur)} delta={mtu.delta} deltaLabel="MoM" spark={mtu.s} accent="var(--primary)"
-                  info={<><p><strong>What.</strong> Wallets that signed ≥1 action (swap / send / approve) — the closest thing to a transacting-users north star (MTU). A funded, transacting wallet is the real unit of value, vs just &ldquo;opened&rdquo;.</p><p>{win(mtu.curP, mtu.prevP)}</p></>}
+                  info={<><p><strong>What.</strong> Wallets that signed ≥1 action (swap / send / approve), the closest thing to a transacting-users north star (MTU). A funded, transacting wallet is the real unit of value, vs just &ldquo;opened&rdquo;.</p><p>{win(mtu.curP, mtu.prevP)}</p></>}
                 />
                 <MetricCard
                   title="Penetration" grain="month" value={fmtPct(pen.cur)} delta={pen.delta} deltaLabel="MoM" spark={pen.s} sparkFmt={fmtPct} accent="var(--chart-3)"
-                  info={<><p><strong>What.</strong> Share of browser users who use the wallet.</p><p><strong>How.</strong> Wallet MAU ÷ browser MAU (all platforms), per month. Rough — denominators span platform-bucket noise.</p><p>{win(pen.curP, pen.prevP)}</p></>}
+                  info={<><p><strong>What.</strong> Share of browser users who use the wallet.</p><p><strong>How.</strong> Wallet MAU ÷ browser MAU (all platforms), per month. Rough, denominators span platform-bucket noise.</p><p>{win(pen.curP, pen.prevP)}</p></>}
                 />
                 <MetricCard
                   title="New wallets / mo" grain="month" value={fmtNum(nw.cur)} delta={nw.delta} deltaLabel="MoM" spark={nw.s} accent="var(--chart-2)"
-                  info={<><p><strong>What.</strong> First-time wallet creations (organic).</p><p>{cleanBotSpike ? "April-2026 (205K) bot/airdrop spike is excluded." : "Includes the April-2026 (205K) bot/airdrop spike — toggle Clean bot spike to drop it."}</p><p>{win(nw.curP, nw.prevP)}</p></>}
+                  info={<><p><strong>What.</strong> First-time wallet creations (organic).</p><p>{cleanBotSpike ? "April-2026 (205K) bot/airdrop spike is excluded." : "Includes the April-2026 (205K) bot/airdrop spike, toggle Clean bot spike to drop it."}</p><p>{win(nw.curP, nw.prevP)}</p></>}
                 />
                 <MetricCard
                   title="Swap success rate" grain="month" value={fmtPctRaw(swap.cur)} delta={swap.delta} deltaLabel="MoM" ok={swap.cur >= 80}
@@ -176,7 +176,7 @@ export default function WalletPage() {
                 <MetricCard
                   title="Backup adoption" grain="month" value={fmtPctRaw(backup.cur)} delta={backup.delta} deltaLabel="MoM" ok={backup.cur >= 25}
                   spark={backup.s} sparkFmt={(n) => `${n.toFixed(0)}%`} accent="var(--chart-2)"
-                  info={<><p><strong>What.</strong> Share of new wallets that back up their seed phrase — a safety/retention signal.</p><p>Target ≥ 25%. {win(backup.curP, backup.prevP)}</p></>}
+                  info={<><p><strong>What.</strong> Share of new wallets that back up their seed phrase, a safety/retention signal.</p><p>Target ≥ 25%. {win(backup.curP, backup.prevP)}</p></>}
                 />
                 <MetricCard
                   title="Cumulative swap volume" grain="month" value={fmtUsd(data.totals.swap_volume)} hint={`${topChain?.chain_name ?? ""} ≈ ${fmtPct0(topChainPct)}`}
@@ -218,37 +218,37 @@ export default function WalletPage() {
                       <Bar dataKey="volume_usd" fill="var(--color-volume_usd)" radius={4} />
                     </BarChart>
                   </ChartContainer>
-                  <p className="mt-2 text-xs text-muted-foreground">{fmtPct0(topChainPct)} of volume sits on {topChain?.chain_name} — single-chain concentration risk; multi-chain depth is thin.</p>
+                  <p className="mt-2 text-xs text-muted-foreground">{fmtPct0(topChainPct)} of volume sits on {topChain?.chain_name}, single-chain concentration risk; multi-chain depth is thin.</p>
                 </Card>
               </div>
             </Section>
 
-            {/* Activity & retention — transacting behaviour, newly surfaced */}
-            <Section title="Activity & retention" aside={<span className="text-sm text-muted-foreground">do they transact — and come back?</span>}>
+            {/* Activity & retention, transacting behaviour, newly surfaced */}
+            <Section title="Activity & retention" aside={<span className="text-sm text-muted-foreground">do they transact, and come back?</span>}>
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
                 <MetricCard
                   title="7-day swap retention" grain="month" value={fmtPctRaw(ret.cur)} delta={ret.delta} deltaLabel="MoM" ok={ret.cur >= 10}
                   spark={ret.s} sparkFmt={(n) => `${n.toFixed(0)}%`} accent="var(--chart-2)"
-                  info={<><p><strong>What.</strong> Of wallets created in a cohort month, the share that completed a swap within 7 days — the meaningful &ldquo;did they actually use it&rdquo; retention (not app-open).</p><p>{win(ret.curP, ret.prevP)}</p></>}
+                  info={<><p><strong>What.</strong> Of wallets created in a cohort month, the share that completed a swap within 7 days, the meaningful &ldquo;did they actually use it&rdquo; retention (not app-open).</p><p>{win(ret.curP, ret.prevP)}</p></>}
                 />
                 <MetricCard
                   title="Transacting rate" grain="month" value={fmtPct(mau.cur ? mtu.cur / mau.cur : 0)} ok={mau.cur ? mtu.cur / mau.cur >= 0.1 : false}
                   hint={`${fmtNum(mtu.cur)} of ${fmtNum(mau.cur)} active wallets`}
-                  info={<><p><strong>What.</strong> Transacting wallets ÷ active wallets — the activation gap. Under ~1% means almost everyone who opens the wallet never transacts.</p></>}
+                  info={<><p><strong>What.</strong> Transacting wallets ÷ active wallets, the activation gap. Under ~1% means almost everyone who opens the wallet never transacts.</p></>}
                 />
                 <MetricCard
                   title="Signing events / mo" grain="month" value={fmtNum(signing.cur)} delta={signing.delta} deltaLabel="MoM" spark={signing.s} accent="var(--primary)"
-                  info={<><p><strong>What.</strong> Swap / send / approve confirmation <em>events</em> per month (not users, and not identity-filtered — so far above the transacting-wallet count). {fmtNum(signingCumul)} lifetime.</p><p>{win(signing.curP, signing.prevP)}</p></>}
+                  info={<><p><strong>What.</strong> Swap / send / approve confirmation <em>events</em> per month (not users, and not identity-filtered, so far above the transacting-wallet count). {fmtNum(signingCumul)} lifetime.</p><p>{win(signing.curP, signing.prevP)}</p></>}
                 />
               </div>
-              <p className="mt-3 text-xs text-muted-foreground">Only ~{fmtPct(mau.cur ? mtu.cur / mau.cur : 0)} of monthly-active wallets transact — a large activation gap; created → first transaction is the lever.</p>
+              <p className="mt-3 text-xs text-muted-foreground">Only ~{fmtPct(mau.cur ? mtu.cur / mau.cur : 0)} of monthly-active wallets transact, a large activation gap; created → first transaction is the lever.</p>
             </Section>
 
-            {/* Wallet type & platform — lifetime distribution */}
+            {/* Wallet type & platform, lifetime distribution */}
             <Section title="Wallet type & platform · Lifetime" aside={<span className="text-sm text-muted-foreground">where signing &amp; accounts live</span>}>
               <div className="grid gap-4 lg:grid-cols-2">
                 <Card className="p-5">
-                  <h3 className="mb-3 text-sm font-semibold">Wallet type — signing activity <span className="font-normal text-muted-foreground">· signing events</span></h3>
+                  <h3 className="mb-3 text-sm font-semibold">Wallet type, signing activity <span className="font-normal text-muted-foreground">· signing events</span></h3>
                   <div className="flex flex-col">
                     {data.walletTypeMix.map((t, i) => (
                       <div key={t.wallet_tag_label} className={`flex items-center gap-3 py-2.5 ${i > 0 ? "border-t" : ""}`}>
@@ -259,7 +259,7 @@ export default function WalletPage() {
                       </div>
                     ))}
                   </div>
-                  <p className="mt-3 text-xs text-muted-foreground">Keyless dominates signing ({fmtPct0((data.walletTypeMix[0]?.signing_events ?? 0) / typeTotal)}) — seed-phrase &amp; private-key wallets are a thin minority.</p>
+                  <p className="mt-3 text-xs text-muted-foreground">Keyless dominates signing ({fmtPct0((data.walletTypeMix[0]?.signing_events ?? 0) / typeTotal)}), seed-phrase &amp; private-key wallets are a thin minority.</p>
                 </Card>
                 <Card className="p-5">
                   <h3 className="mb-1 text-sm font-semibold">Platform distribution <span className="font-normal text-muted-foreground">· distinct accounts, lifetime</span></h3>
@@ -273,7 +273,7 @@ export default function WalletPage() {
                       </div>
                     ))}
                   </div>
-                  <p className="mt-3 text-xs text-muted-foreground">Distinct accounts (<code>user_id</code>) by platform, all-time — Extension-led, Windows-heavy. Lifetime accounts, not monthly-active (cf. Wallet MAU). A wallet-signing-scoped version is in tickets/WALLET_METRICS_SPEC.md.</p>
+                  <p className="mt-3 text-xs text-muted-foreground">Distinct accounts (<code>user_id</code>) by platform, all-time, Extension-led, Windows-heavy. Lifetime accounts, not monthly-active (cf. Wallet MAU). A wallet-signing-scoped version is in tickets/WALLET_METRICS_SPEC.md.</p>
                 </Card>
               </div>
             </Section>
@@ -292,7 +292,7 @@ export default function WalletPage() {
                       <Bar dataKey="new_wallets" fill="var(--color-new_wallets)" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ChartContainer>
-                  <p className="mt-2 text-xs text-muted-foreground">{cleanBotSpike ? "April 2026 (205K) excluded — a bot/airdrop spike, not organic signups." : "The April-2026 spike (205K) is a bot/airdrop event, not organic — toggle Clean bot spike to exclude it."}</p>
+                  <p className="mt-2 text-xs text-muted-foreground">{cleanBotSpike ? "April 2026 (205K) excluded, a bot/airdrop spike, not organic signups." : "The April-2026 spike (205K) is a bot/airdrop event, not organic, toggle Clean bot spike to exclude it."}</p>
                 </Card>
                 <Card className="p-5">
                   <h3 className="mb-3 text-sm font-semibold">Swap success rate / month <span className={swap.cur >= 80 ? "font-normal text-muted-foreground" : "font-normal text-amber-600"}>· ~{swap.cur.toFixed(0)}%</span></h3>
@@ -309,12 +309,12 @@ export default function WalletPage() {
               </div>
             </Section>
 
-            {/* Monetization — not instrumented yet */}
+            {/* Monetization, not instrumented yet */}
             <Section title="Monetization" aside={<span className="text-sm text-muted-foreground">not instrumented yet</span>}>
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-                <NotTracked title="Swap fee revenue" note="USD fees earned on swaps — the wallet's revenue line. Needs fee_usd on swap-success events — tickets/WALLET_METRICS_SPEC.md." />
-                <NotTracked title="Take rate (bps)" note="Fee ÷ swap volume. Needs fee_usd on swaps — tickets/WALLET_METRICS_SPEC.md." />
-                <NotTracked title="Assets held / TVL" note="USD balance held in wallets. Needs a balance snapshot or on-chain indexer — tickets/WALLET_METRICS_SPEC.md." />
+                <NotTracked title="Swap fee revenue" note="USD fees earned on swaps, the wallet's revenue line. Needs fee_usd on swap-success events, tickets/WALLET_METRICS_SPEC.md." />
+                <NotTracked title="Take rate (bps)" note="Fee ÷ swap volume. Needs fee_usd on swaps, tickets/WALLET_METRICS_SPEC.md." />
+                <NotTracked title="Assets held / TVL" note="USD balance held in wallets. Needs a balance snapshot or on-chain indexer, tickets/WALLET_METRICS_SPEC.md." />
               </div>
             </Section>
 
@@ -322,8 +322,8 @@ export default function WalletPage() {
             <Section title="What to do next">
               <div className="grid gap-4 lg:grid-cols-3">
                 {[
-                  { tone: "text-red-600", head: "🔴 Fix first", items: [`Creation leak: ${leak.from} → ${leak.to} drops ${fmtPct0(leak.drop)}`, `Swap success ${fmtPctRaw(swap.cur)} — ${swap.cur >= 80 ? "hold above" : "below"} the 80% target`, `${topChain?.chain_name} concentration ${fmtPct0(topChainPct)} — single-chain risk`] },
-                  { tone: "text-amber-600", head: "🟡 Invest in", items: [`Penetration ${fmtPct(pen.cur)} of browser MAU — convert active browser users`, `Only ${fmtPctRaw(ret.cur)} swap within 7 days — drive created → first transaction`, `Multi-chain depth beyond ${topChain?.chain_name}`] },
+                  { tone: "text-red-600", head: "🔴 Fix first", items: [`Creation leak: ${leak.from} → ${leak.to} drops ${fmtPct0(leak.drop)}`, `Swap success ${fmtPctRaw(swap.cur)}, ${swap.cur >= 80 ? "hold above" : "below"} the 80% target`, `${topChain?.chain_name} concentration ${fmtPct0(topChainPct)}, single-chain risk`] },
+                  { tone: "text-amber-600", head: "🟡 Invest in", items: [`Penetration ${fmtPct(pen.cur)} of browser MAU, convert active browser users`, `Only ${fmtPctRaw(ret.cur)} swap within 7 days, drive created → first transaction`, `Multi-chain depth beyond ${topChain?.chain_name}`] },
                   { tone: "text-emerald-600", head: "🟢 Protect", items: [`Backup adoption ${fmtPctRaw(backup.cur)} (safety + retention)`, `Real swap volume (${fmtUsd(data.totals.swap_volume)} lifetime)`, "Organic-only measurement (April bot spike filtered)"] },
                 ].map((col) => (
                   <Card key={col.head} className="p-5">
@@ -337,11 +337,11 @@ export default function WalletPage() {
             {/* Methodology */}
             <Section title="Methodology & data quality">
               <ul className="space-y-1.5 text-sm text-muted-foreground">
-                <li><strong className="text-foreground">Cadence</strong> — wallet telemetry is monthly only (no weekly). MoM compares the last complete month vs the prior month; April-2026 is included by default and dropped by the <strong>Clean bot spike</strong> toggle.</li>
-                <li><strong className="text-foreground">Penetration</strong> — wallet MAU ÷ browser MAU (all platforms); rough (denominators span platform-bucket noise) but directionally low single-digit %.</li>
-                <li><strong className="text-foreground">April 2026</strong> — the 205K new-wallet spike is a bot/airdrop event; shown by default and removed by the Clean bot spike toggle, always kept in lifetime totals.</li>
-                <li><strong className="text-foreground">Jan–Apr volume gap</strong> — a known tracking-pipeline gap (zeros), recovered from May; lifetime volume is understated for that window.</li>
-                <li><strong className="text-foreground">Organic only</strong> — excludes <code>script</code>-tagged bot traffic; queried client-side from parquet via DuckDB-WASM.</li>
+                <li><strong className="text-foreground">Cadence</strong>, wallet telemetry is monthly only (no weekly). MoM compares the last complete month vs the prior month; April-2026 is included by default and dropped by the <strong>Clean bot spike</strong> toggle.</li>
+                <li><strong className="text-foreground">Penetration</strong>, wallet MAU ÷ browser MAU (all platforms); rough (denominators span platform-bucket noise) but directionally low single-digit %.</li>
+                <li><strong className="text-foreground">April 2026</strong>, the 205K new-wallet spike is a bot/airdrop event; shown by default and removed by the Clean bot spike toggle, always kept in lifetime totals.</li>
+                <li><strong className="text-foreground">Jan–Apr volume gap</strong>, a known tracking-pipeline gap (zeros), recovered from May; lifetime volume is understated for that window.</li>
+                <li><strong className="text-foreground">Organic only</strong>, excludes <code>script</code>-tagged bot traffic; queried client-side from parquet via DuckDB-WASM.</li>
               </ul>
             </Section>
           </>

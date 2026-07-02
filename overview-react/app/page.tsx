@@ -50,7 +50,7 @@ function OsIcon({ os, className }: { os: Os; className?: string }) {
 const TARGET = { crashFree: 0.995, d7: 0.1 };
 const APRIL = "2026-04"; // desktop bot-spike month
 
-// Competitor browser retention — Google Play, all countries, April 2026 (third-party
+// Competitor browser retention, Google Play, all countries, April 2026 (third-party
 // estimate). Android installs, so compare to our Android row. Chrome is the pre-installed
 // Android default → its curve is structurally inflated (users don't choose to install it).
 const COMPETITORS: { name: string; d1: number; d7: number; d30: number; note?: string }[] = [
@@ -121,7 +121,7 @@ export default function Page() {
           <div>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Browser Pulse</h1>
             <p className="mt-2 max-w-[58ch] text-muted-foreground">
-              Herond Browser product health — read top to bottom: north-star, what changed, the leading indicators behind it.
+              Herond Browser product health, read top to bottom: north-star, what changed, the leading indicators behind it.
             </p>
           </div>
           {data && <Badge variant="secondary" className="gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />as of {data.pulse.data_as_of}</Badge>}
@@ -152,9 +152,9 @@ export default function Page() {
         </div>
         <p className="mt-3 max-w-[88ch] text-xs leading-relaxed text-muted-foreground">
           {isMonth ? (
-            <>Monthly view — the <strong>current month</strong> is the last <em>complete</em> calendar month (not a rolling 30 days). {dropApril ? <>April-2026 (desktop bot-spike) is <strong>removed</strong>, so MoM compares the last two clean months.</> : <>April-2026 is <strong>kept</strong>; toggle <strong>Clean bot spike</strong> to drop that anomaly month.</>}</>
+            <>Monthly view, the <strong>current month</strong> is the last <em>complete</em> calendar month (not a rolling 30 days). {dropApril ? <>April-2026 (desktop bot-spike) is <strong>removed</strong>, so MoM compares the last two clean months.</> : <>April-2026 is <strong>kept</strong>; toggle <strong>Clean bot spike</strong> to drop that anomaly month.</>}</>
           ) : (
-            <>Weekly view — the <strong>current week</strong> is the last complete ISO week (Mon–Sun); the Mar–Apr bot-spike weeks are already excluded.</>
+            <>Weekly view, the <strong>current week</strong> is the last complete ISO week (Mon–Sun); the Mar–Apr bot-spike weeks are already excluded.</>
           )}
           {view && <> Comparison: <strong className="text-foreground">{rangeText}</strong>.</>}
         </p>
@@ -266,7 +266,7 @@ export default function Page() {
               <div className="grid gap-4 lg:grid-cols-3">
                 <MetricCard
                   title={`${isMonth ? "Monthly" : "Weekly"} Engaged Attention`}
-                  info={<><p><strong>What.</strong> Total time users actively engaged with the browser.</p><p><strong>How.</strong> Sums GA4 <code>engagement_time_msec</code>. <strong>Mobile only (Android + iOS)</strong> — desktop is excluded for now: its <code>engagement_time_msec</code> is a cumulative/wall-clock value, not a per-interval delta, and over-counts ~100×. The small figure is total ÷ mobile active users.</p><p>{winLine(eng.cur, eng.prevP)}</p></>}
+                  info={<><p><strong>What.</strong> Total time users actively engaged with the browser.</p><p><strong>How.</strong> Sums GA4 <code>engagement_time_msec</code>. <strong>Mobile only (Android + iOS)</strong>, desktop is excluded for now: its <code>engagement_time_msec</code> is a cumulative/wall-clock value, not a per-interval delta, and over-counts ~100×. The small figure is total ÷ mobile active users.</p><p>{winLine(eng.cur, eng.prevP)}</p></>}
                   value={`${fmtCompact(eng.value / 60)} h`}
                   sub={mobileActive ? `≈ ${((eng.value / mobileActive) / 60).toFixed(1)} h / user` : undefined}
                   delta={eng.delta} deltaLabel={`${view.deltaLabel} · mobile`} ok={eng.delta >= 0}
@@ -274,21 +274,21 @@ export default function Page() {
                 />
                 <MetricCard
                   title={`Total ${view.metric}`}
-                  info={<><p><strong>What.</strong> Distinct active users across the selected platforms — {view.metric} ({isMonth ? "Monthly" : "Weekly"} Active Users).</p><p><strong>How.</strong> De-duplicated per identity; the Platform filter scopes it.</p><p>{winLine(view.curPeriod, view.prevPeriod)}</p></>}
+                  info={<><p><strong>What.</strong> Distinct active users across the selected platforms, {view.metric} ({isMonth ? "Monthly" : "Weekly"} Active Users).</p><p><strong>How.</strong> De-duplicated per identity; the Platform filter scopes it.</p><p>{winLine(view.curPeriod, view.prevPeriod)}</p></>}
                   value={fmtNum(view.total)} delta={view.totalDelta} deltaLabel={view.deltaLabel} ok={view.totalDelta >= 0}
                   spark={view.totalSeries} grain={grain}
                 />
                 <MetricCard
                   title={habitTitle}
-                  info={<><p><strong>What.</strong> Loyal users — your stickiest base.</p><p><strong>How.</strong> {grain === "week" ? "Distinct users with ≥3 active days inside the 7-day week." : "Distinct users with ≥10 active days inside the calendar month."}</p><p>{winLine(habit.cur, habit.prevP)}</p></>}
+                  info={<><p><strong>What.</strong> Loyal users, your stickiest base.</p><p><strong>How.</strong> {grain === "week" ? "Distinct users with ≥3 active days inside the 7-day week." : "Distinct users with ≥10 active days inside the calendar month."}</p><p>{winLine(habit.cur, habit.prevP)}</p></>}
                   value={fmtNum(habit.value)} delta={habit.delta} deltaLabel={view.deltaLabel} ok={habit.delta >= 0}
                   spark={habit.s} grain={grain}
                 />
               </div>
             </Section>
 
-            {/* Growth — what changed (decomposition + trend) */}
-            <Section title="Growth — what changed" aside={<span className="text-sm text-muted-foreground">{isMonth ? "monthly active users" : "WAU flow · all platforms · WoW"}</span>}>
+            {/* Growth · what changed (decomposition + trend) */}
+            <Section title="Growth · what changed" aside={<span className="text-sm text-muted-foreground">{isMonth ? "monthly active users" : "WAU flow · all platforms · WoW"}</span>}>
               {isMonth ? (
                 <Card className="p-5">
                   <h3 className="flex items-center gap-1.5 text-sm font-semibold">
@@ -299,7 +299,7 @@ export default function Page() {
                     <span className="text-2xl font-bold tabular-nums">{fmtNum(view.total)}</span>
                     <span className="text-sm text-muted-foreground">{monthLabel(view.curPeriod)}</span>
                   </div>
-                  <p className="mt-3 text-sm text-muted-foreground">The per-user flow (new / resurrected / churned) is a <strong>weekly</strong> diagnostic — switch to <strong>Week</strong> for the decomposition; the monthly trend is below.{!cleanBotSpike && <> Heads-up: with April kept, MoM is measured against the bot-spike month — toggle <strong>Clean bot spike</strong> for a clean comparison.</>}</p>
+                  <p className="mt-3 text-sm text-muted-foreground">The per-user flow (new / resurrected / churned) is a <strong>weekly</strong> diagnostic, switch to <strong>Week</strong> for the decomposition; the monthly trend is below.{!cleanBotSpike && <> Heads-up: with April kept, MoM is measured against the bot-spike month, toggle <strong>Clean bot spike</strong> for a clean comparison.</>}</p>
                 </Card>
               ) : (
                 <Card className="p-5">
@@ -313,10 +313,10 @@ export default function Page() {
                   </div>
                   <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
                     {[
-                      { l: "Retained", v: fl.retained, key: "retained", c: "text-foreground", s: "", spk: "#64748b", tip: "Active last week AND this week — your stable core that carried over." },
+                      { l: "Retained", v: fl.retained, key: "retained", c: "text-foreground", s: "", spk: "#64748b", tip: "Active last week AND this week, your stable core that carried over." },
                       { l: "New", v: fl.new_active, key: "new_active", c: "text-emerald-600", s: "+", spk: "#16c784", tip: "First-ever users this week (first seen within the last 10 weeks)." },
-                      { l: "Resurrected", v: fl.resurrected, key: "resurrected", c: "text-emerald-600", s: "+", spk: "#16c784", tip: "Returned this week after being away ≥1 week — win-backs." },
-                      { l: "Churned", v: fl.churned, key: "churned", c: "text-red-600", s: "−", spk: "#ef4444", tip: "Active last week but NOT this week — they dropped out. Shown to explain the change; not part of this week's total." },
+                      { l: "Resurrected", v: fl.resurrected, key: "resurrected", c: "text-emerald-600", s: "+", spk: "#16c784", tip: "Returned this week after being away ≥1 week, win-backs." },
+                      { l: "Churned", v: fl.churned, key: "churned", c: "text-red-600", s: "−", spk: "#ef4444", tip: "Active last week but NOT this week, they dropped out. Shown to explain the change; not part of this week's total." },
                     ].map((x) => (
                       <div key={x.l} className="rounded-lg border p-3">
                         <div className="flex items-center gap-1 text-xs text-muted-foreground">{x.l}<InfoTip>{x.tip}</InfoTip></div>
@@ -330,7 +330,7 @@ export default function Page() {
 
               <Card className="mt-4 p-5">
                 <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="text-sm font-semibold">{view.metric} trend — by platform</h3>
+                  <h3 className="text-sm font-semibold">{view.metric} trend · by platform</h3>
                   <div className="flex flex-wrap items-center gap-1.5">
                     {view.os.map((p) => {
                       const on = !trendHidden.includes(p);
@@ -359,10 +359,10 @@ export default function Page() {
                     ))}
                   </AreaChart>
                 </ChartContainer>
-                <p className="mt-2 text-xs text-muted-foreground">{grain === "week" ? "Recent complete weeks; the Mar–Apr 2026 bot-spike weeks are excluded." : dropApril ? "Monthly; the April-2026 anomaly month is removed." : "Monthly; April-2026 (desktop bot spike) is included — toggle Clean bot spike to drop it."} Click a platform above to show or hide it.</p>
+                <p className="mt-2 text-xs text-muted-foreground">{grain === "week" ? "Recent complete weeks; the Mar–Apr 2026 bot-spike weeks are excluded." : dropApril ? "Monthly; the April-2026 anomaly month is removed." : "Monthly; April-2026 (desktop bot spike) is included, toggle Clean bot spike to drop it."} Click a platform above to show or hide it.</p>
               </Card>
 
-              {/* Platform mix — decompose the total into its OS parts, kept inside Growth */}
+              {/* Platform mix, decompose the total into its OS parts, kept inside Growth */}
               <div className="mt-4 grid gap-4 lg:grid-cols-3">
                 <Card className="p-5">
                   <h3 className="text-sm font-semibold">Total &amp; mix</h3>
@@ -405,7 +405,7 @@ export default function Page() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                       {isMonth ? "New users / month" : "New users / week"}
-                      <InfoTip><><p><strong>What.</strong> First-time users acquired in the period — top of the funnel.</p><p><strong>How.</strong> New users per platform from daily metrics (<code>is_new_user</code> on desktop, <code>first_open</code> on mobile); overall = the selected platforms combined, bars rank platforms (use the Platform filter to scope).</p><p>{winLine(nuCur, nuPrevP)}</p></></InfoTip>
+                      <InfoTip><><p><strong>What.</strong> First-time users acquired in the period, top of the funnel.</p><p><strong>How.</strong> New users per platform from daily metrics (<code>is_new_user</code> on desktop, <code>first_open</code> on mobile); overall = the selected platforms combined, bars rank platforms (use the Platform filter to scope).</p><p>{winLine(nuCur, nuPrevP)}</p></></InfoTip>
                     </span>
                     <StatusPill ok={nuDelta >= 0} />
                   </div>
@@ -427,7 +427,7 @@ export default function Page() {
                 <Card className="gap-0 p-5">
                   <span className="flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                     Stickiness (DAU/WAU)
-                    <InfoTip><><p><strong>What.</strong> Of weekly users, how many use Herond on a typical day — depth &amp; frequency.</p><p><strong>How.</strong> avg daily active ÷ weekly active, per platform. Overall = the selected platforms combined; the bars rank platforms so you can see the stickiest (use the Platform filter to scope).</p><p>DAU/<strong>WAU</strong> (not DAU/MAU), so it reads higher — 35–50% is healthy.</p></></InfoTip>
+                    <InfoTip><><p><strong>What.</strong> Of weekly users, how many use Herond on a typical day, depth &amp; frequency.</p><p><strong>How.</strong> avg daily active ÷ weekly active, per platform. Overall = the selected platforms combined; the bars rank platforms so you can see the stickiest (use the Platform filter to scope).</p><p>DAU/<strong>WAU</strong> (not DAU/MAU), so it reads higher, 35–50% is healthy.</p></></InfoTip>
                   </span>
                   <div className="mt-1.5 flex items-baseline gap-2">
                     <span className="text-3xl font-bold tracking-tight tabular-nums">{fmtPct(stickOverall)}</span>
@@ -497,7 +497,7 @@ export default function Page() {
                     </TableRow>
                   </TableBody>
                 </Table>
-                <p className="mt-3 text-xs text-muted-foreground">D7 target ≥ {fmtPct0(TARGET.d7)}. Competitor rows = Google Play retention, all countries, Apr 2026 (third-party estimate) — Android installs, so compare to our <strong>Android</strong> row; Chrome is the pre-installed Android default, so its curve is structurally higher. Our figures are all-platform matured cohorts (30–60d). macOS cohort is tiny (~84).</p>
+                <p className="mt-3 text-xs text-muted-foreground">D7 target ≥ {fmtPct0(TARGET.d7)}. Competitor rows = Google Play retention, all countries, Apr 2026 (third-party estimate), Android installs, so compare to our <strong>Android</strong> row; Chrome is the pre-installed Android default, so its curve is structurally higher. Our figures are all-platform matured cohorts (30–60d). macOS cohort is tiny (~84).</p>
               </Card>
             </Section>
 
@@ -506,7 +506,7 @@ export default function Page() {
               <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 <MetricCard
                   title="Downloads / month"
-                  info={<><p><strong>What.</strong> App-store + desktop installs per month.</p><p><strong>How.</strong> Android + iOS + desktop monthly installs. Acquisition, not engagement — unaffected by the bot spike, so April is always kept here.</p><p><strong>Always monthly</strong> — this section ignores the Week/Month period toggle: installs are reported per calendar month (store convention + weekly desktop ≈ 60/wk is too noisy).</p><p>{`Window: current month = ${monthLabel(dlSeries.at(-1)?.period ?? "")}, compared to ${monthLabel(dlSeries.at(-2)?.period ?? "")}.`}</p></>}
+                  info={<><p><strong>What.</strong> App-store + desktop installs per month.</p><p><strong>How.</strong> Android + iOS + desktop monthly installs. Acquisition, not engagement, unaffected by the bot spike, so April is always kept here.</p><p><strong>Always monthly</strong>, this section ignores the Week/Month period toggle: installs are reported per calendar month (store convention + weekly desktop ≈ 60/wk is too noisy).</p><p>{`Window: current month = ${monthLabel(dlSeries.at(-1)?.period ?? "")}, compared to ${monthLabel(dlSeries.at(-2)?.period ?? "")}.`}</p></>}
                   value={fmtNum(dlTotal)} delta={dlMom} deltaLabel="MoM" ok={dlMom >= 0}
                   spark={dlSeries} grain="month"
                 />
@@ -561,11 +561,11 @@ export default function Page() {
                 })}
               </div>
               {crashOs.length > 0 && (
-                <p className="mt-3 text-xs text-muted-foreground">Highest crash rate: {crashOs.map((c) => `${c.os} ${fmtPct(1 - c.cf)}`).join("  ›  ")}. Windows &amp; macOS not tracked yet — see <code>tickets/DESKTOP_CRASH_TRACKING.md</code>.</p>
+                <p className="mt-3 text-xs text-muted-foreground">Highest crash rate: {crashOs.map((c) => `${c.os} ${fmtPct(1 - c.cf)}`).join("  ›  ")}. Windows &amp; macOS not tracked yet, see <code>tickets/DESKTOP_CRASH_TRACKING.md</code>.</p>
               )}
               {worstVer && (
                 <div className="mt-4 rounded-lg border-l-[3px] border-l-amber-500 bg-amber-500/10 px-4 py-3">
-                  <p className="text-sm"><span className="font-bold">⚠ Watch this release.</span> v{worstVer.app_version} on <strong>{worstVer.platform}</strong> is only {fmtPct(worstVer.cf)} crash-free — {fmtNum(worstVer.cu)} of {fmtNum(worstVer.au)} users crashed ({fmtNum(worstVer.ce)} events), far below the ~99% of other builds.</p>
+                  <p className="text-sm"><span className="font-bold">⚠ Watch this release.</span> v{worstVer.app_version} on <strong>{worstVer.platform}</strong> is only {fmtPct(worstVer.cf)} crash-free, {fmtNum(worstVer.cu)} of {fmtNum(worstVer.au)} users crashed ({fmtNum(worstVer.ce)} events), far below the ~99% of other builds.</p>
                 </div>
               )}
               <Card className="mt-4 p-5">
@@ -600,12 +600,12 @@ export default function Page() {
                     ))}
                     {versionsSorted.length === 0 && (
                       <TableRow className="hover:bg-transparent">
-                        <TableCell colSpan={6} className="py-6 text-center text-sm text-muted-foreground">Crash data is mobile only — select Android or iOS in the Platform filter.</TableCell>
+                        <TableCell colSpan={6} className="py-6 text-center text-sm text-muted-foreground">Crash data is mobile only, select Android or iOS in the Platform filter.</TableCell>
                       </TableRow>
                     )}
                   </TableBody>
                 </Table>
-                <p className="mt-3 text-xs text-muted-foreground">Below the {fmtPct0(TARGET.crashFree)} target is amber; switch to <strong>Crash rate</strong> to surface the worst release (≥200 users/platform). Rows are split by platform and follow the Platform filter. <code>app_exception</code> gives the rate &amp; version, not the stack trace — root-cause needs Crashlytics export.</p>
+                <p className="mt-3 text-xs text-muted-foreground">Below the {fmtPct0(TARGET.crashFree)} target is amber; switch to <strong>Crash rate</strong> to surface the worst release (≥200 users/platform). Rows are split by platform and follow the Platform filter. <code>app_exception</code> gives the rate &amp; version, not the stack trace, root-cause needs Crashlytics export.</p>
               </Card>
             </Section>
 
@@ -629,8 +629,8 @@ export default function Page() {
                   ))}
                 </div>
                 <p className="mt-3 text-xs text-muted-foreground">{isMonth
-                  ? `Monthly active users by market, MoM ${cleanBotSpike ? "vs the prior clean month (April removed)" : "vs the previous month (April kept)"}. Reach is concentrated — Indonesia + India ≈ 40%.`
-                  : "Every top market is flat-to-shrinking WoW — reach is concentrated (Indonesia + India ≈ 40%) but not growing; a reactivation lever, not just acquisition."}</p>
+                  ? `Monthly active users by market, MoM ${cleanBotSpike ? "vs the prior clean month (April removed)" : "vs the previous month (April kept)"}. Reach is concentrated, Indonesia + India ≈ 40%.`
+                  : "Every top market is flat-to-shrinking WoW, reach is concentrated (Indonesia + India ≈ 40%) but not growing; a reactivation lever, not just acquisition."}</p>
               </Card>
             </Section>
 
@@ -638,8 +638,8 @@ export default function Page() {
             <Section title="What to do next">
               <div className="grid gap-4 lg:grid-cols-3">
                 {[
-                  { tone: "text-red-600", head: "🔴 Fix first", items: ["Hotfix v2.6.6 on Android — 88.6% crash-free, Android-only (iOS fine)", "D7 retention ~7% — far below Brave 38% / Edge 19%; fix first-week activation", "Desktop engagement_time_msec over-counts ~100× — tickets/ENGAGEMENT_TIME_MSEC_FIX.md"] },
-                  { tone: "text-amber-600", head: "🟡 Invest in", items: ["Retain new Android users — high acquisition, fast week-1 drop-off", "Stabilize desktop device_id — churn/refill inflates new & resurrected", "Turn on Windows/macOS crash tracking — tickets/DESKTOP_CRASH_TRACKING.md"] },
+                  { tone: "text-red-600", head: "🔴 Fix first", items: ["Hotfix v2.6.6 on Android, 88.6% crash-free, Android-only (iOS fine)", "D7 retention ~7%, far below Brave 38% / Edge 19%; fix first-week activation", "Desktop engagement_time_msec over-counts ~100×, tickets/ENGAGEMENT_TIME_MSEC_FIX.md"] },
+                  { tone: "text-amber-600", head: "🟡 Invest in", items: ["Retain new Android users, high acquisition, fast week-1 drop-off", "Stabilize desktop device_id, churn/refill inflates new & resurrected", "Turn on Windows/macOS crash tracking, tickets/DESKTOP_CRASH_TRACKING.md"] },
                   { tone: "text-emerald-600", head: "🟢 Protect", items: ["Resurrection engine (~4.2K/wk return)", "iOS crash-free (99%)", "Engaged attention (mobile)"] },
                 ].map((col) => (
                   <Card key={col.head} className="p-5">
@@ -653,11 +653,11 @@ export default function Page() {
             {/* Methodology */}
             <Section title="Methodology & data quality">
               <ul className="space-y-1.5 text-sm text-muted-foreground">
-                <li><strong className="text-foreground">Periods</strong> — Week = last complete ISO week (Mon–Sun), WoW vs the week before. Month = last complete calendar month (e.g. {view.curPeriod && monthLabel(view.curPeriod)}), <em>not</em> a rolling 30 days; MoM vs the prior month. Hover any metric&rsquo;s <span className="font-medium">(i)</span> for its exact window.</li>
-                <li><strong className="text-foreground">North-star</strong> — Engaged Attention sums <code>engagement_time_msec</code>, <strong>mobile only (Android + iOS)</strong> for now. Desktop is temporarily excluded: its <code>engagement_time_msec</code> is cumulative/wall-clock (one event can report days of time) rather than a per-interval delta, which over-counts ~100× — fix tracked in <code>tickets/ENGAGEMENT_TIME_MSEC_FIX.md</code>. A full company NSM also needs ad-revenue events to express it in $.</li>
-                <li><strong className="text-foreground">WAU flow</strong> — new = first-seen in 10 weeks; resurrected = returned after ≥1 week away; computed per-user across consecutive weeks. All platforms, WoW.</li>
-                <li><strong className="text-foreground">Bot spike</strong> — April-2026 was a desktop-only bot spike. Weekly views already exclude the spike weeks; in monthly views April is <strong>kept by default</strong> and removed by the <strong>Clean bot spike</strong> toggle (which then compares against the prior clean month).</li>
-                <li><strong className="text-foreground">Browser scope</strong> — this tab is the Herond Browser product; the in-browser Wallet feature has its own tab. Organic only; queried client-side from parquet via DuckDB-WASM.</li>
+                <li><strong className="text-foreground">Periods</strong>, Week = last complete ISO week (Mon–Sun), WoW vs the week before. Month = last complete calendar month (e.g. {view.curPeriod && monthLabel(view.curPeriod)}), <em>not</em> a rolling 30 days; MoM vs the prior month. Hover any metric&rsquo;s <span className="font-medium">(i)</span> for its exact window.</li>
+                <li><strong className="text-foreground">North-star</strong>, Engaged Attention sums <code>engagement_time_msec</code>, <strong>mobile only (Android + iOS)</strong> for now. Desktop is temporarily excluded: its <code>engagement_time_msec</code> is cumulative/wall-clock (one event can report days of time) rather than a per-interval delta, which over-counts ~100×, fix tracked in <code>tickets/ENGAGEMENT_TIME_MSEC_FIX.md</code>. A full company NSM also needs ad-revenue events to express it in $.</li>
+                <li><strong className="text-foreground">WAU flow</strong>, new = first-seen in 10 weeks; resurrected = returned after ≥1 week away; computed per-user across consecutive weeks. All platforms, WoW.</li>
+                <li><strong className="text-foreground">Bot spike</strong>, April-2026 was a desktop-only bot spike. Weekly views already exclude the spike weeks; in monthly views April is <strong>kept by default</strong> and removed by the <strong>Clean bot spike</strong> toggle (which then compares against the prior clean month).</li>
+                <li><strong className="text-foreground">Browser scope</strong>, this tab is the Herond Browser product; the in-browser Wallet feature has its own tab. Organic only; queried client-side from parquet via DuckDB-WASM.</li>
               </ul>
             </Section>
           </>

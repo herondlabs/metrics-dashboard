@@ -7,6 +7,8 @@ import { cn } from "@/lib/utils";
 const TABS = [
   { href: "/", label: "Browser Pulse" },
   { href: "/wallet", label: "Wallet" },
+  { href: "/herond-point", label: "Herond Point" },
+  { href: "/snapshot", label: "Snapshot" },
 ];
 
 export function Nav() {

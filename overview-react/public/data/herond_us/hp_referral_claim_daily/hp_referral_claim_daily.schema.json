@@ -1,0 +1,1 @@
+[{"name":"date","evidenceType":"date","typeFidelity":"precise"},{"name":"attempts","evidenceType":"number","typeFidelity":"precise"},{"name":"success","evidenceType":"number","typeFidelity":"precise"},{"name":"fails","evidenceType":"number","typeFidelity":"precise"},{"name":"fail_pct","evidenceType":"number","typeFidelity":"precise"}]

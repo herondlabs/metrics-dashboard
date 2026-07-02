@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Nav } from "@/components/nav";
 
 export const metadata: Metadata = {
-  title: "Herond — Metrics",
+  title: "Herond · Metrics",
   description: "Herond Browser product health, with the in-browser Wallet feature",
 };
 
