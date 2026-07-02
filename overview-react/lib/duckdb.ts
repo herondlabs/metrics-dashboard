@@ -67,6 +67,8 @@ const TABLES: { schema: string; name: string }[] = [
   // Web3 Audience (domain_view, non-Herond) — Snapshot page.
   { schema: "herond_us", name: "web3_audience" },
   { schema: "herond_us", name: "web3_audience_category" },
+  { schema: "herond_us", name: "web3_metrics" },
+  { schema: "herond_us", name: "web3_audience_daily" },
 ];
 
 let ready: Promise<duckdb.AsyncDuckDB> | null = null;

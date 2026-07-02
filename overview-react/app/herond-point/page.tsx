@@ -125,7 +125,7 @@ export default function Page() {
         <>
           {/* NORTH-STAR */}
           <Section title="North-star">
-            <div className="grid gap-4 sm:grid-cols-3">
+            <div className="grid gap-4 sm:grid-cols-2">
               <MetricCard grain={grain} title="Active earners" sub={`${isWeek ? "this week" : "this month"} · floor`}
                 info={<><p>Distinct logged-in <code>user_id</code> with ≥1 Herond Point event in the {isWeek ? "current week" : "current month"}.</p><p className="mt-1">A floor: many HP events carry no user_id, so true earners are higher.</p></>}
                 value={fmtNum(view.last?.active_earners ?? 0)} delta={view.delta} deltaLabel={view.deltaLabel}
@@ -134,10 +134,6 @@ export default function Page() {
                 info="Successful daily check-ins + browse cycles + quest claims + lottery tickets (last 30 days)."
                 value={fmtNum(data.kpi.earn_actions)}
                 spark={view.series.map((r) => ({ period: r.period, value: r.hp_events }))} sparkFmt={fmtCompact} />
-              <MetricCard grain={grain} title="Quest claim success"
-                info="Successful claim_quest ÷ all claim_quest (last 30 days). The core earn mechanic. Healthy when high."
-                value={fmtPctRaw(data.kpi.quest_claim_rate)} ok={data.kpi.quest_claim_rate >= 90}
-                hint="mechanic works" />
             </div>
           </Section>
 

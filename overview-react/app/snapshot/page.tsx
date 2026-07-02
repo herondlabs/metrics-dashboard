@@ -78,9 +78,9 @@ export default function Page() {
             <KpiCard label={`MAU · ${monthLabel(v.mauLast?.period ?? "")}`} value={fmtCompact(v.mauLast?.mau ?? 0)} delta={v.mauMoM} deltaLabel="MoM" />
             <KpiCard label="Mobile MAU" value={fmtCompact(data.pulse.mobile_mau)} sub={`Android + iOS`} />
             <KpiCard label={`Downloads · ${monthLabel(v.dlLast?.period ?? "")}`} value={fmtCompact(v.dlLast?.downloads ?? 0)} delta={v.dlMoM} deltaLabel="MoM" />
-            <KpiCard label="Web3 Audience" value={`${web3 ? web3.summary.web3_pct : "…"}%`} sub="of external browsers · domain_view" accent />
+            <KpiCard label="Web3 Audience" value={`${web3 ? web3.metrics.web3_pct : "…"}%`} sub="of external browsers" accent />
+            <KpiCard label="Web3 wallet owner" value={`${web3 ? web3.metrics.wallet_owner_pct : "…"}%`} sub="Herond + extension" accent />
             <KpiCard label="Wallet MAW" value={fmtNum(data.walletKpi.wallet_mau)} sub="signing wallets / mo" />
-            <KpiCard label="New wallets" value={fmtNum(data.walletKpi.new_wallets)} sub="last month" />
           </div>
 
           {/* 2x2 charts */}
@@ -140,19 +140,52 @@ export default function Page() {
             </div>
           </Section>
 
-          {/* Web3 Audience highlight · now measured */}
-          <Section title="Web3 Audience · now measured">
-            <Card className="p-5">
-              <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                <span className="text-3xl font-bold tabular-nums text-primary">{web3 ? web3.summary.web3_pct : "…"}%</span>
-                <span className="text-sm text-muted-foreground">of browsers that visited any external site touched a <strong className="text-foreground">web3 domain</strong>.</span>
-              </div>
-              <p className="mt-2 max-w-[96ch] text-xs leading-relaxed text-muted-foreground">
-                Replaces the old static <strong>18%</strong>. Measured from the new <code>domain_view</code> event (live ~2026-06-30) via <code>anon_token</code>,
-                excluding Herond&apos;s own domains. Composition skews to <strong>DePIN / airdrop-farming</strong> (grass, gradient, nodepay…), then CEX, almost no DeFi/NFT.
-                <strong> Caveats:</strong> only ~3 days of data; Windows-heavy coverage (iOS not tracked yet); a floor, some web3 domains may be unclassified.
-              </p>
-            </Card>
+          {/* Web3 Audience */}
+          <Section title="Web3 Audience" aside={<span className="text-sm text-muted-foreground">domain_view · non-Herond · replaces static 18%</span>}>
+            <div className="grid gap-4 lg:grid-cols-5">
+              <Card className="gap-0 p-5 lg:col-span-2">
+                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Web3 vs non-web3 browsers</div>
+                <div className="mt-1.5 flex items-baseline gap-2">
+                  <span className="text-3xl font-bold tabular-nums text-primary">{web3 ? web3.metrics.web3_pct : "…"}%</span>
+                  <span className="text-xs text-muted-foreground">of external browsers hit a web3 domain</span>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3">
+                  <div><div className="text-xl font-bold tabular-nums">{web3 ? fmtNum(web3.metrics.web3_total) : "…"}</div><div className="text-xs text-muted-foreground">web3 audience</div></div>
+                  <div><div className="text-xl font-bold tabular-nums text-muted-foreground">{web3 ? fmtNum(web3.metrics.non_web3_total) : "…"}</div><div className="text-xs text-muted-foreground">non-web3</div></div>
+                </div>
+                <div className="mt-2 text-xs text-muted-foreground">web3 / non-web3 = <strong className="text-foreground">{web3 ? web3.metrics.web3_over_nonweb3_pct : "…"}%</strong></div>
+              </Card>
+              <Card className="gap-0 p-5 lg:col-span-3">
+                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Web3 audience · daily (distinct anon)</div>
+                <ChartContainer config={{ web3_anon: { label: "Web3 anon", color: "#6633ff" } }} className="mt-2 h-[160px] w-full">
+                  <AreaChart data={web3?.daily ?? []} margin={{ left: 4, right: 8, top: 8 }}>
+                    <defs><linearGradient id="w3d" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-web3_anon)" stopOpacity={0.35} /><stop offset="100%" stopColor="var(--color-web3_anon)" stopOpacity={0.02} /></linearGradient></defs>
+                    <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-muted" />
+                    <XAxis dataKey="period" tickFormatter={(p) => String(p).slice(5)} tickLine={false} axisLine={false} className="text-xs" minTickGap={16} />
+                    <YAxis tickFormatter={fmtCompact} tickLine={false} axisLine={false} width={36} className="text-xs" />
+                    <ChartTooltip content={<ChartTooltipContent />} />
+                    <Area type="monotone" dataKey="web3_anon" stroke="var(--color-web3_anon)" strokeWidth={2.2} fill="url(#w3d)" />
+                  </AreaChart>
+                </ChartContainer>
+              </Card>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <KpiCard label="Daily" value={web3 ? fmtNum(web3.metrics.web3_daily) : "…"} sub="web3 anon" />
+              <KpiCard label="Weekly" value={web3 ? fmtNum(web3.metrics.web3_weekly) : "…"} sub="web3 anon" />
+              <KpiCard label="Monthly" value={web3 ? fmtNum(web3.metrics.web3_monthly) : "…"} sub="web3 anon" />
+              <KpiCard label="Accumulate total" value={web3 ? fmtNum(web3.metrics.web3_total) : "…"} sub="all-time distinct" />
+            </div>
+            <p className="mt-2 text-xs text-muted-foreground">domain_view is only a few days old, so Daily / Weekly / Monthly converge for now and separate as history builds.</p>
+          </Section>
+
+          {/* Web3 wallet owner */}
+          <Section title="Web3 wallet owner" aside={<span className="text-sm text-muted-foreground">has a Herond wallet or an extension wallet</span>}>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <KpiCard label="Wallet owner" value={web3 ? `${web3.metrics.wallet_owner_pct}%` : "…"} sub="of tracked users" accent />
+              <KpiCard label="Total owners" value={web3 ? fmtNum(web3.metrics.wallet_owner_total) : "…"} sub="distinct anon" />
+              <KpiCard label="Herond wallet" value={web3 ? fmtNum(web3.metrics.herond_owner) : "…"} sub="keyless or import" />
+              <KpiCard label="Extension wallet" value={web3 ? fmtNum(web3.metrics.extension_owner) : "…"} sub="detection pending" />
+            </div>
           </Section>
 
           {/* compact monthly table */}
