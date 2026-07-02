@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Herond · Funnel người dùng đầy đủ (prototype)</title>
+<style>
+  :root{
+    --bg:#eef2fa; --card:#fff; --ink:#0f1830; --muted:#5c6b82; --line:#e6eaf1;
+    --blue:#3373F6; --teal:#009e94; --purple:#6633ff; --cyan:#0094c7;
+    --ok:#0a9d63; --warn:#c77700; --miss:#e0264f;
+    --ok-bg:#e9f6f0; --warn-bg:#fdf4e6; --miss-bg:#fdecf0;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased;font-size:14px}
+  .wrap{max-width:1180px;margin:0 auto;padding:26px 20px 60px}
+  .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+  h1{font-size:21px;margin:0;letter-spacing:-.02em}
+  .asof{font-size:11px;color:var(--muted);text-align:right}
+  .thesis{font-size:13.5px;color:var(--muted);margin:8px 0 4px;max-width:96ch}
+  .thesis b{color:var(--ink)}
+  .legend{display:flex;gap:15px;flex-wrap:wrap;font-size:11.5px;color:var(--muted);margin:12px 0 6px}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:middle}
+  /* stage */
+  .stage{margin-top:14px}
+  .stage-h{font-size:11px;font-weight:800;letter-spacing:.05em;color:var(--muted);text-transform:uppercase;margin:0 0 7px;display:flex;gap:8px;align-items:center}
+  .stage-h .gd{background:var(--ink);color:#fff;border-radius:5px;padding:1px 7px;font-size:10.5px}
+  .stage-h .hint{font-weight:600;color:var(--blue);text-transform:none;letter-spacing:0}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:stretch}
+  .arrow{align-self:center;color:#b7c2d8;font-weight:800;font-size:16px;padding:0 1px}
+  /* node */
+  .node{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--ok);border-radius:9px;
+    padding:8px 11px;min-width:132px;box-shadow:0 1px 2px rgba(15,24,48,.04);flex:0 0 auto}
+  .node.ok{border-left-color:var(--ok)} .node.warn{border-left-color:var(--warn)} .node.miss{border-left-color:var(--miss);border-style:dashed}
+  .node .nh{font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:6px;line-height:1.3}
+  .node .dot{width:8px;height:8px;border-radius:50%;flex:none}
+  .dot.ok{background:var(--ok)} .dot.warn{background:var(--warn)} .dot.miss{background:var(--miss)}
+  .node .nm{font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.4}
+  .node .nm b{color:var(--ink)}
+  .drop{display:inline-block;font-size:10px;font-weight:800;color:var(--miss);background:var(--miss-bg);border-radius:5px;padding:0 5px;margin-left:4px}
+  .keep{color:var(--ok);background:var(--ok-bg)}
+  .exit{border-left-color:var(--miss);border-style:dashed;background:#fdf0f3}
+  .exit .nh{color:#8a1330}
+  /* loops */
+  .loops{display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:12px;margin-top:8px}
+  @media(max-width:900px){.loops{grid-template-columns:1fr}}
+  .loopcol{background:#f7f9fd;border:1px solid var(--line);border-radius:12px;padding:12px}
+  .loopcol .lh{font-size:12.5px;font-weight:800;margin:0 0 3px;display:flex;align-items:center;gap:7px}
+  .loopcol .lh .tag{color:#fff;border-radius:5px;padding:1px 6px;font-size:10px}
+  .loopcol .lmeta{font-size:11px;color:var(--muted);margin:0 0 9px}
+  .loopcol .node{width:100%;margin-bottom:6px;min-width:0}
+  .loopcol .node:last-child{margin-bottom:0}
+  .vflow{position:relative;padding-left:2px}
+  .loginnode{margin:10px auto 0;max-width:520px;background:#fff;border:1.5px dashed var(--warn);border-radius:10px;
+    padding:9px 13px;text-align:center;font-size:12px;color:var(--ink)}
+  .loginnode b{color:#8a5a00}
+  .foot{margin-top:22px;font-size:11px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px;line-height:1.65}
+  code{background:#f1f4fa;border:1px solid var(--line);border-radius:4px;padding:0 4px;font-size:11.5px}
+  .back{display:flex;justify-content:center;align-items:center;gap:8px;color:var(--blue);font-size:12px;font-weight:700;margin:12px 0 2px}
+  .back .ln{flex:1;height:0;border-top:1.5px dashed #c4cede;max-width:340px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <h1>Herond · <span style="color:var(--blue)">funnel người dùng đầy đủ</span></h1>
+    <div class="asof">Prototype · 6 giai đoạn · 3 vòng giá trị<br/>GA4 + custom telemetry · as-of 2026-07-01</div>
+  </div>
+  <p class="thesis"><b>Không phải funnel thẳng:</b> một trục kích hoạt (GĐ 0–3) rồi rẽ vào <b>3 vòng lặp giá trị song song</b>
+     (browse · Herond Point · wallet), login là node chung, và một vòng quay lại. Mỗi node có số thật, độ rơi, và trạng thái đo.</p>
+  <div class="legend">
+    <span><i style="background:var(--ok)"></i>đo được</span>
+    <span><i style="background:var(--warn)"></i>đo một phần / có lỗi</span>
+    <span><i style="background:var(--miss)"></i>chưa có event</span>
+    <span style="margin-left:auto">Trong 100% install: browse 93.6% · ví 13.3% · Herond Point 0.6% · browse-only 86.7%</span>
+  </div>
+
+  <!-- GĐ 0 -->
+  <div class="stage">
+    <div class="stage-h"><span class="gd">GĐ 0</span> Khám phá &amp; tải</div>
+    <div class="row">
+      <div class="node miss"><div class="nh"><span class="dot miss"></span>Thấy Herond</div><div class="nm">store · landing · được share</div></div>
+      <span class="arrow">›</span>
+      <div class="node warn"><div class="nh"><span class="dot warn"></span>Tải / cài trên store</div><div class="nm"><b>88%</b> organic Google Play · paid ≈ 0</div></div>
+    </div>
+  </div>
+
+  <!-- GĐ 1 -->
+  <div class="stage">
+    <div class="stage-h"><span class="gd">GĐ 1</span> Cài đặt → mở lần đầu</div>
+    <div class="row">
+      <div class="node miss"><div class="nh"><span class="dot miss"></span>Install hoàn tất</div><div class="nm">desktop mù (download→install)</div></div>
+      <span class="arrow">›</span>
+      <div class="node warn"><div class="nh"><span class="dot warn"></span>First open</div><div class="nm"><b>83,861</b> cohort · Android 93%</div></div>
+      <span class="arrow">›</span>
+      <div class="node exit"><div class="nh"><span class="dot warn"></span>Gỡ ngay ngày 0</div><div class="nm"><b>55.8%</b> install · app_remove (Android)</div></div>
+    </div>
+  </div>
+
+  <!-- GĐ 2 -->
+  <div class="stage">
+    <div class="stage-h"><span class="gd">GĐ 2</span> Onboarding first-run <span class="hint">· rẽ 4 nhánh theo lựa chọn</span></div>
+    <div class="row">
+      <div class="node warn"><div class="nh"><span class="dot warn"></span>Intro / Welcome</div><div class="nm"><b>17,816</b> users · <b>64%</b> churn kẹt đây · over-fire</div></div>
+      <span class="arrow">›</span>
+      <div class="node warn"><div class="nh"><span class="dot warn"></span>Đặt default browser</div><div class="nm">292 đặt / 1,005 "để sau" <span class="drop">~22%</span></div></div>
+      <div class="node warn"><div class="nh"><span class="dot warn"></span>Import browser cũ</div><div class="nm">223 clicks · desktop</div></div>
+      <div class="node warn"><div class="nh"><span class="dot warn"></span>Sign-in (optional)</div><div class="nm">desktop 184 · mobile 1,861</div></div>
+      <div class="node warn"><div class="nh"><span class="dot warn"></span>Skip hết</div><div class="nm">1,183 · đa số</div></div>
+    </div>
+  </div>
+
+  <!-- GĐ 3 -->
+  <div class="stage">
+    <div class="stage-h"><span class="gd">GĐ 3</span> Activation Day-0 <span class="hint">· làm ≥1 việc → return 44.7% (vs 28.4%); chỉ 19% activate</span></div>
+    <div class="row">
+      <div class="node miss"><div class="nh"><span class="dot miss"></span>First search</div><div class="nm">chưa có event</div></div>
+      <div class="node ok"><div class="nh"><span class="dot ok"></span>Mở link in-app</div><div class="nm">return <b>45.9%</b></div></div>
+      <div class="node ok"><div class="nh"><span class="dot ok"></span>Tải file</div><div class="nm">return <b>54.4%</b></div></div>
+      <div class="node ok"><div class="nh"><span class="dot ok"></span>Lưu bookmark</div><div class="nm">return <b>54.5%</b> <span class="drop keep">cao nhất</span></div></div>
+      <div class="node miss"><div class="nh"><span class="dot miss"></span>Bật Shield / adblock</div><div class="nm">core value · chưa có event</div></div>
+      <div class="node miss"><div class="nh"><span class="dot miss"></span>Đổi background</div><div class="nm">chưa có event</div></div>
+    </div>
+  </div>
+
+  <!-- GĐ 4: 3 LOOPS -->
+  <div class="stage">
+    <div class="stage-h"><span class="gd">GĐ 4</span> Ba vòng giá trị song song <span class="hint">· login = node chung</span></div>
+    <div class="loops">
+
+      <!-- BROWSE -->
+      <div class="loopcol">
+        <div class="lh"><span class="tag" style="background:var(--teal)">BROWSE</span> Vòng lõi (hàng ngày)</div>
+        <div class="lmeta">33.7 phút/ngày active · DAU/MAU 21.2% (sâu nhưng chưa thành thói quen)</div>
+        <div class="vflow">
+          <div class="node warn"><div class="nh"><span class="dot warn"></span>Search · mở tab · mở link</div><div class="nm">desktop gần trống (chỉ switch_tab)</div></div>
+          <div class="node ok"><div class="nh"><span class="dot ok"></span>Tải · bookmark · lịch sử · PiP</div><div class="nm">GA4 screens (mobile) đủ</div></div>
+          <div class="node miss"><div class="nh"><span class="dot miss"></span>Shield chặn ads/trackers</div><div class="nm">core value · chưa có event</div></div>
+          <div class="node warn"><div class="nh"><span class="dot warn"></span>Đổi background · settings</div><div class="nm">một phần (customize account)</div></div>
+        </div>
+      </div>
+
+      <!-- HEROND POINT -->
+      <div class="loopcol">
+        <div class="lh"><span class="tag" style="background:var(--purple)">HEROND POINT</span> Vòng rewards</div>
+        <div class="lmeta">Vừa tăng vọt: earner tuần ~100 → <b>1,099</b> · nhưng earn xong không quay lại</div>
+        <div class="vflow">
+          <div class="node warn"><div class="nh"><span class="dot warn"></span>Entry: badge new-tab · banner</div><div class="nm">start_hp_session <b>1,523</b> · banner over-fire</div></div>
+          <div class="node miss"><div class="nh"><span class="dot miss"></span>Cổng login (earn anon)</div><div class="nm">login_gate chưa có event</div></div>
+          <div class="node warn"><div class="nh"><span class="dot warn"></span>Onboard HP · ref code · share</div><div class="nm">onboard 265/217 · ref: reason gắn sai</div></div>
+          <div class="node ok"><div class="nh"><span class="dot ok"></span>Earn: check-in · cycle · quest · lottery</div><div class="nm">quest 7,209 · check-in 5,604 · cycle 1,296 · lottery 230</div></div>
+          <div class="node warn"><div class="nh"><span class="dot warn"></span>Earn ≥1 → quay lại ≥2 ngày</div><div class="nm">1,488 → <b>129</b> <span class="drop">chỉ 8%</span></div></div>
+          <div class="node miss"><div class="nh"><span class="dot miss"></span>Login-merge điểm anon</div><div class="nm">server-side · chưa có event</div></div>
+          <div class="node miss"><div class="nh"><span class="dot miss"></span>Redeem điểm</div><div class="nm">chỉ sau login · chưa track</div></div>
+        </div>
+      </div>
+
+      <!-- WALLET -->
+      <div class="loopcol">
+        <div class="lh"><span class="tag" style="background:var(--cyan)">WALLET</span> Vòng Web3</div>
+        <div class="lmeta">Funnel event đủ (điểm mạnh hiếm), nhưng rơi mạnh ở onboarding ví</div>
+        <div class="vflow">
+          <div class="node warn"><div class="nh"><span class="dot warn"></span>Mở ví → Welcome</div><div class="nm"><b>1,343</b> users · over-fire</div></div>
+          <div class="node ok"><div class="nh"><span class="dot ok"></span>Bấm Login</div><div class="nm">652 <span class="drop">−51%</span></div></div>
+          <div class="node ok"><div class="nh"><span class="dot ok"></span>Setup wallet</div><div class="nm">565</div></div>
+          <div class="node ok"><div class="nh"><span class="dot ok"></span>Tạo mới / Import ví</div><div class="nm">tạo 305 · import 139 (seed/key)</div></div>
+          <div class="node ok"><div class="nh"><span class="dot ok"></span>Password → Confirm</div><div class="nm">349 → 164 <span class="drop">−53%</span></div></div>
+          <div class="node ok"><div class="nh"><span class="dot ok"></span>Backup seed · ví xong</div><div class="nm">success 191 → get_started 187</div></div>
+          <div class="node warn"><div class="nh"><span class="dot warn"></span>First use: nhận · gửi · swap · dApp</div><div class="nm">web3 mới, volume nhỏ · thiếu tx_initiated/success</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="loginnode">🔑 <b>LOGIN — node chung</b> (onboarding · Herond Point · wallet) · cần <code>login_result</code> kèm <code>source</code> + bind <code>user_id</code> mọi event sau đó</div>
+  </div>
+
+  <!-- back loop -->
+  <div class="back"><span class="ln"></span><span>↺ lặp lại mỗi ngày / tuần</span><span class="ln"></span></div>
+
+  <!-- GĐ 5 -->
+  <div class="stage">
+    <div class="stage-h"><span class="gd">GĐ 5</span> Quay lại hoặc rời đi</div>
+    <div class="row">
+      <div class="node warn"><div class="nh"><span class="dot warn"></span>Return D1 / D7 / W4</div><div class="nm">D7 ~7% · activate → 44.7% · desktop thiếu id</div></div>
+      <div class="node warn"><div class="nh"><span class="dot warn"></span>Push re-engage</div><div class="nm">711 nhận · chỉ <b>32 mở</b> · đang bỏ không</div></div>
+      <div class="node miss"><div class="nh"><span class="dot miss"></span>Update version</div><div class="nm">desktop chưa có tín hiệu</div></div>
+      <div class="node exit"><div class="nh"><span class="dot warn"></span>Churn 28 ngày</div><div class="nm"><b>67%</b> mất sau đúng 1 ngày</div></div>
+      <div class="node exit"><div class="nh"><span class="dot warn"></span>Uninstall</div><div class="nm"><b>76.7%</b> · Android 120 ngày</div></div>
+    </div>
+  </div>
+
+  <div class="foot">
+    Prototype PM health-view của funnel đầy đủ, đồng hành với <b>Herond_Full_Funnel_Spec_v1.html</b> (dev-view).
+    Nguồn: GA4 Android (<code>user_pseudo_id</code>, cohort đã chín) + custom telemetry (nhánh ví/HP, mọi nền tảng).
+    <b>Caveat:</b> nhiều bậc là distinct-user của tập định danh (sàn dưới, không phải tỉ lệ chính xác); số HP là 30d gần nhất (confound staged-rollout);
+    referral "fail" = reason gắn sai, không phải API hỏng. Nền sáng + màu brand Herond · standalone.
+  </div>
+
+</div>
+</body>
+</html>
