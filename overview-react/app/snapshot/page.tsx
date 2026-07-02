@@ -144,16 +144,17 @@ export default function Page() {
           <Section title="Web3 Audience" aside={<span className="text-sm text-muted-foreground">domain_view · non-Herond · replaces static 18%</span>}>
             <div className="grid gap-4 lg:grid-cols-5">
               <Card className="gap-0 p-5 lg:col-span-2">
-                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Web3 vs non-web3 browsers</div>
+                <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Web3 audience</div>
+                <div className="mt-0.5 text-xs text-muted-foreground/80">distinct browsers (anon_token), not domain visits · last 14d</div>
                 <div className="mt-1.5 flex items-baseline gap-2">
                   <span className="text-3xl font-bold tabular-nums text-primary">{web3 ? web3.metrics.web3_pct : "…"}%</span>
-                  <span className="text-xs text-muted-foreground">of external browsers hit a web3 domain</span>
+                  <span className="text-xs text-muted-foreground">of external browsers touched a web3 domain</span>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-3">
-                  <div><div className="text-xl font-bold tabular-nums">{web3 ? fmtNum(web3.metrics.web3_total) : "…"}</div><div className="text-xs text-muted-foreground">web3 audience</div></div>
-                  <div><div className="text-xl font-bold tabular-nums text-muted-foreground">{web3 ? fmtNum(web3.metrics.non_web3_total) : "…"}</div><div className="text-xs text-muted-foreground">non-web3</div></div>
+                  <div><div className="text-xl font-bold tabular-nums">{web3 ? fmtNum(web3.metrics.web3_total) : "…"}</div><div className="text-xs text-muted-foreground">web3 browsers</div></div>
+                  <div><div className="text-xl font-bold tabular-nums text-muted-foreground">{web3 ? fmtNum(web3.metrics.external_total) : "…"}</div><div className="text-xs text-muted-foreground">external browsers (denominator)</div></div>
                 </div>
-                <div className="mt-2 text-xs text-muted-foreground">web3 / non-web3 = <strong className="text-foreground">{web3 ? web3.metrics.web3_over_nonweb3_pct : "…"}%</strong></div>
+                <div className="mt-2 text-xs text-muted-foreground">{web3 ? `${fmtNum(web3.metrics.web3_total)} / ${fmtNum(web3.metrics.external_total)}` : "…"} = <strong className="text-foreground">{web3 ? web3.metrics.web3_pct : "…"}%</strong></div>
               </Card>
               <Card className="gap-0 p-5 lg:col-span-3">
                 <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Web3 audience · daily (distinct anon)</div>
