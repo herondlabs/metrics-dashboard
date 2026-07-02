@@ -145,7 +145,7 @@ export default function Page() {
             <Card className="p-5">
               <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                 <span className="text-3xl font-bold tabular-nums text-primary">{web3 ? web3.summary.web3_pct : "…"}%</span>
-                <span className="text-sm text-muted-foreground">of browsers that visited any external site touched a <strong className="text-foreground">web3 domain</strong>{web3 ? <> ({fmtNum(web3.summary.web3_anon)} / {fmtNum(web3.summary.total_anon)} anon)</> : null}.</span>
+                <span className="text-sm text-muted-foreground">of browsers that visited any external site touched a <strong className="text-foreground">web3 domain</strong>.</span>
               </div>
               <p className="mt-2 max-w-[96ch] text-xs leading-relaxed text-muted-foreground">
                 Replaces the old static <strong>18%</strong>. Measured from the new <code>domain_view</code> event (live ~2026-06-30) via <code>anon_token</code>,
