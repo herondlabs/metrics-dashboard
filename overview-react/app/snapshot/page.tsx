@@ -180,11 +180,11 @@ export default function Page() {
           </Section>
 
           {/* Web3 wallet owner */}
-          <Section title="Web3 wallet owner" aside={<span className="text-sm text-muted-foreground">has a Herond wallet or an extension wallet</span>}>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <KpiCard label="Wallet owner" value={web3 ? `${web3.metrics.wallet_owner_pct}%` : "…"} sub="of tracked users" accent />
-              <KpiCard label="Total owners" value={web3 ? fmtNum(web3.metrics.wallet_owner_total) : "…"} sub="distinct anon" />
-              <KpiCard label="Herond wallet" value={web3 ? fmtNum(web3.metrics.herond_owner) : "…"} sub="keyless or import" />
+          <Section title="Web3 wallet owner" aside={<span className="text-sm text-muted-foreground">Herond or extension wallet · distinct browsers (anon) · last 14d</span>}>
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              <KpiCard label="Wallet owner" value={web3 ? `${web3.metrics.wallet_owner_pct}%` : "…"}
+                sub={web3 ? `${fmtNum(web3.metrics.wallet_owner_total)} of ${fmtNum(web3.metrics.domain_anon_total)} tracked browsers` : "of tracked browsers"} accent />
+              <KpiCard label="Herond wallet" value={web3 ? fmtNum(web3.metrics.herond_owner) : "…"} sub="wallet_status · keyless / import" />
               <KpiCard label="Extension wallet" value={web3 ? fmtNum(web3.metrics.extension_owner) : "…"} sub="detection pending" />
             </div>
           </Section>
