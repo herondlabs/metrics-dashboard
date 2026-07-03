@@ -2,8 +2,7 @@
 
 import { useMemo, useState } from "react";
 import {
-  Bar, BarChart, CartesianGrid, Cell, Label,
-  Line, LineChart, Pie, PieChart, XAxis, YAxis,
+  Bar, BarChart, CartesianGrid, Line, LineChart, XAxis, YAxis,
 } from "recharts";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +10,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import {
   ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent,
-  type ChartConfig,
 } from "@/components/ui/chart";
 import { MetricCard } from "@/components/metric";
 import { Section, ErrorCard, fmtNum, fmtCompact, fmtPctRaw, monthLabel, weekRangeLabel } from "@/components/dash";
@@ -20,6 +18,14 @@ import { useHerondPoint, pivotActions, type NamedCount, type EventRow } from "@/
 const PIE = ["#3373f6", "#6633ff", "#16c784", "#f59e0b", "#0094c7", "#e0264f", "#a855f7"];
 const ACTION_LABEL: Record<string, string> = {
   complete_daily_checkin: "Check-in", complete_browse_cycle: "Browse cycle", claim_quest: "Quest", claim_lottery_ticket: "Lottery",
+};
+// Friendly names for the raw click_quest_card `destination` enum.
+const QUEST_DEST_LABEL: Record<string, string> = {
+  wallet: "Herond Wallet", external_oauth: "Connect account", browser_settings: "Browser settings", in_app: "In-app action",
+};
+// Friendly names for the raw hp session end-reason enum.
+const SESSION_END_LABEL: Record<string, string> = {
+  tab_switch_away: "Switched tab away", browser_close: "Browser closed", inactivity_timeout: "Inactivity timeout",
 };
 
 // ---- placeholder for an un-instrumented metric (with the event/source needed) ----
@@ -36,29 +42,84 @@ function NotTracked({ title, need, big = false }: { title: string; need: string;
   );
 }
 
-function PieBlock({ title, info, data, unit }: { title: string; info?: string; data: NamedCount[]; unit: string }) {
-  const cfg: ChartConfig = {};
-  data.forEach((d, i) => (cfg[d.name] = { label: d.name, color: PIE[i % PIE.length] }));
-  const total = data.reduce((s, d) => s + d.value, 0);
+// ---- placeholder for a figure sourced from the Herond backend → BigQuery HP ledger ----
+function BackendStat({ label, hint, tag = "backend → BQ" }: { label: string; hint: string; tag?: string }) {
+  return (
+    <Card className="gap-0 border-dashed p-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</span>
+        <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-600">{tag}</span>
+      </div>
+      <div className="mt-1.5 text-2xl font-bold text-muted-foreground/40">—</div>
+      <div className="mt-1 text-[11px] leading-snug text-muted-foreground">{hint}</div>
+    </Card>
+  );
+}
+
+// ---- leaderboard placeholder mirroring the prototype's table shape (backend ledger) ----
+function LeaderboardPlaceholder() {
+  return (
+    <Card className="gap-0 overflow-hidden border-dashed p-0">
+      <div className="flex items-center justify-between gap-2 border-b border-dashed px-4 py-3">
+        <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Top accounts by HP balance</span>
+        <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-600">backend → BQ</span>
+      </div>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b text-[10.5px] uppercase tracking-wide text-muted-foreground">
+            <th className="px-3 py-2 text-left font-semibold">#</th>
+            <th className="px-3 py-2 text-left font-semibold">herond.id</th>
+            <th className="px-3 py-2 text-right font-semibold">HP balance</th>
+            <th className="px-3 py-2 text-right font-semibold">Quests</th>
+            <th className="px-3 py-2 text-right font-semibold">HP earned</th>
+          </tr>
+        </thead>
+        <tbody>
+          {[0, 1, 2, 3, 4].map((i) => (
+            <tr key={i} className="border-b last:border-0">
+              <td className="px-3 py-2.5 tabular-nums text-muted-foreground/40">{i + 1}</td>
+              <td className="px-3 py-2.5"><span className="inline-block h-3 w-24 rounded bg-muted" /></td>
+              <td className="px-3 py-2.5 text-right"><span className="inline-block h-3 w-16 rounded bg-muted" /></td>
+              <td className="px-3 py-2.5 text-right"><span className="inline-block h-3 w-8 rounded bg-muted" /></td>
+              <td className="px-3 py-2.5 text-right"><span className="inline-block h-3 w-14 rounded bg-muted" /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="border-t border-dashed px-4 py-2.5 text-[11px] leading-relaxed text-muted-foreground">Populated from the Herond backend → BigQuery ledger (balance snapshot, quests completed, HP earned per period). Internal-only.</div>
+    </Card>
+  );
+}
+
+// Ranked horizontal composition (replaces cramped donuts for raw-enum distributions).
+// `data` is expected pre-sorted desc; width encodes share of total.
+function BarList({ title, info, data, unit, labelMap }: {
+  title: string; info?: string; data: NamedCount[]; unit: string; labelMap?: Record<string, string>;
+}) {
+  const total = data.reduce((s, d) => s + d.value, 0) || 1;
   return (
     <Card className="gap-0 p-5">
       <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{title}</div>
       {info && <div className="mt-0.5 text-xs text-muted-foreground/80">{info}</div>}
-      <ChartContainer config={cfg} className="mx-auto mt-2 aspect-square h-[210px]">
-        <PieChart>
-          <ChartTooltip cursor={false} content={<ChartTooltipContent nameKey="name" />} />
-          <Pie data={data} dataKey="value" nameKey="name" innerRadius={50} strokeWidth={3}>
-            {data.map((d, i) => <Cell key={d.name} fill={PIE[i % PIE.length]} />)}
-            <Label content={({ viewBox }) => viewBox && "cx" in viewBox ? (
-              <text x={viewBox.cx} y={viewBox.cy} textAnchor="middle" dominantBaseline="middle">
-                <tspan x={viewBox.cx} y={viewBox.cy} className="fill-foreground text-2xl font-bold">{fmtCompact(total)}</tspan>
-                <tspan x={viewBox.cx} y={(viewBox.cy ?? 0) + 20} className="fill-muted-foreground text-xs">{unit}</tspan>
-              </text>
-            ) : null} />
-          </Pie>
-          <ChartLegend content={<ChartLegendContent nameKey="name" />} className="mt-1 flex-wrap" />
-        </PieChart>
-      </ChartContainer>
+      <div className="mt-3 flex flex-col">
+        {data.map((d, i) => {
+          const share = d.value / total;
+          return (
+            <div key={d.name} className={"flex items-center gap-3 py-2.5" + (i > 0 ? " border-t" : "")}>
+              <span className="flex w-40 flex-none items-center gap-2 text-sm">
+                <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: PIE[i % PIE.length] }} />
+                <span className="truncate">{labelMap?.[d.name] ?? d.name}</span>
+              </span>
+              <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-muted">
+                <span className="block h-full rounded-full" style={{ width: `${Math.max(2, share * 100)}%`, background: PIE[i % PIE.length] }} />
+              </span>
+              <span className="w-14 flex-none text-right text-sm font-semibold tabular-nums">{fmtCompact(d.value)}</span>
+              <span className="w-11 flex-none text-right text-xs tabular-nums text-muted-foreground">{Math.round(share * 100)}%</span>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mt-3 text-[11px] text-muted-foreground">{fmtNum(total)} {unit} total</div>
     </Card>
   );
 }
@@ -218,15 +279,35 @@ export default function Page() {
             </>
           ) : (
             <>
-              {/* ECONOMY — comes from Herond backend -> BigQuery, out of scope here */}
-              <Section title="Points economy">
-                <Card className="border-dashed p-5">
-                  <div className="text-sm leading-relaxed text-muted-foreground">Exact HP amounts (distributed / burnt / balances / circulating supply / leaderboard) are sourced from the <strong className="text-foreground">Herond backend → BigQuery</strong> pipeline and are not modeled in this dashboard.</div>
-                </Card>
+              {/* ECONOMY — mirrors prototype; HP-ledger figures come from Herond backend → BigQuery */}
+              <Section title="Points economy" aside={<span className="text-sm text-muted-foreground">HP ledger · from Herond backend → BigQuery</span>}>
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <BackendStat label="Users with points" hint="accounts holding ≥1 HP · snapshot" tag="snapshot" />
+                  <BackendStat label="HP distributed" hint="granted in the period" />
+                  <BackendStat label="HP burnt" hint="spent / redeemed in the period" />
+                  <Card className="gap-0 p-4">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Active earners</span>
+                    <span className="mt-1.5 block text-2xl font-bold tabular-nums">{fmtNum(view.earners)}</span>
+                    <span className="mt-1 block text-[11px] text-muted-foreground">≥1 HP earned this period · same as North Star</span>
+                  </Card>
+                </div>
+                <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-dashed border-amber-400/40 bg-amber-500/[0.06] px-3 py-1.5 text-[11px] font-semibold text-amber-600">
+                  <span className="leading-none">⛓</span>reconciliation · distributed − burnt = Σ balances · from backend ledger
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Exact HP amounts (distributed / burnt / balances / circulating supply / leaderboard) come from the <strong className="text-foreground">Herond backend → BigQuery</strong> pipeline and are not modeled here yet; shown as placeholders for the intended layout.</p>
               </Section>
 
-              {/* QUESTS (real) */}
+              {/* LEADERBOARD — placeholder mirroring prototype (backend ledger) */}
+              <Section title="Leaderboard" aside={<span className="text-sm text-muted-foreground">top accounts by HP balance · internal-only</span>}>
+                <LeaderboardPlaceholder />
+              </Section>
+
+              {/* QUESTS — real funnel/dest + portal-state placeholders like prototype */}
               <Section title="Quests" aside={<span className="text-sm text-muted-foreground">quest_completion / claim events</span>}>
+                <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                  <BackendStat label="Active quests" hint="live in the authoring portal · + scheduled / ended" tag="portal" />
+                  <BackendStat label="Avg quests / user" hint="completions ÷ active earners · rate" />
+                </div>
                 <div className="grid gap-4 lg:grid-cols-2">
                   <Card className="gap-0 p-5">
                     <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Quest funnel</div>
@@ -240,8 +321,8 @@ export default function Page() {
                       </BarChart>
                     </ChartContainer>
                   </Card>
-                  <PieBlock title="Quest → where it sends users" unit="clicks"
-                    info="Destination of quest-card clicks. Wallet is #1 → HP feeds the Web3 funnel." data={data.questDest} />
+                  <BarList title="Quest → where it sends users" unit="clicks" labelMap={QUEST_DEST_LABEL}
+                    info="Where a quest-card click routes the user. Wallet is #1 → HP feeds the Web3 funnel." data={data.questDest} />
                 </div>
               </Section>
 
@@ -279,11 +360,25 @@ export default function Page() {
                       </BarChart>
                     </ChartContainer>
                   </Card>
-                  <PieBlock title="Session end reason" unit="sessions"
-                    info="~96% end on tab-switch → earning is incidental to browsing." data={data.endReason} />
+                  <BarList title="Session end reason" unit="sessions" labelMap={SESSION_END_LABEL}
+                    info="≈90% end on a tab-switch away → earning is incidental to browsing." data={data.endReason} />
                 </div>
                 <div className="mt-4 grid gap-4 lg:grid-cols-2">
-                  <PieBlock title="Session entry surface" unit="sessions" info="Where HP sessions start." data={data.entry} />
+                  {(() => {
+                    const top = data.entry[0];
+                    const tot = data.entry.reduce((s, e) => s + e.value, 0) || 1;
+                    return (
+                      <Card className="gap-0 p-5">
+                        <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Session entry surface</div>
+                        <div className="mt-0.5 text-xs text-muted-foreground/80">where HP sessions start</div>
+                        <div className="mt-3 flex items-baseline gap-2">
+                          <span className="text-xl font-bold tracking-tight">New-tab badge / sidebar</span>
+                          <span className="text-sm font-semibold text-primary tabular-nums">{Math.round(((top?.value ?? 0) / tot) * 100)}%</span>
+                        </div>
+                        <div className="mt-1.5 text-[11px] text-muted-foreground">{fmtNum(tot)} sessions · a single entry point today, no other surface opens HP</div>
+                      </Card>
+                    );
+                  })()}
                 </div>
               </Section>
 

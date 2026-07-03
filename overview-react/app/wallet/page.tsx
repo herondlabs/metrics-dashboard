@@ -9,8 +9,9 @@ import { Toggle } from "@/components/ui/toggle";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Bug } from "lucide-react";
 import { useOverview } from "@/lib/use-overview";
+import { useWeb3 } from "@/lib/web3";
 import { pivotSeries } from "@/lib/data";
-import { ErrorCard, Section, fmtCompact, fmtNum, fmtPct, fmtPct0, fmtPctRaw, fmtUsd, monthLabel } from "@/components/dash";
+import { ErrorCard, Kpi, Section, fmtCompact, fmtNum, fmtPct, fmtPct0, fmtPctRaw, fmtUsd, monthLabel } from "@/components/dash";
 import { InfoTip, MetricCard, type SparkPoint } from "@/components/metric";
 
 const APRIL = "2026-04"; // bot/airdrop spike month, kept by default, dropped by the Clean bot spike toggle
@@ -34,6 +35,7 @@ function NotTracked({ title, note }: { title: string; note: string }) {
 
 export default function WalletPage() {
   const { data, error } = useOverview();
+  const { data: web3 } = useWeb3();
   const [cleanBotSpike, setCleanBotSpike] = useState(false);
   if (error) return <ErrorCard error={error} />;
 
@@ -182,8 +184,46 @@ export default function WalletPage() {
                   title="Cumulative swap volume" grain="month" value={fmtUsd(data.totals.swap_volume)} hint={`${topChain?.chain_name ?? ""} ≈ ${fmtPct0(topChainPct)}`}
                   info={<><p><strong>What.</strong> Lifetime USD swapped through the wallet.</p><p>Concentrated on {topChain?.chain_name} ({fmtPct0(topChainPct)} of volume). Jan–Apr had a tracking gap (zeros), recovered from May.</p></>}
                 />
+                <MetricCard
+                  title="Wallet owners" grain="month" accent="var(--chart-2)"
+                  value={web3 ? `${web3.metrics.wallet_owner_pct}%` : "…"}
+                  hint={web3 ? `${fmtNum(web3.metrics.wallet_owner_total)} of ${fmtNum(web3.metrics.domain_anon_total)} tracked browsers` : undefined}
+                  info={<><p><strong>What.</strong> Share of tracked browsers that hold a crypto wallet.</p><p><strong>How.</strong> Distinct browsers with a detected wallet (<code>wallet_status.wallet_present=true</code>) ÷ tracked browsers, from <code>domain_view</code> (early signal). Herond keyless/import counted; external browser-extension wallets not yet detected.</p></>}
+                />
               </div>
             </Section>
+
+            {/* Wallet ownership detail (from wallet_status / domain_view; early signal) */}
+            {web3 && (
+              <Section title="Wallet ownership · detail" aside={<span className="text-sm text-muted-foreground">crypto-wallet holders among tracked browsers · early signal</span>}>
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                  <Kpi title="Wallet owners" value={`${web3.metrics.wallet_owner_pct}%`} hint={`${fmtNum(web3.metrics.wallet_owner_total)} browsers`} />
+                  <Kpi title="Herond wallet" value={fmtNum(web3.metrics.herond_owner)} hint="keyless / import" />
+                  <Kpi title="Extension wallet" value={fmtNum(web3.metrics.extension_owner)} hint="detection pending" />
+                  <Kpi title="Tracked browsers" value={fmtNum(web3.metrics.domain_anon_total)} hint="denominator" />
+                </div>
+                <Card className="mt-4 p-5">
+                  <h3 className="text-sm font-semibold">Wallet owner composition <span className="font-normal text-muted-foreground">· by wallet source</span></h3>
+                  <div className="mt-3 flex flex-col">
+                    {[
+                      { label: "Herond wallet", note: "keyless / import", value: web3.metrics.herond_owner, color: "var(--chart-2)" },
+                      { label: "Extension wallet", note: "detection pending", value: web3.metrics.extension_owner, color: "var(--muted-foreground)" },
+                    ].map((r, i) => {
+                      const denom = web3.metrics.wallet_owner_total || 1;
+                      return (
+                        <div key={r.label} className={`flex items-center gap-3 py-2.5 ${i > 0 ? "border-t" : ""}`}>
+                          <span className="w-40 shrink-0 text-sm font-medium">{r.label} <span className="text-xs font-normal text-muted-foreground">{r.note}</span></span>
+                          <div className="h-2 flex-1 rounded-full bg-muted"><div className="h-2 rounded-full" style={{ width: `${(r.value / denom) * 100}%`, background: r.color }} /></div>
+                          <span className="w-14 shrink-0 text-right text-sm tabular-nums">{fmtNum(r.value)}</span>
+                          <span className="w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{fmtPct0(r.value / denom)}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className="mt-3 text-xs text-muted-foreground">{web3.metrics.wallet_owner_pct}% of tracked browsers hold a wallet. Only Herond&apos;s own wallet (keyless / import) is detected today; external browser-extension wallets are not yet distinguishable, so the true ownership rate is a floor.</p>
+                </Card>
+              </Section>
+            )}
 
             {/* Creation funnel & chain mix */}
             <Section title="Creation funnel & chain mix">
