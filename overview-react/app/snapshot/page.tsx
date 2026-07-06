@@ -39,17 +39,22 @@ export default function Page() {
 
   const v = useMemo(() => {
     if (!data) return null;
-    const noApr = <T extends { period: string }>(a: T[]) => a.filter((p) => p.period !== APRIL);
-    // Browser MAU per month (all platforms), organic (April campaign excluded).
-    const piv = noApr(pivotSeries(data.monthly).data
+    // Latest COMPLETE month only: drop the in-progress (data_as_of) month so a 6-day
+    // partial doesn't read as a crash, plus the April bot campaign.
+    const asOf = String(data.pulse.data_as_of).replace(/\D/g, ""); // e.g. "20260705"
+    const curMonth = asOf.length >= 6 ? `${asOf.slice(0, 4)}-${asOf.slice(4, 6)}` : ""; // "2026-07"
+    const complete = <T extends { period: string }>(a: T[]) =>
+      a.filter((p) => p.period !== APRIL && (!curMonth || p.period < curMonth));
+    // Browser MAU per month (all platforms), organic; in-progress month & April excluded.
+    const piv = complete(pivotSeries(data.monthly).data
       .map((p) => ({ period: p.period as string, mau: Object.keys(p).filter((k) => k !== "period").reduce((s, k) => s + (Number(p[k]) || 0), 0) }))
       .sort((a, b) => a.period.localeCompare(b.period)));
     const mauLast = piv.at(-1), mauPrev = piv.at(-2);
     const mauMoM = mauPrev?.mau ? mauLast!.mau / mauPrev.mau - 1 : 0;
-    const dl = data.downloads.map((d) => ({ period: d.period, downloads: d.Android + d.iOS + d.Desktop })).sort((a, b) => a.period.localeCompare(b.period));
+    const dl = complete(data.downloads.map((d) => ({ period: d.period, downloads: d.Android + d.iOS + d.Desktop })).sort((a, b) => a.period.localeCompare(b.period)));
     const dlLast = dl.at(-1), dlPrev = dl.at(-2);
     const dlMoM = dlPrev?.downloads ? dlLast!.downloads / dlPrev.downloads - 1 : 0;
-    const maw = noApr(data.walletMtu.map((m) => ({ period: m.period, maw: m.active_wallets })));
+    const maw = complete(data.walletMtu.map((m) => ({ period: m.period, maw: m.active_wallets })));
     // compact monthly table (organic months)
     const byPeriod = new Map<string, { period: string; mau: number; downloads: number; maw: number; new_wallets: number }>();
     for (const r of piv) byPeriod.set(r.period, { period: r.period, mau: r.mau, downloads: 0, maw: 0, new_wallets: 0 });
@@ -87,12 +92,15 @@ export default function Page() {
           {/* 6-KPI headline row */}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
             <KpiCard label={`MAU · ${monthLabel(v.mauLast?.period ?? "")}`} value={fmtCompact(v.mauLast?.mau ?? 0)} delta={v.mauMoM} deltaLabel="MoM" />
-            <KpiCard label="Mobile MAU" value={fmtCompact(data.pulse.mobile_mau)} sub="Android + iOS" />
+            <KpiCard label={`Mobile MAU · ${monthLabel(v.mauLast?.period ?? "")}`} value={fmtCompact(data.pulse.mobile_mau)} sub="Android + iOS" />
             <KpiCard label={`Downloads · ${monthLabel(v.dlLast?.period ?? "")}`} value={fmtCompact(v.dlLast?.downloads ?? 0)} delta={v.dlMoM} deltaLabel="MoM" />
             <KpiCard label="Web3 audience" value={`${web3 ? web3.metrics.web3_pct : "…"}%`} sub="engage with web3" accent />
             <KpiCard label="Wallet owners" value={`${web3 ? web3.metrics.wallet_owner_pct : "…"}%`} sub="hold a crypto wallet" accent />
             <KpiCard label="Active wallets" value={fmtNum(data.walletKpi.wallet_mau)} sub="monthly, on-chain signing" />
           </div>
+          <p className="mt-2.5 text-xs text-muted-foreground">
+            Monthly figures (MAU, Mobile MAU, Downloads) use the latest <strong className="text-foreground">complete</strong> month, <strong className="text-foreground">{monthLabel(v.mauLast?.period ?? "")}</strong>. The in-progress month is excluded so a partial count doesn&apos;t read as a drop.
+          </p>
 
           {/* GROWTH */}
           <Section title="Growth" aside={<span className="text-sm text-muted-foreground">monthly · organic</span>}>
