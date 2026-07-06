@@ -4,15 +4,18 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
+// Internal, auth-gated tabs. Snapshot is intentionally excluded: it's the public,
+// no-login investor view and must not link back into the gated pages.
 const TABS = [
   { href: "/", label: "Browser Pulse" },
   { href: "/wallet", label: "Wallet" },
   { href: "/herond-point", label: "Herond Point" },
-  { href: "/snapshot", label: "Snapshot" },
 ];
 
 export function Nav() {
   const path = usePathname();
+  // Snapshot is a standalone public page — render no nav there (no links to gated pages).
+  if (path === "/snapshot") return null;
   return (
     <nav className="sticky top-0 z-20 border-b bg-background/85 backdrop-blur">
       <div className="mx-auto flex max-w-[1180px] items-center gap-1 px-6">
