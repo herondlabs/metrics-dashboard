@@ -74,6 +74,23 @@ const TABLES: { schema: string; name: string }[] = [
 
 let ready: Promise<duckdb.AsyncDuckDB> | null = null;
 
+// ---- global query-loading signal (drives the loading overlay) ----
+let pending = 0;
+let everStarted = false;
+let settledOnce = false;
+const loadListeners = new Set<() => void>();
+function emitLoad() { for (const l of loadListeners) l(); }
+export function subscribeLoading(listener: () => void): () => void {
+  loadListeners.add(listener);
+  return () => { loadListeners.delete(listener); };
+}
+// True while a batch of queries is in flight — including the one-time WASM
+// download + init that the very first query awaits. Stays false on routes that
+// never query (so the overlay never sticks there).
+export function isLoading(): boolean {
+  return everStarted && (pending > 0 || !settledOnce);
+}
+
 async function init(): Promise<duckdb.AsyncDuckDB> {
   const bundles = duckdb.getJsDelivrBundles();
   const bundle = await duckdb.selectBundle(bundles);
@@ -86,15 +103,27 @@ async function init(): Promise<duckdb.AsyncDuckDB> {
   URL.revokeObjectURL(workerUrl);
 
   const origin = window.location.origin;
+  // The whole dataset is <1MB. Prefetch every parquet in parallel and register it as
+  // an in-memory buffer, so queries never block on per-file HTTP round-trips (and page
+  // navigation reuses the buffers). Fall back to lazy URL registration per file so one
+  // missing file can't fail the whole init.
+  await Promise.all(
+    TABLES.map(async (t) => {
+      const reg = `${t.schema}__${t.name}.parquet`;
+      const url = `${origin}/data/${t.schema}/${t.name}/${t.name}.parquet`;
+      try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(String(res.status));
+        await db.registerFileBuffer(reg, new Uint8Array(await res.arrayBuffer()));
+      } catch {
+        await db.registerFileURL(reg, url, duckdb.DuckDBDataProtocol.HTTP, false);
+      }
+    }),
+  );
   const conn = await db.connect();
+  for (const s of new Set(TABLES.map((t) => t.schema))) await conn.query(`CREATE SCHEMA IF NOT EXISTS ${s}`);
   for (const t of TABLES) {
-    const reg = `${t.schema}__${t.name}.parquet`;
-    const url = `${origin}/data/${t.schema}/${t.name}/${t.name}.parquet`;
-    await db.registerFileURL(reg, url, duckdb.DuckDBDataProtocol.HTTP, false);
-    await conn.query(`CREATE SCHEMA IF NOT EXISTS ${t.schema}`);
-    await conn.query(
-      `CREATE OR REPLACE VIEW ${t.schema}.${t.name} AS SELECT * FROM read_parquet('${reg}')`,
-    );
+    await conn.query(`CREATE OR REPLACE VIEW ${t.schema}.${t.name} AS SELECT * FROM read_parquet('${t.schema}__${t.name}.parquet')`);
   }
   await conn.close();
   return db;
@@ -104,6 +133,10 @@ export function getDB(): Promise<duckdb.AsyncDuckDB> {
   if (!ready) ready = init();
   return ready;
 }
+
+// Warm the engine as soon as this module is imported on the client, so the WASM
+// download + init overlaps with hydration instead of waiting for the first query.
+if (typeof window !== "undefined") void getDB().catch(() => {});
 
 // BigInt → Number so React/Recharts and arithmetic work on the results.
 function clean<T extends Record<string, unknown>>(row: T): T {
@@ -116,12 +149,19 @@ function clean<T extends Record<string, unknown>>(row: T): T {
 }
 
 export async function query<T = Record<string, unknown>>(sql: string): Promise<T[]> {
-  const db = await getDB();
-  const conn = await db.connect();
+  pending++; everStarted = true; emitLoad();
   try {
-    const res = await conn.query(sql);
-    return (res.toArray() as Array<{ toJSON: () => T }>).map((r) => clean(r.toJSON() as Record<string, unknown>) as T);
+    const db = await getDB();
+    const conn = await db.connect();
+    try {
+      const res = await conn.query(sql);
+      return (res.toArray() as Array<{ toJSON: () => T }>).map((r) => clean(r.toJSON() as Record<string, unknown>) as T);
+    } finally {
+      await conn.close();
+    }
   } finally {
-    await conn.close();
+    pending--;
+    if (pending === 0) settledOnce = true;
+    emitLoad();
   }
 }

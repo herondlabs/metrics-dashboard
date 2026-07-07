@@ -1,0 +1,1 @@
+[{"name":"month_start","evidenceType":"date","typeFidelity":"precise"},{"name":"active_earners","evidenceType":"number","typeFidelity":"precise"},{"name":"hp_events","evidenceType":"number","typeFidelity":"precise"},{"name":"session_starts","evidenceType":"number","typeFidelity":"precise"}]

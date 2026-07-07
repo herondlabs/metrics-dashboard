@@ -42,16 +42,21 @@ function NotTracked({ title, need, big = false }: { title: string; need: string;
   );
 }
 
-// ---- placeholder for a figure sourced from the Herond backend → BigQuery HP ledger ----
-function BackendStat({ label, hint, tag = "backend → BQ" }: { label: string; hint: string; tag?: string }) {
+// ---- placeholder whose data LIVES in the herond-points Postgres (schema `point`); it just
+//      needs the pipeline + query wired. `src` names the exact table · column · aggregation.
+//      See HP_DASHBOARD_DB_SPEC.md for the full field map. ----
+function BackendStat({ label, hint, src, tag = "point DB", big = false }: {
+  label: string; hint: string; src?: string; tag?: string; big?: boolean;
+}) {
   return (
-    <Card className="gap-0 border-dashed p-4">
+    <Card className="gap-0 border-dashed border-primary/25 p-4">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</span>
-        <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-600">{tag}</span>
+        <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-primary">{tag}</span>
       </div>
-      <div className="mt-1.5 text-2xl font-bold text-muted-foreground/40">—</div>
+      <div className={(big ? "text-3xl" : "text-2xl") + " mt-1.5 font-bold text-muted-foreground/40"}>—</div>
       <div className="mt-1 text-[11px] leading-snug text-muted-foreground">{hint}</div>
+      {src && <div className="mt-2 rounded-md bg-primary/[0.06] px-2 py-1 font-mono text-[10px] leading-snug text-primary/90">{src}</div>}
     </Card>
   );
 }
@@ -62,7 +67,7 @@ function LeaderboardPlaceholder() {
     <Card className="gap-0 overflow-hidden border-dashed p-0">
       <div className="flex items-center justify-between gap-2 border-b border-dashed px-4 py-3">
         <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Top accounts by HP balance</span>
-        <span className="rounded-full border border-amber-400/40 bg-amber-500/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-600">backend → BQ</span>
+        <span className="rounded-full border border-primary/30 bg-primary/10 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-primary">point DB</span>
       </div>
       <table className="w-full text-sm">
         <thead>
@@ -86,7 +91,7 @@ function LeaderboardPlaceholder() {
           ))}
         </tbody>
       </table>
-      <div className="border-t border-dashed px-4 py-2.5 text-[11px] leading-relaxed text-muted-foreground">Populated from the Herond backend → BigQuery ledger (balance snapshot, quests completed, HP earned per period). Internal-only.</div>
+      <div className="border-t border-dashed px-4 py-2.5 font-mono text-[10.5px] leading-relaxed text-primary/90">point.point_balances (current_balance) join point.users (herond_id) · Quests ← point.user_mission_progress · HP earned ← point.point_transactions (Earn). Internal-only.</div>
     </Card>
   );
 }
@@ -144,12 +149,13 @@ function FunnelStep({ name, side, count, frac, conv, tracked }: {
   );
 }
 
-function EngageTile({ label, participants, events, evPerP, color, earners, upcoming }: {
-  label: string; participants?: number; events?: number; evPerP?: number; color: string; earners: number; upcoming?: boolean;
+function EngageTile({ label, participants, events, evPerP, color, earners, upcoming, src }: {
+  label: string; participants?: number; events?: number; evPerP?: number; color: string; earners: number; upcoming?: boolean; src?: string;
 }) {
   if (upcoming) return (
-    <Card className="gap-0 border-dashed p-4"><div className="flex items-center gap-2 text-[13px] font-semibold"><span className="h-2 w-2 rounded-full" style={{ background: color }} />{label}</div>
-      <div className="mt-2 text-2xl font-bold text-muted-foreground/40">—</div><div className="text-[11px] text-muted-foreground">not live yet</div></Card>
+    <Card className="gap-0 border-dashed border-primary/25 p-4"><div className="flex items-center gap-2 text-[13px] font-semibold"><span className="h-2 w-2 rounded-full" style={{ background: color }} />{label}</div>
+      <div className="mt-2 text-2xl font-bold text-muted-foreground/40">—</div><div className="text-[11px] text-muted-foreground">{src ? "backend only · wire it" : "not live yet"}</div>
+      {src && <div className="mt-2 rounded-md bg-primary/[0.06] px-2 py-1 font-mono text-[10px] leading-snug text-primary/90">{src}</div>}</Card>
   );
   const share = earners > 0 ? Math.min(1, (participants ?? 0) / earners) : 0;
   return (
@@ -211,7 +217,7 @@ export default function Page() {
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">Herond Point</h1>
-            <p className="mt-2 max-w-[70ch] text-muted-foreground">Browse-to-earn health. Unit = account. Metrics that need an event we do not yet emit are shown as <span className="font-medium text-amber-600">not-tracked placeholders</span>.</p>
+            <p className="mt-2 max-w-[74ch] text-muted-foreground">Browse-to-earn health. Unit = account. Every block names its source: <span className="font-medium text-emerald-600">live</span> telemetry, <span className="font-medium text-primary">point DB</span> (exists in the herond-points Postgres, wire it), or <span className="font-medium text-amber-600">not tracked</span> (needs a new event). Field map: <code>HP_DASHBOARD_DB_SPEC.md</code>.</p>
           </div>
           {data && <Badge variant="secondary" className="gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />as of {data.asOf}</Badge>}
         </div>
@@ -234,6 +240,17 @@ export default function Page() {
         </div>
       </header>
 
+      {/* DATA STATUS LEGEND — what's live, what's ready to wire from the herond-points DB, what's a real gap */}
+      <div className="mt-6 rounded-xl border border-dashed bg-muted/30 p-4 text-xs">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <span className="font-semibold uppercase tracking-wider text-muted-foreground">Data status</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-emerald-500" /><b>Live</b> · telemetry (BigQuery analytics.events)</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-primary" /><b>point DB</b> · exists in herond-points, wire the pipeline</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-amber-500" /><b>not tracked</b> · needs a new event, not in this DB</span>
+        </div>
+        <p className="mt-2 leading-relaxed text-muted-foreground">Blocks tagged <span className="font-semibold text-primary">point DB</span> print the exact source table below the value. Most placeholders are now DB-backed (points economy, leaderboard, quests, retention, lucky spin). Only <span className="font-semibold text-amber-600">landing / source-quality</span> stay telemetry-only (Welcome CTA + points.herond.org analytics), and <span className="font-semibold text-amber-600">session end-reason / entry surface</span> have no table in this DB.</p>
+      </div>
+
       {!data || !view ? (
         <div className="mt-8 grid gap-4 lg:grid-cols-4">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-32 rounded-xl" />)}</div>
       ) : (
@@ -241,14 +258,15 @@ export default function Page() {
           {/* NORTH-STAR ROW */}
           <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <MetricCard grain={grain} title="Active earners" sub={`${isWeek ? "this week" : "this month"} · floor`}
-              info={<><p>Distinct logged-in <code>user_id</code> with ≥1 Herond Point event this period. A floor: many HP events carry no user_id.</p></>}
+              info={<><p>Distinct logged-in <code>user_id</code> with ≥1 Herond Point event this period. A floor: many HP events carry no user_id.</p><p className="mt-1 text-primary">DB-exact: point.user_activity_qualification (is_active_day), or COUNT(DISTINCT user_id) on point.point_transactions (Earn).</p></>}
               value={fmtNum(view.earners)} delta={view.delta} deltaLabel={view.deltaLabel}
               spark={view.series.map((r) => ({ period: r.period, value: r.active_earners }))} />
             <MetricCard grain={grain} title="New Points Users" sub="7d first-earn · floor"
-              info="Distinct accounts whose first HP-earn event (check-in / browse / quest / lottery) falls in the last 7 days."
+              info={<><p>Distinct accounts whose first HP-earn event (check-in / browse / quest / lottery) falls in the last 7 days.</p><p className="mt-1 text-primary">DB-exact: point.users.created_at.</p></>}
               value={fmtNum(data.newPointsUsers.new_points_users_7d)} hint={`${fmtNum(data.newPointsUsers.prev_7d)} in the prior 7d`} />
-            <NotTracked title="Landing → Activated" need="web analytics on points.herond.org (/welcome → activated)" />
-            <NotTracked title="Earner retention D30" need="stable per-account session id (hp_session_id is a constant)" />
+            <NotTracked title="Landing → Activated" need="web analytics on points.herond.org (/welcome → activated); not in the point DB" />
+            <BackendStat label="Earner retention D30" hint="D30 return-and-earn; unblocked by the DB stable user_id"
+              src="point.users.created_at cohort × point.point_transactions / user_activity_qualification activity" />
           </div>
 
           {lens === "growth" ? (
@@ -265,15 +283,16 @@ export default function Page() {
                   <FunnelStep name="Reached HP UI (check-in)" side="start_hp_session" count={data.kpi.session_starts} frac={0.42} conv="partial" tracked={true} />
                   <FunnelStep name="First HP earned" side="points_earn_events" count={view.earners} frac={0.33} tracked={true} />
                   <FunnelStep name="Retained" side="returned & earned" frac={0.12} tracked={false} />
-                  <p className="mt-2 text-xs text-muted-foreground">Landing splits by browser and login state (3 paths above). Only <strong>Reached HP UI</strong> (<code>start_hp_session</code>, lifecycle unreliable) and <strong>First HP earned</strong> are measured; landing / download / login steps need points.herond.org web-analytics + install attribution.</p>
+                  <p className="mt-2 text-xs text-muted-foreground">Landing splits by browser and login state (3 paths above). <strong>Reached HP UI</strong> (<code>start_hp_session</code>) is telemetry only, this DB has no session table. <strong>First HP earned</strong> and <strong>Retained</strong> are DB-exact: <span className="font-mono text-[11px] text-primary">point.point_transactions</span> (first Earn per user, then repeat activity). Landing / download / login steps still need points.herond.org web-analytics + install attribution.</p>
                 </Card>
               </Section>
 
               {/* SOURCE QUALITY + RETENTION (both placeholder) */}
               <Section title="Source quality &amp; retention">
                 <div className="grid gap-4 lg:grid-cols-2">
-                  <NotTracked title="Source quality (Ads / X / Referral)" need="utm_source at landing + landing_session→account stitch" big />
-                  <NotTracked title="Retention summary (D1 / D7 / D30)" need="earner cohorts by first-seen (stable id + user_id on every event)" big />
+                  <NotTracked title="Source quality (Ads / X / Referral)" need="utm_source at landing + landing_session→account stitch (Welcome CTA); not in the point DB" big />
+                  <BackendStat label="Retention summary (D1 / D7 / D30)" hint="earner cohorts by first-seen; now buildable on the stable user_id"
+                    src="point.users.created_at cohort × point.point_transactions activity" big />
                 </div>
               </Section>
             </>
@@ -282,19 +301,22 @@ export default function Page() {
               {/* ECONOMY — mirrors prototype; HP-ledger figures come from Herond backend → BigQuery */}
               <Section title="Points economy" aside={<span className="text-sm text-muted-foreground">HP ledger · from Herond backend → BigQuery</span>}>
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <BackendStat label="Users with points" hint="accounts holding ≥1 HP · snapshot" tag="snapshot" />
-                  <BackendStat label="HP distributed" hint="granted in the period" />
-                  <BackendStat label="HP burnt" hint="spent / redeemed in the period" />
+                  <BackendStat label="Users with points" hint="accounts holding ≥1 HP · snapshot" tag="snapshot"
+                    src="point.point_balances · COUNT(user_id) WHERE current_balance > 0" />
+                  <BackendStat label="HP distributed" hint="granted in the period"
+                    src="point.point_transactions · SUM(points_change) WHERE transaction_type = 'Earn'" />
+                  <BackendStat label="HP burnt" hint="spent / redeemed in the period"
+                    src="point.point_transactions · SUM(ABS(points_change)) 'Burn' · or reward_redemptions.points_deducted" />
                   <Card className="gap-0 p-4">
                     <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Active earners</span>
                     <span className="mt-1.5 block text-2xl font-bold tabular-nums">{fmtNum(view.earners)}</span>
                     <span className="mt-1 block text-[11px] text-muted-foreground">≥1 HP earned this period · same as North Star</span>
                   </Card>
                 </div>
-                <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-dashed border-amber-400/40 bg-amber-500/[0.06] px-3 py-1.5 text-[11px] font-semibold text-amber-600">
-                  <span className="leading-none">⛓</span>reconciliation · distributed − burnt = Σ balances · from backend ledger
+                <div className="mt-3 inline-flex items-center gap-2 rounded-full border border-dashed border-primary/30 bg-primary/[0.06] px-3 py-1.5 font-mono text-[11px] font-semibold text-primary">
+                  <span className="leading-none">⛓</span>reconciliation · point.point_balances: total_earned − total_burned = current_balance
                 </div>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Exact HP amounts (distributed / burnt / balances / circulating supply / leaderboard) come from the <strong className="text-foreground">Herond backend → BigQuery</strong> pipeline and are not modeled here yet; shown as placeholders for the intended layout.</p>
+                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Exact HP amounts (distributed / burnt / balances / circulating supply / leaderboard) come from the <strong className="text-foreground">herond-points Postgres ledger</strong> (<code>point.point_transactions</code> + <code>point.point_balances</code>), exported to parquet like the other sources. Field map in <code>HP_DASHBOARD_DB_SPEC.md</code>.</p>
               </Section>
 
               {/* LEADERBOARD — placeholder mirroring prototype (backend ledger) */}
@@ -305,13 +327,15 @@ export default function Page() {
               {/* QUESTS — real funnel/dest + portal-state placeholders like prototype */}
               <Section title="Quests" aside={<span className="text-sm text-muted-foreground">quest_completion / claim events</span>}>
                 <div className="mb-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                  <BackendStat label="Active quests" hint="live in the authoring portal · + scheduled / ended" tag="portal" />
-                  <BackendStat label="Avg quests / user" hint="completions ÷ active earners · rate" />
+                  <BackendStat label="Active quests" hint="live now · + scheduled / ended"
+                    src="point.missions · WHERE status = 'Active' (start_time / end_time window)" />
+                  <BackendStat label="Avg quests / user" hint="completions ÷ active earners · rate"
+                    src="point.user_mission_progress (rewarded) ÷ active earners" />
                 </div>
                 <div className="grid gap-4 lg:grid-cols-2">
                   <Card className="gap-0 p-5">
                     <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Quest funnel</div>
-                    <div className="mt-0.5 text-xs text-muted-foreground/80">card click → complete → claim (claim over-fires)</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground/80">card click → complete → claim. Card-click is telemetry; complete / claim are DB-exact in <span className="font-mono text-primary">point.user_mission_progress</span> (status).</div>
                     <ChartContainer config={{ events: { label: "Events", color: "#6633ff" } }} className="mt-2 h-[210px] w-full">
                       <BarChart data={data.questFunnel} layout="vertical" margin={{ left: 8, right: 24 }}>
                         <XAxis type="number" tickFormatter={fmtCompact} tickLine={false} axisLine={false} className="text-xs" />
@@ -340,8 +364,10 @@ export default function Page() {
                       participants={e?.identified_users} events={e?.events}
                       evPerP={e && e.identified_users ? e.events / e.identified_users : 0} />;
                   })}
-                  <EngageTile label="Lucky spin" color="#8b95a8" earners={view.earners} upcoming />
+                  <EngageTile label="Lucky spin" color="#8b95a8" earners={view.earners} upcoming
+                    src="point.spin_histories · COUNT + SUM(points_won), COUNT(DISTINCT user_id)" />
                 </div>
+                <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">Counts are telemetry (floor, user_id sparse). DB-exact per action: check-in ← <span className="font-mono text-primary">point.user_daily_check_ins</span> · quests ← <span className="font-mono text-primary">user_mission_progress</span> · browse ← <span className="font-mono text-primary">user_daily_browsings</span> · referral ← <span className="font-mono text-primary">referral_relationships</span>.</p>
               </Section>
 
               {/* SPECIAL-QUEST CADENCE (real) + ENTRY/END */}
@@ -349,7 +375,7 @@ export default function Page() {
                 <div className="grid gap-4 lg:grid-cols-2">
                   <Card className="gap-0 p-5">
                     <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Check-in streak decay (day in cycle)</div>
-                    <div className="mt-0.5 text-xs text-muted-foreground/80">most earners never build a streak (D1 {fmtNum(view.d1)} → D7 {fmtNum(view.d7)})</div>
+                    <div className="mt-0.5 text-xs text-muted-foreground/80">most earners never build a streak (D1 {fmtNum(view.d1)} → D7 {fmtNum(view.d7)}). DB-exact: <span className="font-mono text-primary">point.user_daily_check_ins.streak_day</span></div>
                     <ChartContainer config={{ checkins: { label: "Check-ins", color: "#3373f6" } }} className="mt-2 h-[190px] w-full">
                       <BarChart data={data.streak} margin={{ left: 4, right: 8, top: 8 }}>
                         <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-muted" />
@@ -361,7 +387,7 @@ export default function Page() {
                     </ChartContainer>
                   </Card>
                   <BarList title="Session end reason" unit="sessions" labelMap={SESSION_END_LABEL}
-                    info="≈90% end on a tab-switch away → earning is incidental to browsing." data={data.endReason} />
+                    info="≈90% end on a tab-switch away → earning is incidental to browsing. Telemetry only, this DB has no session table." data={data.endReason} />
                 </div>
                 <div className="mt-4 grid gap-4 lg:grid-cols-2">
                   {(() => {
@@ -375,7 +401,7 @@ export default function Page() {
                           <span className="text-xl font-bold tracking-tight">New-tab badge / sidebar</span>
                           <span className="text-sm font-semibold text-primary tabular-nums">{Math.round(((top?.value ?? 0) / tot) * 100)}%</span>
                         </div>
-                        <div className="mt-1.5 text-[11px] text-muted-foreground">{fmtNum(tot)} sessions · a single entry point today, no other surface opens HP</div>
+                        <div className="mt-1.5 text-[11px] text-muted-foreground">{fmtNum(tot)} sessions · a single entry point today, no other surface opens HP · telemetry only (no session table in point DB)</div>
                       </Card>
                     );
                   })()}
@@ -384,7 +410,8 @@ export default function Page() {
 
               {/* COHORT RETENTION (placeholder) */}
               <Section title="Cohort retention">
-                <NotTracked title="New vs returning · D1 / D7 / D30" need="account cohorts by first-seen — blocked by hp_session_id (constant) + missing user_id" big />
+                <BackendStat label="New vs returning · D1 / D7 / D30" hint="account cohorts by first-seen; unblocked by the DB stable user_id"
+                  src="point.users.created_at cohort × point.point_transactions / user_activity_qualification activity" big />
               </Section>
             </>
           )}
@@ -404,6 +431,7 @@ export default function Page() {
                   {view.actions.map((a, i) => <Line key={a} type="monotone" dataKey={a} stroke={PIE[i % PIE.length]} strokeWidth={2} dot={false} />)}
                 </LineChart>
               </ChartContainer>
+              <p className="mt-2 text-[11px] text-muted-foreground">Telemetry (successful earn events per day). DB-exact: <span className="font-mono text-primary">point.point_transactions</span> grouped by <span className="font-mono text-primary">source_type</span> per day (24 sources).</p>
             </Card>
           </Section>
         </>
