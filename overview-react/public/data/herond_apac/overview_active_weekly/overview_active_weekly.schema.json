@@ -1,0 +1,1 @@
+[{"name":"week_start","evidenceType":"date","typeFidelity":"precise"},{"name":"os","evidenceType":"string","typeFidelity":"precise"},{"name":"active_users","evidenceType":"number","typeFidelity":"precise"}]

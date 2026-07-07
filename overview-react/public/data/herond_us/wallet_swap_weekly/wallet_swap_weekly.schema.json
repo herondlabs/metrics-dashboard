@@ -1,0 +1,1 @@
+[{"name":"week_start","evidenceType":"date","typeFidelity":"precise"},{"name":"swap_success_weekly","evidenceType":"number","typeFidelity":"precise"},{"name":"swap_fail_weekly","evidenceType":"number","typeFidelity":"precise"},{"name":"swap_total_weekly","evidenceType":"number","typeFidelity":"precise"},{"name":"swap_total_cumul","evidenceType":"number","typeFidelity":"precise"}]

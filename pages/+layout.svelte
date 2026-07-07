@@ -3,12 +3,22 @@
 	import '../app.css';
 	import { EvidenceDefaultLayout } from '@evidence-dev/core-components';
 	import { page } from '$app/stores';
+	import { onMount } from 'svelte';
+	import { showQueries } from '@evidence-dev/component-utilities/stores';
 	export let data;
+
+	// Hide Evidence's per-query result previews by default. In dev the store
+	// defaults to `true` (and localStorageStore persists that), which clutters
+	// the page with "N records with N properties" rows. Force it off on each full
+	// load; the kebab ⋮ → "Show Queries" toggle still re-enables them, and the
+	// choice survives client-side navigation (only a full reload resets to hidden).
+	onMount(() => showQueries.set(false));
 
 	// Nav links shown in the header. /snapshot is intentionally excluded
 	// from the menu (the page itself also opts out via `hide_topnav: true`).
 	const navLinks = [
-		{ href: '/', label: 'Browser' },
+		{ href: '/', label: 'Overview' },
+		{ href: '/browser', label: 'Browser' },
 		{ href: '/wallet', label: 'Wallet' },
 		{ href: '/herond-point', label: 'Herond Point' }
 	];
@@ -48,6 +58,7 @@
 	builtWithEvidence={false}
 	hideSidebar={true}
 	hideBreadcrumbs={true}
+	neverShowQueries={false}
 >
 	<div slot="content" class:herond-ds={!hideTopNav}>
 		{#if !hideTopNav}
@@ -69,8 +80,6 @@
 </EvidenceDefaultLayout>
 
 <style>
-	@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-
 	/* ─────────────────────────────────────────────────────────
 	 * Herond Design System — applied to INTERNAL pages only via the
 	 * `.herond-ds` wrapper (added when the top nav is shown). The public
@@ -78,18 +87,34 @@
 	 * supplies the aurora chart palette + primary/accent globally; snapshot
 	 * is insulated because it hardcodes its chart colors.
 	 * ───────────────────────────────────────────────────────── */
+	/* Herond shadcn design system — source of truth:
+	   herond-shadcn-design-system/app/globals.css. System font + shadcn card chrome
+	   + 0.625rem radius, applied to every internal page through the .herond-ds wrapper.
+	   Base colours stay on --twc-* so light/dark still auto-adapt; chart colours keep
+	   the multi-hue aurora palette (legibility on multi-series charts). */
 	:global(.herond-ds) {
-		font-family: 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+		--ds-radius: 0.625rem;
+		font-family: 'SF Pro Text', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+			'Helvetica Neue', Arial, sans-serif;
 	}
-	/* Softer DS card language on internal pages (14px radius, blue-tinted shadow + lift) */
+	/* shadcn card: flat surface, hairline border, 1px shadow, no hover-lift. */
 	:global(.herond-ds .pt-2.pb-3.pl-0.mr-3) {
-		border-radius: 14px;
-		box-shadow: 0 1px 3px rgba(15, 26, 53, 0.08);
-		transition: box-shadow 0.2s, border-color 0.2s, transform 0.2s;
+		border-radius: var(--ds-radius);
+		box-shadow: 0 1px 2px 0 rgb(16 24 40 / 0.05);
+		transition: box-shadow 0.15s ease, border-color 0.15s ease;
 	}
 	:global(.herond-ds .pt-2.pb-3.pl-0.mr-3:hover) {
-		box-shadow: 0 12px 40px rgba(51, 115, 246, 0.10);
-		transform: translateY(-3px);
+		box-shadow: 0 1px 3px 0 rgb(16 24 40 / 0.10);
+		transform: none;
+	}
+	/* One corner language across charts, tables and the date control. */
+	:global(.herond-ds .chart),
+	:global(.herond-ds table),
+	:global(.herond-ds .date-range) {
+		border-radius: var(--ds-radius);
+	}
+	:global(.herond-ds .apply-btn) {
+		border-radius: calc(var(--ds-radius) - 0.25rem);
 	}
 
 	/* ─────────────────────────────────────────────────────────

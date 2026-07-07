@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Herond Point — feature health</title>
+<style>
+  :root{
+    --bg:#eef2fa; --card:#fff; --ink:#0f1f3d; --muted:#6b7a95; --line:#e6ebf4; --grid:#eef1f7;
+    --blue:#3373F6; --blue-soft:#b9d0fb; --red:#d03b3b; --good:#0ca30c; --warn:#c98500; --gap:#98a1b3;
+    --good-bg:#e7f6ef; --warn-bg:#fbf1df; --bad-bg:#fdeaea; --gap-bg:#eef1f6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,"Plus Jakarta Sans","Segoe UI",Roboto,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1060px;margin:0 auto;padding:30px 20px 56px}
+  .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+  h1{font-size:22px;margin:0;letter-spacing:-.02em}
+  .asof{font-size:11px;color:var(--muted);text-align:right}
+  .thesis{font-size:14px;color:var(--muted);margin:9px 0 22px;max-width:80ch}
+  .thesis b{color:var(--ink)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px 17px 12px;
+    box-shadow:0 1px 2px rgba(16,31,61,.04);margin-bottom:14px}
+  .ct{font-size:14px;font-weight:700;margin:0}
+  .cs{font-size:12px;color:var(--muted);margin:2px 0 10px}
+  .cs b{color:var(--ink);font-weight:700}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .grid2 .card{margin-bottom:0}
+  .pill{display:inline-block;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px}
+  .pill.good{background:var(--good-bg);color:var(--good)} .pill.warn{background:var(--warn-bg);color:var(--warn)}
+  .pill.bad{background:var(--bad-bg);color:var(--red)} .pill.gap{background:var(--gap-bg);color:var(--gap)}
+  .blind{background:linear-gradient(180deg,#fff,#fbfdff);border:1px solid var(--line);border-left:4px solid var(--gap);
+    border-radius:12px;padding:12px 16px;margin-top:14px;font-size:13.5px;color:var(--muted)}
+  .blind b{color:var(--ink)}
+  .foot{margin-top:20px;font-size:11px;color:var(--muted);border-top:1px solid var(--line);padding-top:11px}
+  svg{display:block;width:100%;height:auto;overflow:visible}
+  .axl{fill:var(--muted);font-size:11px} .val{fill:var(--ink);font-size:11px;font-weight:700}
+  text{font-family:inherit}
+  @media(max-width:760px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <h1>Herond Point <span style="color:var(--blue)">· feature health</span></h1>
+    <div class="asof">Real BigQuery data · as-of 2026-07-01<br/>Prototype v4</div>
+  </div>
+  <p class="thesis"><b>Something just changed:</b> tracked earners &amp; sessions inflected up hard in late June.
+     But the earn loop is still <b>shallow</b> (habit collapses, sessions end on tab-switch) and <b>partly broken</b> (referral).
+     The one clear win: <b>quests funnel users into the wallet.</b></p>
+
+  <!-- HERO: TREND -->
+  <div class="card">
+    <p class="ct">Weekly active earners — a sharp inflection</p>
+    <p class="cs">~100/week for weeks, then <b>1,099</b> in the last (partial) week. <span class="pill warn">read with care</span>
+       partly real growth, partly new session tracking that went live ~mid-June.</p>
+    <div id="trend"></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <p class="ct">What earners actually do</p>
+      <p class="cs">Quests &amp; daily check-ins carry the feature; browse &amp; lottery are marginal. <span style="color:var(--muted)">success events, 30d</span></p>
+      <div id="mix"></div>
+    </div>
+    <div class="card">
+      <p class="ct">Check-in habit collapses after day 1</p>
+      <p class="cs"><b>2,566</b> check-ins on day 1 of the cycle → <b>295</b> by day 7. Most never build a streak.</p>
+      <div id="streak"></div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <p class="ct">The win: quests funnel users to the wallet</p>
+      <p class="cs">Wallet is the #1 quest destination → HP is doing its strategic Web3 job. <span style="color:var(--muted)">click destinations, 60d</span></p>
+      <div id="dest"></div>
+    </div>
+    <div class="card">
+      <p class="ct">Referral is broken — most claims fail</p>
+      <p class="cs">Daily fail rate of <code>claim_ref_code</code> sits <b>43–100%</b> (API error) → the viral loop is dead. <span class="pill bad">fix first</span></p>
+      <div id="ref"></div>
+    </div>
+  </div>
+
+  <!-- SESSION DEPTH -->
+  <div class="card">
+    <p class="ct">Earning is shallow — sessions end almost entirely on tab-switch</p>
+    <p class="cs">Earn is a side-effect of normal browsing, not a destination users sit in. <span style="color:var(--muted)">end reason, 60d</span></p>
+    <div id="end"></div>
+  </div>
+
+  <div class="blind"><b>Decisive blind spot:</b> we still can't measure <b>earner retention (W1–W4)</b> or <b>redeem</b> —
+     <code>hp_session_id</code> is a constant and <code>user_id</code> is missing on 55–100% of events. Fixing <code>user_id</code> on every event unlocks the real verdict.</div>
+
+  <div class="foot">Prototype v4 · real numbers from BigQuery (custom telemetry), 30–60d windows · <span style="color:var(--gap)">grey = not tracked</span> · light theme + Herond brand · hover marks for exact values.</div>
+
+</div>
+
+<script>
+const C={blue:'#3373F6',blueSoft:'#b9d0fb',red:'#d03b3b',ink:'#0f1f3d',muted:'#6b7a95',grid:'#eef1f7',base:'#c9d3e6'};
+const NS='http://www.w3.org/2000/svg';
+function el(t,a){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e;}
+function fmt(n){return n.toLocaleString('en-US');}
+
+// ---- horizontal bars (ranked, single hue) ----
+function hbars(id,data,opt={}){
+  const W=460,rh=30,gap=10,padL=6,padR=64,top=6;const H=top+data.length*(rh+gap);
+  const max=Math.max(...data.map(d=>d.v));const bw=W-padL-padR-120;
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`});
+  data.forEach((d,i)=>{const y=top+i*(rh+gap);
+    svg.appendChild(el('text',{x:padL,y:y+rh/2+4,class:'axl','font-weight':'600',fill:C.ink})).textContent=d.label;
+    const w=Math.max(3,bw*d.v/max);
+    const r=el('rect',{x:padL+120,y:y+3,width:w,height:rh-6,rx:5,fill:d.hi?C.blue:(opt.soft?C.blueSoft:C.blue)});
+    r.appendChild(el('title')).textContent=d.label+': '+fmt(d.v);
+    svg.appendChild(r);
+    svg.appendChild(el('text',{x:padL+120+w+8,y:y+rh/2+4,class:'val'})).textContent=fmt(d.v);
+  });
+  document.getElementById(id).appendChild(svg);
+}
+
+// ---- vertical bars ----
+function vbars(id,data){
+  const W=460,H=180,padB=26,padT=14,padL=10,padR=10;const n=data.length;
+  const max=Math.max(...data.map(d=>d.v));const bw=(W-padL-padR)/n;
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`});
+  data.forEach((d,i)=>{const h=Math.max(2,(H-padB-padT)*d.v/max);const x=padL+i*bw;const y=H-padB-h;
+    const r=el('rect',{x:x+6,y,width:bw-12,height:h,rx:4,fill:C.blue});
+    r.appendChild(el('title')).textContent=d.label+': '+fmt(d.v);
+    svg.appendChild(r);
+    svg.appendChild(el('text',{x:x+bw/2,y:H-10,'text-anchor':'middle',class:'axl'})).textContent=d.label;
+    if(i===0||i===n-1)svg.appendChild(el('text',{x:x+bw/2,y:y-5,'text-anchor':'middle',class:'val'})).textContent=fmt(d.v);
+  });
+  document.getElementById(id).appendChild(svg);
+}
+
+// ---- line (single series) ----
+function line(id,data,opt={}){
+  const W=920,H=210,padL=42,padR=14,padT=16,padB=26;
+  const max=opt.yMax||Math.max(...data.map(d=>d.y));const n=data.length;
+  const X=i=>padL+i*((W-padL-padR)/(n-1));const Y=v=>H-padB-(H-padT-padB)*v/max;
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`});
+  // gridlines
+  const ticks=opt.ticks||[0,max/2,max];
+  ticks.forEach(t=>{const y=Y(t);svg.appendChild(el('line',{x1:padL,y1:y,x2:W-padR,y2:y,stroke:C.grid,'stroke-width':1}));
+    svg.appendChild(el('text',{x:padL-8,y:y+4,'text-anchor':'end',class:'axl'})).textContent=opt.pct?Math.round(t)+'%':fmt(Math.round(t));});
+  const col=opt.color||C.blue;
+  let dl=data.map((d,i)=>`${i?'L':'M'}${X(i)},${Y(d.y)}`).join(' ');
+  if(opt.area){const ar=dl+` L${X(n-1)},${H-padB} L${X(0)},${H-padB} Z`;
+    svg.appendChild(el('path',{d:ar,fill:col,'fill-opacity':0.12,stroke:'none'}));}
+  svg.appendChild(el('path',{d:dl,fill:'none',stroke:col,'stroke-width':2.4,'stroke-linejoin':'round','stroke-linecap':'round'}));
+  data.forEach((d,i)=>{const show=opt.everyLabel||i===n-1;
+    const c=el('circle',{cx:X(i),cy:Y(d.y),r:i===n-1?4.5:3,fill:col,stroke:'#fff','stroke-width':1.5});
+    c.appendChild(el('title')).textContent=d.x+': '+(opt.pct?d.y+'%':fmt(d.y));svg.appendChild(c);
+    if(i%opt.xevery===0||i===n-1)svg.appendChild(el('text',{x:X(i),y:H-8,'text-anchor':'middle',class:'axl'})).textContent=d.x;
+    if(i===n-1)svg.appendChild(el('text',{x:X(i),y:Y(d.y)-10,'text-anchor':'end',class:'val'})).textContent=opt.pct?d.y+'%':fmt(d.y);
+  });
+  document.getElementById(id).appendChild(svg);
+}
+
+// ---- 100% stacked strip ----
+function strip(id,data){
+  const W=920,H=48;const tot=data.reduce((s,d)=>s+d.v,0);let x=0;
+  const svg=el('svg',{viewBox:`0 0 ${W} ${H}`});const cols=[C.blue,C.blueSoft,'#dbe4f4'];
+  data.forEach((d,i)=>{const w=(W)*d.v/tot;
+    const r=el('rect',{x:x+(i?1:0),y:6,width:Math.max(1,w-1),height:22,rx:4,fill:cols[i]});
+    r.appendChild(el('title')).textContent=d.label+': '+fmt(d.v);svg.appendChild(r);
+    svg.appendChild(el('text',{x:x+6,y:44,class:'axl',fill:i===0?C.ink:C.muted,'font-weight':i===0?'700':'400'}))
+      .textContent=d.label+' '+Math.round(d.v/tot*100)+'%';
+    x+=w;});
+  document.getElementById(id).appendChild(svg);
+}
+
+// ===== DATA =====
+line('trend',[
+  {x:'May 18',y:97},{x:'May 25',y:101},{x:'Jun 1',y:143},{x:'Jun 8',y:186},
+  {x:'Jun 15',y:62},{x:'Jun 22',y:148},{x:'Jun 29*',y:1099}
+],{area:true,yMax:1150,ticks:[0,500,1000],xevery:1});
+
+hbars('mix',[
+  {label:'Quest claim',v:7209},{label:'Daily check-in',v:5604},
+  {label:'Browse cycle',v:1296},{label:'Lottery',v:230}
+]);
+
+vbars('streak',[
+  {label:'D1',v:2566},{label:'D2',v:982},{label:'D3',v:737},
+  {label:'D4',v:425},{label:'D5',v:292},{label:'D6',v:324},{label:'D7',v:295}
+]);
+
+hbars('dest',[
+  {label:'Wallet',v:3153,hi:true},{label:'External OAuth',v:2611},
+  {label:'Browser settings',v:1453},{label:'In-app',v:1424}
+],{soft:true});
+
+line('ref',[
+  {x:'19',y:100},{x:'20',y:100},{x:'21',y:100},{x:'22',y:75},{x:'23',y:65},{x:'24',y:89},
+  {x:'25',y:88},{x:'26',y:50},{x:'27',y:93},{x:'28',y:90},{x:'29',y:43},{x:'30',y:65}
+],{color:C.red,yMax:100,pct:true,ticks:[0,50,100],xevery:2});
+
+strip('end',[
+  {label:'Tab-switch away',v:8151},{label:'Inactivity',v:236},{label:'Browser close',v:149}
+]);
+</script>
+</body>
+</html>

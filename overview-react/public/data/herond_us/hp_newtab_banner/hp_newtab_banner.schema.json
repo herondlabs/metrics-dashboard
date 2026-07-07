@@ -1,0 +1,1 @@
+[{"name":"impressions","evidenceType":"number","typeFidelity":"precise"},{"name":"clicks","evidenceType":"number","typeFidelity":"precise"},{"name":"dismisses","evidenceType":"number","typeFidelity":"precise"},{"name":"ctr","evidenceType":"number","typeFidelity":"precise"},{"name":"dismiss_rate","evidenceType":"number","typeFidelity":"precise"}]

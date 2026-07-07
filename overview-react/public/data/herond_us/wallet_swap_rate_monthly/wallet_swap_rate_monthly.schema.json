@@ -1,0 +1,1 @@
+[{"name":"month_start","evidenceType":"date","typeFidelity":"precise"},{"name":"succ","evidenceType":"number","typeFidelity":"precise"},{"name":"fail","evidenceType":"number","typeFidelity":"precise"},{"name":"initiated","evidenceType":"number","typeFidelity":"precise"},{"name":"success_rate","evidenceType":"number","typeFidelity":"precise"}]
