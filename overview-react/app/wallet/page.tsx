@@ -358,22 +358,6 @@ export default function WalletPage() {
               </div>
             </Section>
 
-            {/* What to do next */}
-            <Section title="What to do next">
-              <div className="grid gap-4 lg:grid-cols-3">
-                {[
-                  { tone: "text-red-600", head: "🔴 Fix first", items: [`Creation leak: ${leak.from} → ${leak.to} drops ${fmtPct0(leak.drop)}`, `Swap success ${fmtPctRaw(swap.cur)}, ${swap.cur >= 80 ? "hold above" : "below"} the 80% target`, `${topChain?.chain_name} concentration ${fmtPct0(topChainPct)}, single-chain risk`] },
-                  { tone: "text-amber-600", head: "🟡 Invest in", items: [`Penetration ${fmtPct(pen.cur)} of browser MAU, convert active browser users`, `Only ${fmtPctRaw(ret.cur)} swap within 7 days, drive created → first transaction`, `Multi-chain depth beyond ${topChain?.chain_name}`] },
-                  { tone: "text-emerald-600", head: "🟢 Protect", items: [`Backup adoption ${fmtPctRaw(backup.cur)} (safety + retention)`, `Real swap volume (${fmtUsd(data.totals.swap_volume)} lifetime)`, "Organic-only measurement (April bot spike filtered)"] },
-                ].map((col) => (
-                  <Card key={col.head} className="p-5">
-                    <h3 className={`mb-3 text-sm font-semibold ${col.tone}`}>{col.head}</h3>
-                    <ul className="space-y-2 text-sm text-muted-foreground">{col.items.map((it) => <li key={it} className="border-b pb-2 last:border-0 last:pb-0">{it}</li>)}</ul>
-                  </Card>
-                ))}
-              </div>
-            </Section>
-
             {/* Methodology */}
             <Section title="Methodology & data quality">
               <ul className="space-y-1.5 text-sm text-muted-foreground">
