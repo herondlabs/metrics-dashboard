@@ -133,9 +133,9 @@ function FunnelSection({ d }: { d: NorthStar }) {
                 <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
                   <div className={"h-full rounded-full " + (r.status === "pending" ? "bg-muted-foreground/25" : r.layer_key === "nsm" ? "bg-primary" : "bg-primary/50")} style={{ width: `${width}%` }} />
                 </div>
-                {LAYER_FEATURES[r.layer_key].length > 0 && (
+                {(LAYER_FEATURES[r.layer_key]?.length ?? 0) > 0 && (
                   <div className="mt-1.5 flex flex-wrap gap-1">
-                    {LAYER_FEATURES[r.layer_key].map((f) => (
+                    {LAYER_FEATURES[r.layer_key]?.map((f) => (
                       <span key={f} className="rounded-md border px-1.5 py-px text-[10px] text-muted-foreground">{f}</span>
                     ))}
                   </div>
@@ -162,7 +162,11 @@ function NsmZoom({ d }: { d: NorthStar }) {
   ];
   const total = Math.max(1, h.nsm_30d);
   const catTotal = Math.max(1, d.category.reduce((s, c) => s + c.anons, 0));
-  const flowReady = d.flow.length >= 2;
+  // Growth accounting needs >=2 COMPLETE calendar months (in-progress month excluded —
+  // matches the contract in web3_ns_flow.sql). Gate on completed months, not row count.
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  const completeFlow = d.flow.filter((m) => m.month.slice(0, 7) < currentMonth);
+  const flowReady = completeFlow.length >= 2;
   return (
     <Section title="Inside the NSM" aside={<span className="text-sm text-muted-foreground">what kind of web3 users we have, and what they browse</span>}>
       <div className="grid gap-4 md:grid-cols-2">
@@ -210,7 +214,7 @@ function NsmZoom({ d }: { d: NorthStar }) {
         </div>
         {flowReady ? (
           <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-5">
-            {(() => { const m = d.flow[d.flow.length - 1]; return [
+            {(() => { const m = completeFlow[completeFlow.length - 1]; return [
               { l: "NSM", v: m.nsm }, { l: "New", v: m.new_users }, { l: "Retained", v: m.retained },
               { l: "Resurrected", v: m.resurrected }, { l: "Churned (prev)", v: -m.churned_prev },
             ].map((x) => (
