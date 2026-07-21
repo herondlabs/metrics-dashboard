@@ -1,1 +1,0 @@
-[{"name":"month","evidenceType":"date","typeFidelity":"precise"},{"name":"android_downloads","evidenceType":"string","typeFidelity":"precise"},{"name":"ios_downloads","evidenceType":"string","typeFidelity":"precise"},{"name":"total_downloads","evidenceType":"string","typeFidelity":"precise"}]
