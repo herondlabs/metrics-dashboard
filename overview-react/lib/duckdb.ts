@@ -77,6 +77,9 @@ const TABLES: { schema: string; name: string }[] = [
   { schema: "herond_us", name: "web3_ns_qwa" },
   { schema: "herond_us", name: "web3_ns_flow" },
   { schema: "herond_us", name: "web3_ns_top_domains" },
+  { schema: "herond_us", name: "web3_ns_platform" },
+  { schema: "herond_us", name: "web3_ns_desktop_geo" },
+  { schema: "herond_us", name: "web3_ns_category" },
 ];
 
 let ready: Promise<duckdb.AsyncDuckDB> | null = null;

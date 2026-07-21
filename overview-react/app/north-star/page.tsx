@@ -6,8 +6,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Section, ErrorCard, fmtNum, fmtCompact } from "@/components/dash";
 import { SpecCard } from "@/components/spec-card";
+import { WorldMap } from "@/components/world-map";
 import {
-  useWeb3NorthStar, WHITELIST, TIER2_COVISIT, TIER2_BASELINE_PCT, type NorthStar,
+  useWeb3NorthStar, WHITELIST, TIER2_COVISIT, TIER2_BASELINE_PCT, HEROND_SURFACE, type NorthStar,
 } from "@/lib/web3northstar";
 
 // ---------------------------------------------------------------------------
@@ -28,10 +29,117 @@ const CONFIRMED_SPEC = {
 const POTENTIAL_SPEC = {
   answers: "The realistic ceiling of 'users that touch web3': everyone Confirmed, plus everyone who visited herond.org (our own web3 product — counted in full, a product decision), plus a statistical estimate of crypto-interested people we only see on mixed sites (x.com, Discord…).",
   notThis: "Not a list of provable individuals — the tier-2 slice is an expected value, not names. Not a KPI to report externally without the 'estimate' label.",
-  formula: "COUNT(DISTINCT anon_token): confirmed ∪ herond-domains(30d)  +  Σ max(co-visit %) over tier-2-only anons",
-  source: "web3_ns_headline.sql (herond via REGEXP 'herond') · tier-2 % from reports/web3-audience/tier2_covisit.csv",
-  caveats: "herond.org visitors counted 100% by definition — today only ~4% of them also browse other crypto sites, so this slice is opportunity, not proof. Tier-2 % refreshed monthly with the analysis.",
+  formula: "COUNT(DISTINCT anon_token): confirmed ∪ herond-owned domains(30d)  +  Σ max(co-visit %) over tier-2-only anons",
+  source: "web3_ns_headline.sql (explicit Herond domain list) · tier-2 % from reports/web3-audience/tier2_covisit.csv",
+  caveats: `Herond-site visitors counted 100% by definition — measured ${HEROND_SURFACE.covisitPct}% of them (as of ${HEROND_SURFACE.asOf}) also browse other crypto sites, so this slice is opportunity, not proof. Tier-2 % refreshed monthly with the analysis.`,
 };
+
+// ---- Geography (estimated) --------------------------------------------------
+// Exact per-user geography is impossible today: domain_view (the event behind the
+// North Star) carries no location, and no shared key links it to any event that does.
+// Honest fallback: the Confirmed platform split IS exact, and each platform's overall
+// country mix IS measured (GA4 for mobile, user_engagement for desktop) — so we
+// allocate proportionally and label the result an estimate.
+const dispName = typeof Intl !== "undefined" ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
+// world-atlas (the map file) uses a few names that differ from GA4 / Intl English names.
+const MAP_NAME_ALIAS: Record<string, string> = {
+  "United States": "United States of America", "Czech Republic": "Czechia",
+  "Bosnia & Herzegovina": "Bosnia and Herz.", "Bosnia and Herzegovina": "Bosnia and Herz.",
+  "Dominican Republic": "Dominican Rep.", "Myanmar (Burma)": "Myanmar",
+  "Côte d'Ivoire": "Côte d'Ivoire", "Hong Kong": "Hong Kong", "Laos": "Laos",
+  "South Sudan": "S. Sudan", "Central African Republic": "Central African Rep.",
+  "Congo - Kinshasa": "Dem. Rep. Congo", "Congo - Brazzaville": "Congo",
+};
+function toMapName(raw: string): string {
+  // Desktop rows are ISO-2 codes; mobile rows are English names already.
+  const name = raw.length === 2 ? (dispName?.of(raw) ?? raw) : raw;
+  return MAP_NAME_ALIAS[name] ?? name;
+}
+
+function GeoSection({ d }: { d: NorthStar }) {
+  const mobileC = d.platform.find((p) => p.platform_group === "mobile")?.users ?? 0;
+  const desktopC = d.platform.find((p) => p.platform_group === "desktop")?.users ?? 0;
+  const confirmed = Math.max(1, mobileC + desktopC);
+  const mTotal = Math.max(1, d.mobileGeo.reduce((s, g) => s + g.users, 0));
+  const dTotal = Math.max(1, d.desktopGeo.reduce((s, g) => s + g.users, 0));
+  const est: Record<string, number> = {};
+  for (const g of d.mobileGeo) {
+    const n = toMapName(g.country);
+    est[n] = (est[n] ?? 0) + (g.users / mTotal) * mobileC;
+  }
+  for (const g of d.desktopGeo) {
+    const n = toMapName(g.country);
+    est[n] = (est[n] ?? 0) + (g.users / dTotal) * desktopC;
+  }
+  const rounded: Record<string, number> = {};
+  for (const k in est) rounded[k] = Math.round(est[k]);
+  const top = Object.entries(rounded).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const topMax = Math.max(1, top[0]?.[1] ?? 1);
+  return (
+    <Section title="Where they are" aside={<span className="text-sm text-muted-foreground">estimated — exact location needs new tracking (see checklist)</span>}>
+      <div className="grid gap-4 md:grid-cols-[1fr_2fr]">
+        <div className="flex flex-col gap-4">
+          <Card className="gap-0 p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Device split · exact</span>
+              <span className="rounded-full border border-primary/25 bg-primary/8 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-primary/80">anon_token · device</span>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-3">
+              <div>
+                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Desktop</div>
+                <div className="text-2xl font-bold tabular-nums">{fmtNum(desktopC)}</div>
+                <div className="text-xs text-muted-foreground">{Math.round((desktopC / confirmed) * 100)}% of Confirmed</div>
+              </div>
+              <div>
+                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">Mobile</div>
+                <div className="text-2xl font-bold tabular-nums">{fmtNum(mobileC)}</div>
+                <div className="text-xs text-muted-foreground">{Math.round((mobileC / confirmed) * 100)}% of Confirmed</div>
+              </div>
+            </div>
+            <div className="mt-3 text-[11px] leading-relaxed text-muted-foreground">Striking: ~90% of all our users are on mobile, yet most web3 users are on desktop — crypto work happens at a keyboard.</div>
+          </Card>
+          <Card className="gap-0 p-5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Top countries</span>
+              <span className="rounded-full bg-amber-500/12 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-600">estimate</span>
+            </div>
+            <div className="mt-2 flex flex-col">
+              {top.map(([name, v], i) => (
+                <div key={name} className={"flex items-center gap-3 py-1.5" + (i > 0 ? " border-t" : "")}>
+                  <span className="w-24 flex-none truncate text-sm">{name === "United States of America" ? "United States" : name}</span>
+                  <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                    <span className="block h-full rounded-full bg-primary/70" style={{ width: `${Math.max(3, (v / topMax) * 100)}%` }} />
+                  </span>
+                  <span className="w-12 flex-none text-right text-sm font-semibold tabular-nums">~{fmtNum(v)}</span>
+                </div>
+              ))}
+            </div>
+          </Card>
+        </div>
+        <Card className="gap-0 p-5">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Estimated web3 users by country · 30 days</span>
+            <span className="rounded-full bg-amber-500/12 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-amber-600">estimate</span>
+          </div>
+          <div className="mt-3">
+            <WorldMap values={rounded} unit="est. web3 users" />
+          </div>
+          <div className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
+            Method: the desktop/mobile split of Confirmed is exact; each platform&apos;s country mix comes
+            from our general user base (mobile: GA4 top markets · desktop: engagement pings). We assume
+            web3 users spread across countries like their platform&apos;s average user — a fair first
+            approximation, exact once location is added to the web3 tracking event (checklist #7).
+          </div>
+        </Card>
+      </div>
+      <Note>
+        Two decisions this view supports: where to localize web3 content and quests, and where NOT to —
+        a country big in the general base but small here means distribution without web3 fit. Treat
+        single-country reads below ~50 users as noise.
+      </Note>
+    </Section>
+  );
+}
 
 const QWA_SPEC = {
   answers: "How many users did something with real stakes each week — created a wallet, made a first deposit, or swapped — verified by the quest system, not inferred from clicks.",
@@ -63,6 +171,7 @@ export default function NorthStarPage() {
         <NestedLayers d={data} />
         <FunnelSection d={data} />
         <NsmZoom d={data} />
+        <GeoSection d={data} />
         <QwaSection d={data} />
         <DomainsSection d={data} />
         <ConditionsPanel />
@@ -288,7 +397,7 @@ function NsmZoom({ d }: { d: NorthStar }) {
           <div className="mt-3 text-[11px] leading-relaxed text-muted-foreground">The wallet slice is an undercount today — most wallet events can&apos;t be tied back to a browser yet. It grows as tracking improves.</div>
         </Card>
         <Card className="gap-0 p-5">
-          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">What kind of crypto they browse · 14 days</div>
+          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">What kind of crypto they browse · 30 days</div>
           <div className="mt-3 flex flex-col">
             {d.category.map((c, i) => (
               <div key={c.category} className={"flex items-center gap-3 py-2" + (i > 0 ? " border-t" : "")}>
@@ -303,7 +412,7 @@ function NsmZoom({ d }: { d: NorthStar }) {
               </div>
             ))}
           </div>
-          <div className="mt-3 text-[11px] text-muted-foreground">Herond&apos;s own sites are left out of this chart on purpose — they would drown out the story.</div>
+          <div className="mt-3 text-[11px] text-muted-foreground">Same users as the Confirmed number (tier-1 list only); one user can appear in several categories. Herond&apos;s own sites are not tier-1, so they don&apos;t appear here.</div>
         </Card>
       </div>
       <Card className={"mt-4 gap-0 p-5" + (flowReady ? "" : " border-dashed")}>
@@ -451,6 +560,7 @@ const CONDITIONS = [
   { name: "Report subdomains for our own sites", status: "pending", unlocks: "Measure points.herond.org as its own web3 doorway (step L2)", ref: "tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md §2" },
   { name: "Revive or retire the web3_rpc_detected signal", status: "broken", unlocks: "A web3 signal that doesn't depend on the site list", ref: "dead since 2026-06-11 · tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md" },
   { name: "Fix the self-firing deposit event", status: "broken", unlocks: "Trustworthy wallet→action step", ref: "click_portfolio_deposit_modal_receive_button · tickets §5" },
+  { name: "Location (GeoIP country) on the web3 tracking event", status: "pending", unlocks: "Exact geography of Confirmed users — today's map is an estimate", ref: "add country param to domain_view at ingest (server-side GeoIP, no precise location)" },
 ] as const;
 
 const COND_STYLE: Record<string, string> = {

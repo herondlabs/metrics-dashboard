@@ -24,26 +24,38 @@ export type NsFlowMonth = {
 };
 export type NsCat = { category: string; anons: number };
 export type NsTopDomain = { domain: string; users: number; views: number };
+export type NsPlatform = { platform_group: string; users: number };
+export type NsGeo = { country: string; users: number; pct_share: number };
 export type NorthStar = {
   headline: NsHeadline; weekly: NsWeekly[]; funnel: NsFunnelRow[];
   qwa: NsQwaWeek[]; flow: NsFlowMonth[]; category: NsCat[]; topDomains: NsTopDomain[];
+  platform: NsPlatform[]; desktopGeo: NsGeo[]; mobileGeo: NsGeo[];
 };
 
-// Whitelist composition — from reports/web3-audience/web3_domain_whitelist.csv
-// (regenerate stats when the CSV is re-reviewed; the SQL allowlist is generated from it).
-export const WHITELIST = { total: 773, curated: 156, keyword: 617, asOf: "2026-07-22" };
+// Whitelist composition — GENERATED from reports/web3-audience/web3_domain_whitelist.csv
+// by `node scripts/gen-web3-allowlist.mjs` (same run that splices the SQL allowlists).
+// Never hand-edit between the GEN markers.
+// WEB3_GEN_WHITELIST_START
+export const WHITELIST = { total: 773, curated: 156, keyword: 617, asOf: "2026-07-21" };
+// WEB3_GEN_WHITELIST_END
 
 // Tier-2 sites and their MEASURED web3 share (co-visitation): of this site's visitors,
 // what % also visited >=1 tier-1 crypto site. Baseline across ALL users = 2.1% — a site
 // far above baseline carries real web3 content. Source: reports/web3-audience/
 // tier2_covisit.csv (analysis 2026-07-22, window 2026-06-01→07-21). Refresh monthly.
 // herond.org is NOT here: the Potential number counts it 100% by product decision.
+// WEB3_GEN_TIER2_START
 export const TIER2_BASELINE_PCT = 2.1;
+
+// Herond-owned surfaces are counted 100% into Potential (explicit domain list in
+// web3_ns_headline.sql). Their measured co-visit rate — the share of herond.org
+// visitors who also browse other crypto sites — from tier2_covisit.csv (herond.org row).
+export const HEROND_SURFACE = { covisitPct: 4.2, asOf: "2026-07-21" };
 export const TIER2_COVISIT: { domain: string; users: number; pct: number }[] = [
   { domain: "investing.com", users: 26, pct: 73.1 },
-  { domain: "cnbc.com", users: 8, pct: 50.0 },
-  { domain: "tradingeconomics.com", users: 6, pct: 50.0 },
-  { domain: "stackoverflow.com", users: 20, pct: 45.0 },
+  { domain: "cnbc.com", users: 8, pct: 50 },
+  { domain: "tradingeconomics.com", users: 6, pct: 50 },
+  { domain: "stackoverflow.com", users: 20, pct: 45 },
   { domain: "forbes.com", users: 14, pct: 42.9 },
   { domain: "substack.com", users: 45, pct: 37.8 },
   { domain: "medium.com", users: 86, pct: 37.2 },
@@ -53,8 +65,8 @@ export const TIER2_COVISIT: { domain: string; users: number; pct: number }[] = [
   { domain: "vietstock.vn", users: 7, pct: 28.6 },
   { domain: "stackexchange.com", users: 7, pct: 28.6 },
   { domain: "telegram.org", users: 586, pct: 25.1 },
-  { domain: "cafef.vn", users: 28, pct: 25.0 },
-  { domain: "chatgpt.com", users: 904, pct: 23.0 },
+  { domain: "cafef.vn", users: 28, pct: 25 },
+  { domain: "chatgpt.com", users: 904, pct: 23 },
   { domain: "github.com", users: 712, pct: 21.6 },
   { domain: "vnexpress.net", users: 122, pct: 19.7 },
   { domain: "x.com", users: 4207, pct: 12.9 },
@@ -74,6 +86,7 @@ export const TIER2_COVISIT: { domain: string; users: number; pct: number }[] = [
   { domain: "duckduckgo.com", users: 1018, pct: 3.4 },
   { domain: "google.com", users: 46582, pct: 2.5 },
 ];
+// WEB3_GEN_TIER2_END
 
 const EMPTY: NsHeadline = {
   nsm_30d: 0, browsing_30d: 0, wallet_30d: 0, both_30d: 0, browsing_only_30d: 0,
@@ -82,16 +95,21 @@ const EMPTY: NsHeadline = {
 };
 
 export async function loadNorthStar(): Promise<NorthStar> {
-  const [headline, weekly, funnel, qwa, flow, category, topDomains] = await Promise.all([
+  const [headline, weekly, funnel, qwa, flow, category, topDomains, platform, desktopGeo, mobileGeo] = await Promise.all([
     query<NsHeadline>(`SELECT * FROM herond_us.web3_ns_headline`),
     query<NsWeekly>(`SELECT strftime(week, '%Y-%m-%d') AS week, nsm, browsing, wallet FROM herond_us.web3_ns_weekly ORDER BY week`),
     query<NsFunnelRow>(`SELECT layer_order, layer_key, label, users, id_system, status FROM herond_us.web3_ns_funnel ORDER BY layer_order`),
     query<NsQwaWeek>(`SELECT strftime(week, '%Y-%m-%d') AS week, verified, funded, wallet_created FROM herond_us.web3_ns_qwa ORDER BY week`),
     query<NsFlowMonth>(`SELECT strftime(month, '%Y-%m-%d') AS month, nsm, new_users, retained, resurrected, churned_prev FROM herond_us.web3_ns_flow ORDER BY month`),
-    query<NsCat>(`SELECT category, anons FROM herond_us.web3_audience_category ORDER BY anons DESC`),
+    // Population = exactly the Confirmed browsing arm (tier-1 whitelist, 30d) — the old
+    // web3_audience_category (keyword regex) described a different, wider population.
+    query<NsCat>(`SELECT category, anons FROM herond_us.web3_ns_category ORDER BY anons DESC`),
     query<NsTopDomain>(`SELECT domain, users, views FROM herond_us.web3_ns_top_domains ORDER BY users DESC`),
+    query<NsPlatform>(`SELECT platform_group, users FROM herond_us.web3_ns_platform ORDER BY users DESC`),
+    query<NsGeo>(`SELECT country, users, pct_share FROM herond_us.web3_ns_desktop_geo ORDER BY users DESC`),
+    query<NsGeo>(`SELECT country, users, pct_share FROM herond_apac.mobile_geo_top ORDER BY users DESC`),
   ]);
-  return { headline: headline[0] ?? EMPTY, weekly, funnel, qwa, flow, category, topDomains };
+  return { headline: headline[0] ?? EMPTY, weekly, funnel, qwa, flow, category, topDomains, platform, desktopGeo, mobileGeo };
 }
 
 export function useWeb3NorthStar() {

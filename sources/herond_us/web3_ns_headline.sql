@@ -1,6 +1,10 @@
--- Source: Web3 North Star headline — NSM = distinct anon_token that browsed >=1 tier-1
--- web3 domain OR used the wallet (wallet_status wallet_present=true / wallet_connect),
--- deduped union on anon_token. Rolling 30d + all-time (180d cap). Page: /north-star.
+-- Source: Web3 North Star headline. Two layers, one row:
+--   CONFIRMED (nsm_*): distinct anon_token that browsed >=1 tier-1 web3 domain OR used
+--     the wallet (wallet_status wallet_present=true / wallet_connect) — deduped union.
+--   POTENTIAL (herond_only_30d / tier2_weighted_30d / potential_30d): confirmed ∪ visitors
+--     of Herond-owned sites (explicit list, counted 100% by product decision) + a
+--     co-visitation estimate for tier-2-only users.
+-- Rolling 30d + all-time (180d cap). Page: /north-star.
 -- Tier-1 allowlist is GENERATED from reports/web3-audience/web3_domain_whitelist.csv —
 -- edit the CSV then run `node scripts/gen-web3-allowlist.mjs`; never hand-edit the list.
 WITH dv AS (
@@ -151,9 +155,13 @@ mau AS (
 -- reports/web3-audience/tier2_covisit.csv (herond.org removed — it is deterministic here).
 -- Refresh the list monthly together with that CSV.
 measured30 AS (SELECT anon FROM per_anon WHERE b30 OR w30),
+-- Herond-owned properties, EXPLICIT list (audit 2026-07-22: an unanchored REGEXP 'herond'
+-- also matched ephemeral deploy-previews and would match any future look-alike domain).
+-- domain_view normalizes to the root domain, so points.herond.org lands in herond.org.
 her30 AS (
   SELECT DISTINCT anon FROM dv
-  WHERE REGEXP_CONTAINS(domain, r'herond') AND anon IS NOT NULL AND anon != ''
+  WHERE domain IN ('herond.org','herondlabs.com','herond-luckydraw.vercel.app')
+    AND anon IS NOT NULL AND anon != ''
     AND d >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)
 ),
 det30 AS (SELECT DISTINCT anon FROM (SELECT anon FROM measured30 UNION ALL SELECT anon FROM her30)),
@@ -167,11 +175,12 @@ t2pct AS (SELECT * FROM UNNEST([STRUCT<domain STRING, pct FLOAT64>
   ('stackoverflow.com',45.0),('reuters.com',7.1),('forbes.com',42.9),('bloomberg.com',33.3),
   ('cnbc.com',50.0),('vietstock.vn',28.6),('stackexchange.com',28.6),('tradingeconomics.com',50.0)])),
 t2only AS (
+  -- NOT EXISTS (not NOT IN): a single NULL in det30 would silently zero out NOT IN.
   SELECT v.anon, MAX(p.pct)/100 AS mp
   FROM dv v JOIN t2pct p ON v.domain = p.domain
   WHERE v.d >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)
     AND v.anon IS NOT NULL AND v.anon != ''
-    AND v.anon NOT IN (SELECT anon FROM det30)
+    AND NOT EXISTS (SELECT 1 FROM det30 d3 WHERE d3.anon = v.anon)
   GROUP BY v.anon
 ),
 pot AS (
