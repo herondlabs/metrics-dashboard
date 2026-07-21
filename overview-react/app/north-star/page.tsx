@@ -101,8 +101,132 @@ function ContextRings({ d }: { d: NorthStar }) {
   );
 }
 
-// FunnelSection, NsmZoom, QwaSection, ConditionsPanel are added in Tasks 5–6.
-function FunnelSection({ d }: { d: NorthStar }) { void d; return null; }
-function NsmZoom({ d }: { d: NorthStar }) { void d; return null; }
+// Task 5–6: Funnel, NSM zoom, QWA, conditions panels
+const LAYER_FEATURES: Record<string, string[]> = {
+  mau: [], exposed: ["New-tab banner", "points.herond.org"],
+  nsm: ["Quest destinations → tier-1", "Tier-2 nurture pool"],
+  wallet_created: ["Wallet onboarding funnel"],
+  qwa: ["Deposit quest", "Swap quests"],
+  retained_qwa: ["Check-in streak", "Leaderboard", "Lucky spin"],
+};
+
+const CAT_COLORS = ["#3373f6", "#6633ff", "#16c784", "#f59e0b", "#0094c7", "#e0264f", "#a855f7"];
+
+function FunnelSection({ d }: { d: NorthStar }) {
+  const live = d.funnel.filter((r) => r.users != null);
+  return (
+    <Section title="The funnel" aside={<span className="text-sm text-muted-foreground">each edge names the features that push it — the lowest conversion is the work</span>}>
+      <Card className="gap-0 p-2">
+        {d.funnel.map((r, i) => {
+          const prevLive = [...d.funnel.slice(0, i)].reverse().find((p) => p.users != null);
+          const conv = r.users != null && prevLive?.users ? Math.round((r.users / prevLive.users) * 1000) / 10 : null;
+          const width = r.users != null && live[0]?.users ? Math.max(8, (r.users / live[0].users) * 100) : 8;
+          return (
+            <div key={r.layer_key} className={"flex items-center gap-4 px-3 py-3" + (i > 0 ? " border-t" : "")}>
+              <span className="w-6 flex-none text-xs font-bold text-muted-foreground">L{r.layer_order}</span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-baseline gap-2">
+                  <span className={"text-sm font-medium" + (r.layer_key === "nsm" ? " text-primary" : "")}>{r.label}</span>
+                  <span className="rounded-full bg-muted px-1.5 py-px text-[9px] font-semibold uppercase text-muted-foreground">{r.id_system}</span>
+                  {r.status === "pending" && <span className="rounded-full bg-amber-500/12 px-1.5 py-px text-[9px] font-bold uppercase text-amber-600">pending</span>}
+                </div>
+                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
+                  <div className={"h-full rounded-full " + (r.status === "pending" ? "bg-muted-foreground/25" : r.layer_key === "nsm" ? "bg-primary" : "bg-primary/50")} style={{ width: `${width}%` }} />
+                </div>
+                {LAYER_FEATURES[r.layer_key].length > 0 && (
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {LAYER_FEATURES[r.layer_key].map((f) => (
+                      <span key={f} className="rounded-md border px-1.5 py-px text-[10px] text-muted-foreground">{f}</span>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div className="w-24 flex-none text-right">
+                <div className="text-lg font-bold tabular-nums">{r.users != null ? fmtCompact(r.users) : "—"}</div>
+                {conv != null && <div className="text-[11px] tabular-nums text-muted-foreground">{conv}% of L{prevLive!.layer_order}</div>}
+              </div>
+            </div>
+          );
+        })}
+      </Card>
+    </Section>
+  );
+}
+
+function NsmZoom({ d }: { d: NorthStar }) {
+  const h = d.headline;
+  const parts = [
+    { key: "browsing_only", label: "Browsing only", v: h.browsing_only_30d },
+    { key: "both", label: "Browsing + wallet", v: h.both_30d },
+    { key: "wallet_only", label: "Wallet only", v: h.wallet_only_30d },
+  ];
+  const total = Math.max(1, h.nsm_30d);
+  const catTotal = Math.max(1, d.category.reduce((s, c) => s + c.anons, 0));
+  const flowReady = d.flow.length >= 2;
+  return (
+    <Section title="Inside the NSM" aside={<span className="text-sm text-muted-foreground">what kind of web3 users we have, and what they browse</span>}>
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card className="gap-0 p-5">
+          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Union breakdown · 30d · anon</div>
+          <div className="mt-3 flex h-4 w-full overflow-hidden rounded-full">
+            {parts.map((p, i) => (
+              <div key={p.key} style={{ width: `${(p.v / total) * 100}%`, background: CAT_COLORS[i] }} />
+            ))}
+          </div>
+          <div className="mt-3 flex flex-col gap-1.5">
+            {parts.map((p, i) => (
+              <div key={p.key} className="flex items-center gap-2 text-sm">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: CAT_COLORS[i] }} />
+                <span className="flex-1">{p.label}</span>
+                <span className="font-semibold tabular-nums">{fmtNum(p.v)}</span>
+                <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">{Math.round((p.v / total) * 100)}%</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 text-[11px] leading-relaxed text-muted-foreground">Wallet arm is a floor (only wallet_status/wallet_connect carry anon_token). Grows as instrumentation lands.</div>
+        </Card>
+        <Card className="gap-0 p-5">
+          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">What the browsing arm visits · 14d · external tier-1 categories</div>
+          <div className="mt-3 flex flex-col">
+            {d.category.map((c, i) => (
+              <div key={c.category} className={"flex items-center gap-3 py-2" + (i > 0 ? " border-t" : "")}>
+                <span className="flex w-28 flex-none items-center gap-2 text-sm">
+                  <span className="h-2.5 w-2.5 flex-none rounded-full" style={{ background: CAT_COLORS[i % CAT_COLORS.length] }} />
+                  <span className="truncate">{c.category}</span>
+                </span>
+                <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                  <span className="block h-full rounded-full" style={{ width: `${Math.max(2, (c.anons / catTotal) * 100)}%`, background: CAT_COLORS[i % CAT_COLORS.length] }} />
+                </span>
+                <span className="w-12 flex-none text-right text-sm font-semibold tabular-nums">{fmtCompact(c.anons)}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+      </div>
+      <Card className={"mt-4 gap-0 p-5" + (flowReady ? "" : " border-dashed")}>
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Growth accounting · monthly · new / retained / resurrected / churned</span>
+          {!flowReady && <span className="rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-600">unlocks ~09/2026 · needs ≥2 complete months</span>}
+        </div>
+        {flowReady ? (
+          <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-5">
+            {(() => { const m = d.flow[d.flow.length - 1]; return [
+              { l: "NSM", v: m.nsm }, { l: "New", v: m.new_users }, { l: "Retained", v: m.retained },
+              { l: "Resurrected", v: m.resurrected }, { l: "Churned (prev)", v: -m.churned_prev },
+            ].map((x) => (
+              <div key={x.l}>
+                <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{x.l}</div>
+                <div className={"text-xl font-bold tabular-nums" + (x.v < 0 ? " text-red-500" : "")}>{x.v < 0 ? `−${fmtNum(-x.v)}` : fmtNum(x.v)}</div>
+              </div>
+            )); })()}
+          </div>
+        ) : (
+          <div className="mt-2 text-sm text-muted-foreground">NSM(t) = NSM(t−1) + new + resurrected − churned. domain_view is live since 2026-06-30 — the first complete comparison lands with the August close.</div>
+        )}
+      </Card>
+    </Section>
+  );
+}
+
 function QwaSection({ d }: { d: NorthStar }) { void d; return null; }
 function ConditionsPanel() { return null; }
