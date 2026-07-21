@@ -11,6 +11,7 @@ const TARGETS = [
   `${root}sources/herond_us/web3_ns_weekly.sql`,
   `${root}sources/herond_us/web3_ns_funnel.sql`,
   `${root}sources/herond_us/web3_ns_flow.sql`,
+  `${root}sources/herond_us/web3_ns_top_domains.sql`,
 ];
 const START = "-- WEB3_TIER1_START";
 const END = "-- WEB3_TIER1_END";

@@ -6,15 +6,39 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Section, ErrorCard, fmtNum, fmtCompact } from "@/components/dash";
 import { SpecCard } from "@/components/spec-card";
-import { useWeb3NorthStar, MODELED, type NorthStar } from "@/lib/web3northstar";
+import {
+  useWeb3NorthStar, WHITELIST, TIER2_COVISIT, TIER2_BASELINE_PCT, type NorthStar,
+} from "@/lib/web3northstar";
 
-const NSM_SPEC = {
-  answers: "How many distinct Herond browsers are crypto-native right now: browsed ≥1 tier-1 web3 domain OR used the wallet, last 30 days.",
-  notThis: "Not a SUM of the two arms — one anon in both counts once. Not tier-2 (x.com etc.) — that is modeled sizing only. Extension wallets not yet instrumented.",
-  formula: "COUNT(DISTINCT anon_token): domain_view∈tier1(30d) ∪ wallet_status(present)/wallet_connect(30d)",
+// ---------------------------------------------------------------------------
+// Copy principle: headlines and labels use everyday words ("users", "visited a
+// crypto site"). The exact technical definition — event names, token names,
+// SQL — lives inside each card's "Formula & tracking" expansion, unchanged.
+// ---------------------------------------------------------------------------
+
+const CONFIRMED_SPEC = {
+  answers: "How many users we can PROVE touched web3 in the last 30 days: they visited at least one site on our curated crypto list (tier-1), or used the built-in wallet.",
+  notThis: "Not a sum of the two behaviours — someone who did both is counted once. Doesn't include mixed sites like x.com (that's Potential). Extension wallets (MetaMask…) aren't measurable yet.",
+  formula: "COUNT(DISTINCT anon_token): domain_view∈tier1(30d) ∪ wallet_status(wallet_present)/wallet_connect(30d)",
   source: "domain_view + wallet_status/wallet_connect · sources/herond_us/web3_ns_headline.sql",
   query: "SELECT COUNT(DISTINCT anon) FROM (tier1_browsing UNION ALL wallet_events) -- full query: web3_ns_headline.sql",
-  caveats: "domain_view ships on 2.6.7+ only (ramping). Wallet arm is a floor: most wallet events lack anon_token.",
+  caveats: "domain_view ships on browser 2.6.7+ only (still rolling out) — real count is higher. Wallet side is a floor: most wallet events don't carry anon_token yet.",
+};
+
+const POTENTIAL_SPEC = {
+  answers: "The realistic ceiling of 'users that touch web3': everyone Confirmed, plus everyone who visited herond.org (our own web3 product — counted in full, a product decision), plus a statistical estimate of crypto-interested people we only see on mixed sites (x.com, Discord…).",
+  notThis: "Not a list of provable individuals — the tier-2 slice is an expected value, not names. Not a KPI to report externally without the 'estimate' label.",
+  formula: "COUNT(DISTINCT anon_token): confirmed ∪ herond-domains(30d)  +  Σ max(co-visit %) over tier-2-only anons",
+  source: "web3_ns_headline.sql (herond via REGEXP 'herond') · tier-2 % from reports/web3-audience/tier2_covisit.csv",
+  caveats: "herond.org visitors counted 100% by definition — today only ~4% of them also browse other crypto sites, so this slice is opportunity, not proof. Tier-2 % refreshed monthly with the analysis.",
+};
+
+const QWA_SPEC = {
+  answers: "How many users did something with real stakes each week — created a wallet, made a first deposit, or swapped — verified by the quest system, not inferred from clicks.",
+  notThis: "Not browsing curiosity. Not raw wallet-screen clicks — only quest completions with status=success. Each account counted once per week.",
+  formula: "COUNT(DISTINCT user_id): complete_quest/claim_quest · status=success · task ∈ {create_keyless_wallet, first_deposit, first_swap, daily_send_swap, onboarding_swap}",
+  source: "quest events · sources/herond_us/web3_ns_qwa.sql",
+  caveats: "user_id ≠ anon_token: can't be crossed with browsing or retention until the ID systems are unified (see 'What must ship next' #2).",
 };
 
 export default function NorthStarPage() {
@@ -24,39 +48,79 @@ export default function NorthStarPage() {
     <main className="mx-auto flex max-w-[1180px] flex-col gap-10 px-6 py-8">
       <header>
         <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-primary">
-          <span className="h-0.5 w-6 bg-primary" /> North Star · Web3 Audience
+          <span className="h-0.5 w-6 bg-primary" /> North Star · Users that touch web3
         </div>
         <h1 className="mt-2 text-3xl font-bold tracking-tight">North Star</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-          One number the whole company grows: distinct browsers that touch web3 — browse a
-          tier-1 crypto site or use a wallet. Every block below states its formula, its
-          tracking source, and its identity system. Deduped union, never a sum.
+          One question, one number: <b className="text-foreground">how many of our users touch web3?</b>{" "}
+          We answer it twice — <b className="text-foreground">Confirmed</b> (people we can prove it for)
+          and <b className="text-foreground">Potential</b> (the realistic ceiling). Every number on this
+          page opens up to show exactly how it&apos;s counted. Unfamiliar word? See the glossary at the bottom.
         </p>
       </header>
       {!data ? <Skeleton className="h-64 w-full" /> : <>
         <Hero d={data} />
-        <ContextRings d={data} />
+        <NestedLayers d={data} />
         <FunnelSection d={data} />
         <NsmZoom d={data} />
         <QwaSection d={data} />
+        <DomainsSection d={data} />
         <ConditionsPanel />
+        <Glossary />
       </>}
     </main>
+  );
+}
+
+function Note({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="mt-3 max-w-3xl text-[12.5px] leading-relaxed text-muted-foreground">
+      <span className="font-semibold text-foreground/70">How to read this · </span>{children}
+    </p>
   );
 }
 
 function Hero({ d }: { d: NorthStar }) {
   const h = d.headline;
   const trend = d.weekly.map((w) => ({ ...w, label: w.week.slice(5) }));
+  const potParts = [
+    { key: "confirmed", label: "Confirmed", v: h.nsm_30d, color: "#3373f6", note: "proven, person by person" },
+    { key: "herond", label: "On herond.org", v: h.herond_only_30d, color: "#6633ff", note: "visited our web3 site — counted in full" },
+    { key: "estimated", label: "Estimated on mixed sites", v: h.tier2_weighted_30d, color: "#94a3b8", note: "statistical share of x.com, Discord… visitors" },
+  ];
+  const potTotal = Math.max(1, h.potential_30d);
   return (
-    <Section title="The number" aside={<span className="text-sm text-muted-foreground">rolling 30 days · deduped union on anon_token</span>}>
-      <div className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
-        <SpecCard big label="Web3 Audience · 30d" id="anon" spec={NSM_SPEC}
+    <Section title="The two numbers" aside={<span className="text-sm text-muted-foreground">last 30 days · each user counted once</span>}>
+      <div className="grid gap-4 md:grid-cols-2">
+        <SpecCard big label="Web3 users · Confirmed" id="anon" spec={CONFIRMED_SPEC}
           value={fmtNum(h.nsm_30d)}
-          sub={`${h.nsm_pct}% of ${fmtCompact(h.mau_30d)} tracked browsers · browsing ${fmtCompact(h.browsing_only_30d)} · wallet ${fmtCompact(h.wallet_only_30d)} · both ${fmtCompact(h.both_30d)}`} />
+          sub={`${h.nsm_pct}% of ${fmtCompact(h.mau_30d)} active users · visited a crypto site or used the wallet — proven for every single one`} />
+        <SpecCard big label="Web3 users · Potential" id="anon" spec={POTENTIAL_SPEC}
+          value={fmtNum(h.potential_30d)}
+          sub={`the realistic ceiling: Confirmed + ${fmtCompact(h.herond_only_30d)} on herond.org + ~${fmtCompact(h.tier2_weighted_30d)} estimated from mixed sites`} />
+      </div>
+      <div className="mt-4 grid gap-4 md:grid-cols-[1.4fr_1fr]">
         <Card className="gap-0 p-5">
-          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Weekly trend</div>
-          <ChartContainer config={{ nsm: { label: "Web3 Audience", color: "#3373f6" } }} className="mt-3 h-36 w-full">
+          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">What Potential is made of</div>
+          <div className="mt-3 flex h-4 w-full overflow-hidden rounded-full">
+            {potParts.map((p) => (
+              <div key={p.key} style={{ width: `${(p.v / potTotal) * 100}%`, background: p.color }} />
+            ))}
+          </div>
+          <div className="mt-3 flex flex-col gap-1.5">
+            {potParts.map((p) => (
+              <div key={p.key} className="flex items-baseline gap-2 text-sm">
+                <span className="h-2.5 w-2.5 flex-none translate-y-px rounded-full" style={{ background: p.color }} />
+                <span className="w-44 flex-none">{p.label}</span>
+                <span className="font-semibold tabular-nums">{fmtNum(p.v)}</span>
+                <span className="text-xs text-muted-foreground">· {p.note}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+        <Card className="gap-0 p-5">
+          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Confirmed · week by week</div>
+          <ChartContainer config={{ nsm: { label: "Confirmed web3 users", color: "#3373f6" } }} className="mt-3 h-36 w-full">
             <LineChart data={trend} margin={{ left: 0, right: 8, top: 4 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} />
@@ -65,24 +129,30 @@ function Hero({ d }: { d: NorthStar }) {
               <Line dataKey="nsm" stroke="var(--color-nsm)" strokeWidth={2} dot={false} />
             </LineChart>
           </ChartContainer>
-          <div className="mt-2 text-[11px] text-muted-foreground">Complete ISO weeks only · domain_view live since 2026-06-30, read as early signal.</div>
+          <div className="mt-2 text-[11px] text-muted-foreground">Full weeks only · measuring started 2026-06-30, treat the first weeks as a warm-up.</div>
         </Card>
       </div>
+      <Note>
+        Confirmed is the number we manage week to week — it only moves when a real person does a real
+        thing, so nobody can argue with it. Potential is the pool Confirmed can grow into: the gap
+        between them (~{fmtCompact(d.headline.potential_30d - d.headline.nsm_30d)} users) is the size of
+        the conversion opportunity, and most of it is already standing on our own site.
+      </Note>
     </Section>
   );
 }
 
-function ContextRings({ d }: { d: NorthStar }) {
-  const nsm = d.headline.nsm_30d;
-  const qwaLatest = d.qwa.reduce((s, w) => Math.max(s, w.verified), 0);
-  const browsingPct = ((d.headline.browsing_30d / Math.max(1, d.headline.mau_30d)) * 100).toFixed(1);
+function NestedLayers({ d }: { d: NorthStar }) {
+  const h = d.headline;
+  const qwaLatest = d.qwa.length ? d.qwa[d.qwa.length - 1].verified : 0;
+  const browsingPct = ((h.browsing_30d / Math.max(1, h.mau_30d)) * 100).toFixed(1);
   const rings = [
-    { key: "modeled", label: `Modeled potential ~${fmtCompact(MODELED.total)}`, cls: "border-dashed border-muted-foreground/40 bg-muted/20", note: `tier-2 co-visitation estimate · as of ${MODELED.asOf} · NOT a KPI` },
-    { key: "nsm", label: `★ Web3 Audience ${fmtNum(nsm)}`, cls: "border-primary/50 bg-primary/5", note: "deterministic · tier-1 ∪ wallet · anon" },
-    { key: "qwa", label: `QWA verified ${fmtNum(qwaLatest)}/wk peak`, cls: "border-emerald-500/50 bg-emerald-500/5", note: "quest-verified action · user_id" },
+    { key: "potential", label: `Potential ${fmtNum(h.potential_30d)}`, cls: "border-dashed border-muted-foreground/40 bg-muted/20", note: "ceiling — includes our own site's visitors and estimates" },
+    { key: "confirmed", label: `★ Confirmed ${fmtNum(h.nsm_30d)}`, cls: "border-primary/50 bg-primary/5", note: "proven — visited a crypto site or used the wallet" },
+    { key: "qwa", label: `Real actions ${fmtNum(qwaLatest)} last week`, cls: "border-emerald-500/50 bg-emerald-500/5", note: "created a wallet, deposited or swapped (QWA)" },
   ];
   return (
-    <Section title="Where it sits" aside={<span className="text-sm text-muted-foreground">estimate ⊃ audience ⊃ verified action</span>}>
+    <Section title="How the layers nest" aside={<span className="text-sm text-muted-foreground">ceiling ⊃ proven ⊃ acted</span>}>
       <div className="grid gap-4 md:grid-cols-[1.4fr_1fr]">
         <Card className="flex flex-col items-stretch gap-2 p-5">
           {rings.map((r, i) => (
@@ -93,19 +163,34 @@ function ContextRings({ d }: { d: NorthStar }) {
           ))}
         </Card>
         <Card className="gap-0 p-5 text-sm leading-relaxed text-muted-foreground">
-          <div className="text-xs font-medium uppercase tracking-wider">Benchmark</div>
-          <p className="mt-2">Wallet-in-browser industry norm: <b className="text-foreground">1–3% of MAU</b> (Brave ≈1%). Herond verified ≈1.3% (Jul 2026 analysis) — on par.</p>
-          <p className="mt-2">Vietnam crypto ownership: <b className="text-foreground">17–21%</b> of population. The gap vs our {browsingPct}% browsing baseline is the web2→web3 conversion headroom (H2 strategy).</p>
+          <div className="text-xs font-medium uppercase tracking-wider">Is our number good?</div>
+          <p className="mt-2">Browsers with a built-in wallet typically get <b className="text-foreground">1–3% of monthly users</b> to actually use it (Brave ≈1%). Our verified rate ≈1.3% (Jul 2026 analysis) — normal.</p>
+          <p className="mt-2"><b className="text-foreground">17–21%</b> of Vietnamese people own crypto, yet only {browsingPct}% of our users browse crypto sites. Most crypto owners live in exchange apps, not the browser — that gap is exactly the opportunity the Potential number describes.</p>
         </Card>
       </div>
+      <Note>
+        The three layers are deliberately different kinds of truth: Potential sizes the market, Confirmed
+        is the North Star we grow, and Real actions is the quality check proving the growth is real. If
+        Confirmed grows but Real actions doesn&apos;t, we&apos;re attracting lookers, not users.
+      </Note>
     </Section>
   );
 }
 
-// Task 5–6: Funnel, NSM zoom, QWA, conditions panels
+// Plain names + one-line meaning for each funnel step. The technical label from the
+// data (and its ID system) still shows in the small print of each row.
+const LAYER_PLAIN: Record<string, { name: string; meaning: string }> = {
+  mau: { name: "Everyone active on the browser", meaning: "all users we can measure this month — the pool everything below comes from" },
+  exposed: { name: "Saw a web3 doorway", meaning: "met a web3 surface we control (new-tab banner, points site) — not yet measurable per user" },
+  nsm: { name: "★ Touched web3 — Confirmed", meaning: "visited a crypto site or used the wallet — the North Star" },
+  wallet_created: { name: "Created a wallet", meaning: "finished wallet onboarding (verified by quest)" },
+  qwa: { name: "Did a real crypto action", meaning: "created wallet, deposited, or swapped — money involved (QWA)" },
+  retained_qwa: { name: "Came back and did it again", meaning: "the users who make the number durable — not measurable until IDs are unified" },
+};
+
 const LAYER_FEATURES: Record<string, string[]> = {
   mau: [], exposed: ["New-tab banner", "points.herond.org"],
-  nsm: ["Quest destinations → tier-1", "Tier-2 nurture pool"],
+  nsm: ["Quest destinations → crypto sites", "Tier-2 nurture pool"],
   wallet_created: ["Wallet onboarding funnel"],
   qwa: ["Deposit quest", "Swap quests"],
   retained_qwa: ["Check-in streak", "Leaderboard", "Lucky spin"],
@@ -116,21 +201,23 @@ const CAT_COLORS = ["#3373f6", "#6633ff", "#16c784", "#f59e0b", "#0094c7", "#e02
 function FunnelSection({ d }: { d: NorthStar }) {
   const live = d.funnel.filter((r) => r.users != null);
   return (
-    <Section title="The funnel" aside={<span className="text-sm text-muted-foreground">each edge names the features that push it — the lowest conversion is the work</span>}>
+    <Section title="The journey" aside={<span className="text-sm text-muted-foreground">read top to bottom — the biggest drop is where the work is</span>}>
       <Card className="gap-0 p-2">
         {d.funnel.map((r, i) => {
           const prevLive = [...d.funnel.slice(0, i)].reverse().find((p) => p.users != null);
           const conv = r.users != null && prevLive?.users ? Math.round((r.users / prevLive.users) * 1000) / 10 : null;
           const width = r.users != null && live[0]?.users ? Math.max(8, (r.users / live[0].users) * 100) : 8;
+          const plain = LAYER_PLAIN[r.layer_key];
           return (
             <div key={r.layer_key} className={"flex items-center gap-4 px-3 py-3" + (i > 0 ? " border-t" : "")}>
               <span className="w-6 flex-none text-xs font-bold text-muted-foreground">L{r.layer_order}</span>
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline gap-2">
-                  <span className={"text-sm font-medium" + (r.layer_key === "nsm" ? " text-primary" : "")}>{r.label}</span>
+                  <span className={"text-sm font-medium" + (r.layer_key === "nsm" ? " text-primary" : "")}>{plain?.name ?? r.label}</span>
                   <span className="rounded-full bg-muted px-1.5 py-px text-[9px] font-semibold uppercase text-muted-foreground">{r.id_system}</span>
-                  {r.status === "pending" && <span className="rounded-full bg-amber-500/12 px-1.5 py-px text-[9px] font-bold uppercase text-amber-600">pending</span>}
+                  {r.status === "pending" && <span className="rounded-full bg-amber-500/12 px-1.5 py-px text-[9px] font-bold uppercase text-amber-600">not measurable yet</span>}
                 </div>
+                {plain && <div className="mt-0.5 text-[11px] text-muted-foreground">{plain.meaning}</div>}
                 <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-muted">
                   <div className={"h-full rounded-full " + (r.status === "pending" ? "bg-muted-foreground/25" : r.layer_key === "nsm" ? "bg-primary" : "bg-primary/50")} style={{ width: `${width}%` }} />
                 </div>
@@ -146,7 +233,7 @@ function FunnelSection({ d }: { d: NorthStar }) {
                 <div className="text-lg font-bold tabular-nums">{r.users != null ? fmtCompact(r.users) : "—"}</div>
                 {conv != null && (
                   conv > 100
-                    ? <div className="text-[11px] tabular-nums text-muted-foreground">⊇ L{prevLive!.layer_order} · superset</div>
+                    ? <div className="text-[11px] tabular-nums text-muted-foreground">overlaps L{prevLive!.layer_order}</div>
                     : <div className="text-[11px] tabular-nums text-muted-foreground">{conv}% of L{prevLive!.layer_order}</div>
                 )}
               </div>
@@ -154,7 +241,12 @@ function FunnelSection({ d }: { d: NorthStar }) {
           );
         })}
       </Card>
-      <p className="mt-2 text-[11px] text-muted-foreground">L5 QWA counts wallet ∪ deposit ∪ swap — wallet-creation is one of its own conditions, so L5 can exceed L4 by construction.</p>
+      <Note>
+        Each step names the product features that push users across it — so &quot;grow the North Star&quot;
+        turns into concrete work: the step with the worst percentage is the bottleneck. One honest quirk:
+        &quot;real crypto action&quot; includes wallet creation itself, so L5 can be bigger than L4 — that&apos;s
+        by definition, not a bug.
+      </Note>
     </Section>
   );
 }
@@ -162,9 +254,9 @@ function FunnelSection({ d }: { d: NorthStar }) {
 function NsmZoom({ d }: { d: NorthStar }) {
   const h = d.headline;
   const parts = [
-    { key: "browsing_only", label: "Browsing only", v: h.browsing_only_30d },
-    { key: "both", label: "Browsing + wallet", v: h.both_30d },
-    { key: "wallet_only", label: "Wallet only", v: h.wallet_only_30d },
+    { key: "browsing_only", label: "Only browsed crypto sites", v: h.browsing_only_30d },
+    { key: "both", label: "Browsed + used wallet", v: h.both_30d },
+    { key: "wallet_only", label: "Only used the wallet", v: h.wallet_only_30d },
   ];
   const total = Math.max(1, h.nsm_30d);
   const catTotal = Math.max(1, d.category.reduce((s, c) => s + c.anons, 0));
@@ -174,10 +266,10 @@ function NsmZoom({ d }: { d: NorthStar }) {
   const completeFlow = d.flow.filter((m) => m.month.slice(0, 7) < currentMonth);
   const flowReady = completeFlow.length >= 2;
   return (
-    <Section title="Inside the NSM" aside={<span className="text-sm text-muted-foreground">what kind of web3 users we have, and what they browse</span>}>
+    <Section title="Inside the Confirmed number" aside={<span className="text-sm text-muted-foreground">who they are, what they visit</span>}>
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="gap-0 p-5">
-          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Union breakdown · 30d · anon</div>
+          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">What they did · last 30 days</div>
           <div className="mt-3 flex h-4 w-full overflow-hidden rounded-full">
             {parts.map((p, i) => (
               <div key={p.key} style={{ width: `${(p.v / total) * 100}%`, background: CAT_COLORS[i] }} />
@@ -193,10 +285,10 @@ function NsmZoom({ d }: { d: NorthStar }) {
               </div>
             ))}
           </div>
-          <div className="mt-3 text-[11px] leading-relaxed text-muted-foreground">Wallet arm is a floor (only wallet_status/wallet_connect carry anon_token). Grows as instrumentation lands.</div>
+          <div className="mt-3 text-[11px] leading-relaxed text-muted-foreground">The wallet slice is an undercount today — most wallet events can&apos;t be tied back to a browser yet. It grows as tracking improves.</div>
         </Card>
         <Card className="gap-0 p-5">
-          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">What the browsing arm visits · 14d · external tier-1 categories</div>
+          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">What kind of crypto they browse · 14 days</div>
           <div className="mt-3 flex flex-col">
             {d.category.map((c, i) => (
               <div key={c.category} className={"flex items-center gap-3 py-2" + (i > 0 ? " border-t" : "")}>
@@ -211,18 +303,19 @@ function NsmZoom({ d }: { d: NorthStar }) {
               </div>
             ))}
           </div>
+          <div className="mt-3 text-[11px] text-muted-foreground">Herond&apos;s own sites are left out of this chart on purpose — they would drown out the story.</div>
         </Card>
       </div>
       <Card className={"mt-4 gap-0 p-5" + (flowReady ? "" : " border-dashed")}>
         <div className="flex items-center justify-between">
-          <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Growth accounting · monthly · new / retained / resurrected / churned</span>
-          {!flowReady && <span className="rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-600">unlocks ~09/2026 · needs ≥2 complete months</span>}
+          <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">How the number moves · monthly · new / returning / recovered / lost</span>
+          {!flowReady && <span className="rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-semibold uppercase text-amber-600">opens ~09/2026 · needs 2 full months of history</span>}
         </div>
         {flowReady ? (
           <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-5">
             {(() => { const m = completeFlow[completeFlow.length - 1]; return [
-              { l: "NSM", v: m.nsm }, { l: "New", v: m.new_users }, { l: "Retained", v: m.retained },
-              { l: "Resurrected", v: m.resurrected }, { l: "Churned (prev)", v: -m.churned_prev },
+              { l: "Confirmed", v: m.nsm }, { l: "New", v: m.new_users }, { l: "Returning", v: m.retained },
+              { l: "Recovered", v: m.resurrected }, { l: "Lost (prev)", v: -m.churned_prev },
             ].map((x) => (
               <div key={x.l}>
                 <div className="text-[11px] uppercase tracking-wide text-muted-foreground">{x.l}</div>
@@ -231,40 +324,37 @@ function NsmZoom({ d }: { d: NorthStar }) {
             )); })()}
           </div>
         ) : (
-          <div className="mt-2 text-sm text-muted-foreground">NSM(t) = NSM(t−1) + new + resurrected − churned. domain_view is live since 2026-06-30 — the first complete comparison lands with the August close.</div>
+          <div className="mt-2 text-sm text-muted-foreground">Every month the number = last month + new users + recovered users − lost users. Measuring only started 2026-06-30, so the first honest month-over-month comparison arrives when August closes.</div>
         )}
       </Card>
+      <Note>
+        The split matters because the three groups need different work: &quot;only browsed&quot; users need a
+        reason to open the wallet, &quot;only wallet&quot; users need content worth browsing, and the categories
+        chart tells us which crypto topics to build quests and content around.
+      </Note>
     </Section>
   );
 }
 
-const QWA_SPEC = {
-  answers: "How many users completed a REAL web3 action (create wallet, deposit, swap), quest-verified, per week.",
-  notThis: "Not browsing intent. Not raw wallet UI clicks — only quest completions with status=success. Deduped by user_id.",
-  formula: "COUNT(DISTINCT user_id): complete_quest/claim_quest · status=success · task ∈ {create_keyless_wallet, first_deposit, first_swap, daily_send_swap, onboarding_swap}",
-  source: "quest events · sources/herond_us/web3_ns_qwa.sql",
-  caveats: "user_id ≠ anon_token: cannot cross with browsing/retention until ID unification lands (conditions #2).",
-};
-
 function QwaSection({ d }: { d: NorthStar }) {
   const trend = d.qwa.map((w) => ({ ...w, label: w.week.slice(5) }));
   return (
-    <Section title="Quality core — QWA" aside={<span className="text-sm text-muted-foreground">QWA = Retained × Web3 Conversion (Leadership Decision #1)</span>}>
+    <Section title="Real actions — the quality core" aside={<span className="text-sm text-muted-foreground">QWA = Retained × Web3 Conversion (Leadership Decision #1)</span>}>
       <div className="grid gap-4 md:grid-cols-[1fr_1.4fr]">
         <div className="flex flex-col gap-4">
-          <SpecCard label="QWA verified · weekly" id="user_id" spec={QWA_SPEC}
+          <SpecCard label="Did a real crypto action · weekly" id="user_id" spec={QWA_SPEC}
             value={fmtNum(trend[trend.length - 1]?.verified ?? 0)}
-            sub={`funded ${fmtNum(trend[trend.length - 1]?.funded ?? 0)} (deposit ∪ swap) · latest complete week`} />
-          <SpecCard label="Retained QWA · D7/D30" id="user_id" status="pending"
-            value="—" sub="Blocked: quest events have no anon_token, browsing has no user_id — see conditions #2."
-            spec={{ answers: "Of QWA users, how many come back and act again — the Retained arm of the leadership formula.",
-              notThis: "Not browser retention — retention of verified web3 actors specifically.",
+            sub={`of which ${fmtNum(trend[trend.length - 1]?.funded ?? 0)} put money in (deposit or swap) · latest full week`} />
+          <SpecCard label="Came back and acted again" id="user_id" status="pending"
+            value="—" sub="Not measurable yet: browsing and actions live in two separate ID systems — see 'What must ship next' #2."
+            spec={{ answers: "Of the users who did a real action, how many return and act again — the 'Retained' half of the leadership formula.",
+              notThis: "Not general browser retention — retention of verified web3 actors specifically.",
               formula: "QWA users in week W with a success action in W+1 (D7) / W+4 (D30)",
               source: "PENDING · needs anon_token↔user_id unification (tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md §3)" }} />
         </div>
         <Card className="gap-0 p-5">
-          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Verified vs funded · weekly · user_id</div>
-          <ChartContainer config={{ verified: { label: "Verified", color: "#3373f6" }, funded: { label: "Funded", color: "#16c784" } }} className="mt-3 h-48 w-full">
+          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Acted vs put money in · weekly</div>
+          <ChartContainer config={{ verified: { label: "Did any action", color: "#3373f6" }, funded: { label: "Put money in", color: "#16c784" } }} className="mt-3 h-48 w-full">
             <LineChart data={trend} margin={{ left: 0, right: 8, top: 4 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} />
@@ -276,17 +366,91 @@ function QwaSection({ d }: { d: NorthStar }) {
           </ChartContainer>
         </Card>
       </div>
+      <Note>
+        Browsing can be curiosity; these users did something with stakes. We track it weekly because it&apos;s
+        the earliest honest signal that North Star growth is real — and the gap between the two lines
+        (acted vs funded) shows how many stop at the free step.
+      </Note>
+    </Section>
+  );
+}
+
+function DomainsSection({ d }: { d: NorthStar }) {
+  const topDomainMax = Math.max(1, d.topDomains[0]?.users ?? 1);
+  const t2Max = Math.max(1, ...TIER2_COVISIT.map((t) => t.pct));
+  return (
+    <Section title="The web3 map we track" aside={<span className="text-sm text-muted-foreground">which sites count as web3, and how we decided</span>}>
+      <Card className="gap-0 p-5">
+        <div className="grid gap-4 text-sm leading-relaxed text-muted-foreground md:grid-cols-3">
+          <div>
+            <div className="text-xs font-medium uppercase tracking-wider">Tier-1 · {WHITELIST.total} sites — clearly crypto</div>
+            <p className="mt-1.5">Exchanges, DeFi, wallets, NFT markets, airdrop/quest platforms, crypto news. Visiting <b className="text-foreground">any one of them once</b> makes a user Confirmed — no guessing needed. {WHITELIST.curated} were hand-picked; {WHITELIST.keyword} matched by obvious name keywords (&quot;crypto&quot;, &quot;faucet&quot;…) and get spot-checked on review.</p>
+          </div>
+          <div>
+            <div className="text-xs font-medium uppercase tracking-wider">Tier-2 · {TIER2_COVISIT.length} sites — mixed content</div>
+            <p className="mt-1.5">X, Discord, YouTube… have crypto content but mostly aren&apos;t. Visiting them proves nothing, so they <b className="text-foreground">never count into Confirmed</b> — instead we measure how crypto-heavy each site&apos;s audience actually is (right table) and use it only for the Potential estimate.</p>
+          </div>
+          <div>
+            <div className="text-xs font-medium uppercase tracking-wider">Everything else · ~107k sites</div>
+            <p className="mt-1.5">Counted as not web3. The full list and the classification script live in <code className="text-xs">reports/web3-audience/</code>, so anyone can re-run and challenge the split. The list is reviewed monthly.</p>
+          </div>
+        </div>
+      </Card>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <Card className="gap-0 p-5">
+          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Top crypto sites our users visit · 30 days · live</div>
+          <div className="mt-3 flex flex-col">
+            {d.topDomains.slice(0, 12).map((t, i) => (
+              <div key={t.domain} className={"flex items-center gap-3 py-1.5" + (i > 0 ? " border-t" : "")}>
+                <span className="w-40 flex-none truncate text-sm">{t.domain}</span>
+                <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                  <span className="block h-full rounded-full bg-primary/70" style={{ width: `${Math.max(2, (t.users / topDomainMax) * 100)}%` }} />
+                </span>
+                <span className="w-12 flex-none text-right text-sm font-semibold tabular-nums">{fmtNum(t.users)}</span>
+                <span className="w-16 flex-none text-right text-[11px] tabular-nums text-muted-foreground">{fmtNum(t.views)} visits</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 text-[11px] leading-relaxed text-muted-foreground">Price-checking sites (TradingView, CoinMarketCap) and big exchanges lead — our web3 users are primarily traders keeping an eye on the market.</div>
+        </Card>
+        <Card className="gap-0 p-5">
+          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Mixed sites · measured crypto share of their visitors</div>
+          <div className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
+            Logic: of everyone who visits site X, what % <i>also</i> visits a real crypto site? Average
+            across all users is {TIER2_BASELINE_PCT}% — a site far above that clearly carries crypto content.
+          </div>
+          <div className="mt-2 flex max-h-72 flex-col overflow-y-auto pr-1">
+            {TIER2_COVISIT.map((t, i) => (
+              <div key={t.domain} className={"flex items-center gap-3 py-1.5" + (i > 0 ? " border-t" : "")}>
+                <span className="w-36 flex-none truncate text-sm">{t.domain}</span>
+                <span className="h-2 flex-1 overflow-hidden rounded-full bg-muted">
+                  <span className={"block h-full rounded-full " + (t.pct >= 20 ? "bg-emerald-500/80" : t.pct >= 5 ? "bg-amber-500/70" : "bg-muted-foreground/30")} style={{ width: `${Math.max(2, (t.pct / t2Max) * 100)}%` }} />
+                </span>
+                <span className="w-12 flex-none text-right text-sm font-semibold tabular-nums">{t.pct}%</span>
+                <span className="w-16 flex-none text-right text-[11px] tabular-nums text-muted-foreground">{fmtCompact(t.users)} users</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-3 text-[11px] leading-relaxed text-muted-foreground">Measured from our own data (Jun–Jul 2026), refreshed monthly — not guesses. google.com sits at baseline, so it adds ~nothing; investing.com&apos;s visitors are 73% crypto people.</div>
+        </Card>
+      </div>
+      <Note>
+        This section exists so the North Star can be challenged: the whole number rests on &quot;which sites
+        count as web3&quot;. Tier-1 is deterministic and auditable; tier-2 shares are measured, not assumed;
+        and anything not proven stays out of Confirmed. If you disagree with a site&apos;s tier, the list is
+        one CSV edit away.
+      </Note>
     </Section>
   );
 }
 
 const CONDITIONS = [
-  { name: "Client-side allowlist + tier param on domain_view", status: "ticketed", unlocks: "Data quality + privacy (P1)", ref: "tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md §1" },
-  { name: "anon_token on quest/wallet/banner events", status: "pending", unlocks: "L6 Retained QWA · true deduped wallet arm · L2 Exposed", ref: "tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md §3" },
-  { name: "Extension-wallet detection event", status: "pending", unlocks: "Wallet arm covers MetaMask/Phantom etc. (definition part b2)", ref: "new browser event — match installed extension IDs" },
-  { name: "subdomain param for own properties", status: "pending", unlocks: "L2 Exposed via points.herond.org", ref: "tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md §2" },
-  { name: "web3_rpc_detected revival or deprecation", status: "broken", unlocks: "Allowlist-independent web3 signal", ref: "dead since 2026-06-11 · tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md" },
-  { name: "Fix auto-firing deposit event", status: "broken", unlocks: "Trustworthy L4→L5 edge", ref: "click_portfolio_deposit_modal_receive_button · tickets §5" },
+  { name: "Only send tracking for allowlisted sites (+ tier tag)", status: "ticketed", unlocks: "Data quality + user privacy (P1)", ref: "tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md §1" },
+  { name: "One ID across browsing, quests and wallet events", status: "pending", unlocks: "'Came back and acted again' · exact wallet counting · step L2", ref: "tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md §3" },
+  { name: "Detect extension wallets (MetaMask, Phantom…)", status: "pending", unlocks: "Wallet side of the definition becomes complete (part b2)", ref: "new browser event — match installed extension IDs" },
+  { name: "Report subdomains for our own sites", status: "pending", unlocks: "Measure points.herond.org as its own web3 doorway (step L2)", ref: "tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md §2" },
+  { name: "Revive or retire the web3_rpc_detected signal", status: "broken", unlocks: "A web3 signal that doesn't depend on the site list", ref: "dead since 2026-06-11 · tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md" },
+  { name: "Fix the self-firing deposit event", status: "broken", unlocks: "Trustworthy wallet→action step", ref: "click_portfolio_deposit_modal_receive_button · tickets §5" },
 ] as const;
 
 const COND_STYLE: Record<string, string> = {
@@ -295,14 +459,14 @@ const COND_STYLE: Record<string, string> = {
 
 function ConditionsPanel() {
   return (
-    <Section title="Necessary & sufficient" aside={<span className="text-sm text-muted-foreground">what product + instrumentation must ship for the NSM to be fully measurable and growable</span>}>
+    <Section title="What must ship next" aside={<span className="text-sm text-muted-foreground">the checklist that makes the North Star fully measurable</span>}>
       <Card className="gap-0 overflow-hidden p-0">
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b text-[10.5px] uppercase tracking-wide text-muted-foreground">
               <th className="px-4 py-2.5 text-left font-semibold">Condition</th>
               <th className="px-4 py-2.5 text-left font-semibold">Status</th>
-              <th className="px-4 py-2.5 text-left font-semibold">Unlocks</th>
+              <th className="px-4 py-2.5 text-left font-semibold">What it unlocks</th>
             </tr>
           </thead>
           <tbody>
@@ -320,6 +484,41 @@ function ConditionsPanel() {
             ))}
           </tbody>
         </table>
+      </Card>
+      <Note>
+        Grey parts of this page (&quot;not measurable yet&quot;) all trace back to a row in this table. It&apos;s the
+        contract between this dashboard and the browser team: ship the row, and the metric lights up.
+      </Note>
+    </Section>
+  );
+}
+
+const GLOSSARY: { term: string; plain: string }[] = [
+  { term: "User", plain: "One browser profile, tracked as an anonymous token (anon_token). One person using two devices counts as two — we accept that for simplicity and say 'user' throughout." },
+  { term: "Confirmed", plain: "Users we can individually prove touched web3 in the last 30 days: visited a tier-1 crypto site or used the built-in wallet. The North Star." },
+  { term: "Potential", plain: "The realistic ceiling: Confirmed + everyone on herond.org (counted 100% — it's our web3 product) + a statistical estimate from mixed sites. Sizes the opportunity; not a KPI." },
+  { term: "MAU / WAU", plain: "Monthly / Weekly Active Users — how many users were active in a month / an ISO week (Mon–Sun)." },
+  { term: "QWA", plain: "Qualified Web3 Action — created a wallet, made a first deposit, or swapped; verified by the quest system. Leadership formula: QWA = Retained × Web3 Conversion." },
+  { term: "Funded", plain: "The subset of QWA that put actual money in: deposit or swap." },
+  { term: "Tier-1 / Tier-2", plain: "Tier-1 = sites that are clearly crypto (visiting one = proof). Tier-2 = mixed sites (X, Discord…) that only contribute statistically to Potential." },
+  { term: "Co-visitation", plain: "How we measure a mixed site's crypto share: of its visitors, the % who also visit a real crypto site. Baseline across everyone is 2.1%." },
+  { term: "anon_token / user_id", plain: "Our two ID systems: anon_token identifies a browser (used for browsing + North Star), user_id identifies a logged-in account (used for wallet actions). They can't be joined yet — every card shows which one it uses." },
+  { term: "D7 / D30", plain: "Did the user come back 7 / 30 days later? Standard retention checkpoints." },
+  { term: "Floor / ceiling", plain: "A floor is a number we know undercounts (tracking gaps); a ceiling overcounts by design (estimates included). We label both instead of pretending they're exact." },
+];
+
+function Glossary() {
+  return (
+    <Section title="Glossary" aside={<span className="text-sm text-muted-foreground">every abbreviation on this page, in plain words</span>}>
+      <Card className="gap-0 p-5">
+        <dl className="grid gap-x-8 gap-y-3 md:grid-cols-2">
+          {GLOSSARY.map((g) => (
+            <div key={g.term} className="text-sm leading-relaxed">
+              <dt className="font-semibold">{g.term}</dt>
+              <dd className="text-muted-foreground">{g.plain}</dd>
+            </div>
+          ))}
+        </dl>
       </Card>
     </Section>
   );

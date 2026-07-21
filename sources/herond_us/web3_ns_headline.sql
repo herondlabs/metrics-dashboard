@@ -143,6 +143,43 @@ mau AS (
     COUNT(DISTINCT IF(d >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY), anon, NULL)) AS mau_30d,
     COUNT(DISTINCT anon) AS mau_total
   FROM dv WHERE anon IS NOT NULL AND anon != '' AND domain IS NOT NULL AND domain != ''
+),
+-- Potential = users that touch web3, upper layer of the North Star:
+--   confirmed (tier-1 ∪ wallet)  ∪  herond.org visitors (our own web3 surface, counted 100%)
+--   +  a statistical estimate for people only seen on mixed tier-2 sites (co-visitation %).
+-- Tier-2 % are measured co-visitation rates from WEB3_AUDIENCE_ANALYSIS.md /
+-- reports/web3-audience/tier2_covisit.csv (herond.org removed — it is deterministic here).
+-- Refresh the list monthly together with that CSV.
+measured30 AS (SELECT anon FROM per_anon WHERE b30 OR w30),
+her30 AS (
+  SELECT DISTINCT anon FROM dv
+  WHERE REGEXP_CONTAINS(domain, r'herond') AND anon IS NOT NULL AND anon != ''
+    AND d >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)
+),
+det30 AS (SELECT DISTINCT anon FROM (SELECT anon FROM measured30 UNION ALL SELECT anon FROM her30)),
+t2pct AS (SELECT * FROM UNNEST([STRUCT<domain STRING, pct FLOAT64>
+  ('google.com',2.5),('youtube.com',7.6),('t.co',6.4),('x.com',12.9),('t.me',10.8),
+  ('facebook.com',9.6),('tiktok.com',9.5),('instagram.com',11.7),('twitter.com',4.9),
+  ('reddit.com',10.2),('duckduckgo.com',3.4),('discord.com',34.1),('chatgpt.com',23.0),
+  ('wikipedia.org',7.9),('github.com',21.6),('telegram.org',25.1),('bing.com',5.4),
+  ('yahoo.com',7.8),('claude.ai',29.3),('quora.com',9.8),('vnexpress.net',19.7),
+  ('medium.com',37.2),('substack.com',37.8),('cafef.vn',25.0),('investing.com',73.1),
+  ('stackoverflow.com',45.0),('reuters.com',7.1),('forbes.com',42.9),('bloomberg.com',33.3),
+  ('cnbc.com',50.0),('vietstock.vn',28.6),('stackexchange.com',28.6),('tradingeconomics.com',50.0)])),
+t2only AS (
+  SELECT v.anon, MAX(p.pct)/100 AS mp
+  FROM dv v JOIN t2pct p ON v.domain = p.domain
+  WHERE v.d >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)
+    AND v.anon IS NOT NULL AND v.anon != ''
+    AND v.anon NOT IN (SELECT anon FROM det30)
+  GROUP BY v.anon
+),
+pot AS (
+  SELECT
+    (SELECT COUNT(*) FROM det30) - (SELECT COUNT(*) FROM measured30) AS herond_only_30d,
+    IFNULL((SELECT CAST(ROUND(SUM(mp)) AS INT64) FROM t2only), 0)    AS tier2_weighted_30d,
+    (SELECT COUNT(*) FROM det30)
+      + IFNULL((SELECT CAST(ROUND(SUM(mp)) AS INT64) FROM t2only), 0) AS potential_30d
 )
 SELECT
   COUNTIF(b30 OR w30)            AS nsm_30d,
@@ -154,5 +191,8 @@ SELECT
   (SELECT mau_30d FROM mau)      AS mau_30d,
   ROUND(COUNTIF(b30 OR w30) * 100.0 / NULLIF((SELECT mau_30d FROM mau), 0), 1) AS nsm_pct,
   COUNTIF(ever)                  AS nsm_total,
-  (SELECT mau_total FROM mau)    AS mau_total
+  (SELECT mau_total FROM mau)    AS mau_total,
+  (SELECT herond_only_30d FROM pot)   AS herond_only_30d,
+  (SELECT tier2_weighted_30d FROM pot) AS tier2_weighted_30d,
+  (SELECT potential_30d FROM pot)      AS potential_30d
 FROM per_anon
