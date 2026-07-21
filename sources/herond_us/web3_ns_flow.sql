@@ -135,17 +135,23 @@ m AS (
 labeled AS (
   SELECT month, anon,
     MIN(month) OVER (PARTITION BY anon) AS first_month,
-    LAG(month) OVER (PARTITION BY anon ORDER BY month) AS prev_month
+    LAG(month) OVER (PARTITION BY anon ORDER BY month) AS prev_month,
+    LEAD(month) OVER (PARTITION BY anon ORDER BY month) AS next_month
   FROM m
+),
+agg AS (
+  SELECT month,
+    COUNT(DISTINCT anon) AS nsm,
+    COUNT(DISTINCT IF(month = first_month, anon, NULL)) AS new_users,
+    COUNT(DISTINCT IF(prev_month = DATE_SUB(month, INTERVAL 1 MONTH), anon, NULL)) AS retained,
+    COUNT(DISTINCT IF(month != first_month AND (prev_month IS NULL OR prev_month != DATE_SUB(month, INTERVAL 1 MONTH)), anon, NULL)) AS resurrected,
+    -- churned AFTER this month = members with no row in month+1 (window fn — BigQuery
+    -- rejects the correlated-subquery formulation of "prev-month members missing now").
+    COUNT(DISTINCT IF(next_month IS NULL OR next_month != DATE_ADD(month, INTERVAL 1 MONTH), anon, NULL)) AS churned_after
+  FROM labeled
+  GROUP BY month
 )
-SELECT month,
-  COUNT(DISTINCT anon) AS nsm,
-  COUNT(DISTINCT IF(month = first_month, anon, NULL)) AS new_users,
-  COUNT(DISTINCT IF(prev_month = DATE_SUB(month, INTERVAL 1 MONTH), anon, NULL)) AS retained,
-  COUNT(DISTINCT IF(month != first_month AND (prev_month IS NULL OR prev_month != DATE_SUB(month, INTERVAL 1 MONTH)), anon, NULL)) AS resurrected,
-  (SELECT COUNT(DISTINCT p.anon) FROM m p
-   WHERE p.month = DATE_SUB(l.month, INTERVAL 1 MONTH)
-     AND p.anon NOT IN (SELECT anon FROM m c WHERE c.month = l.month)) AS churned_prev
-FROM labeled l
-GROUP BY month
+SELECT month, nsm, new_users, retained, resurrected,
+  IFNULL(LAG(churned_after) OVER (ORDER BY month), 0) AS churned_prev
+FROM agg
 ORDER BY month
