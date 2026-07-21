@@ -232,5 +232,89 @@ function NsmZoom({ d }: { d: NorthStar }) {
   );
 }
 
-function QwaSection({ d }: { d: NorthStar }) { void d; return null; }
-function ConditionsPanel() { return null; }
+const QWA_SPEC = {
+  answers: "How many users completed a REAL web3 action (create wallet, deposit, swap), quest-verified, per week.",
+  notThis: "Not browsing intent. Not raw wallet UI clicks — only quest completions with status=success. Deduped by user_id.",
+  formula: "COUNT(DISTINCT user_id): complete_quest/claim_quest · status=success · task ∈ {create_keyless_wallet, first_deposit, first_swap, daily_send_swap, onboarding_swap}",
+  source: "quest events · sources/herond_us/web3_ns_qwa.sql",
+  caveats: "user_id ≠ anon_token: cannot cross with browsing/retention until ID unification lands (conditions #2).",
+};
+
+function QwaSection({ d }: { d: NorthStar }) {
+  const trend = d.qwa.map((w) => ({ ...w, label: w.week.slice(5) }));
+  return (
+    <Section title="Quality core — QWA" aside={<span className="text-sm text-muted-foreground">QWA = Retained × Web3 Conversion (Leadership Decision #1)</span>}>
+      <div className="grid gap-4 md:grid-cols-[1fr_1.4fr]">
+        <div className="flex flex-col gap-4">
+          <SpecCard label="QWA verified · weekly" id="user_id" spec={QWA_SPEC}
+            value={fmtNum(trend[trend.length - 1]?.verified ?? 0)}
+            sub={`funded ${fmtNum(trend[trend.length - 1]?.funded ?? 0)} (deposit ∪ swap) · latest complete week`} />
+          <SpecCard label="Retained QWA · D7/D30" id="user_id" status="pending"
+            value="—" sub="Blocked: quest events have no anon_token, browsing has no user_id — see conditions #2."
+            spec={{ answers: "Of QWA users, how many come back and act again — the Retained arm of the leadership formula.",
+              notThis: "Not browser retention — retention of verified web3 actors specifically.",
+              formula: "QWA users in week W with a success action in W+1 (D7) / W+4 (D30)",
+              source: "PENDING · needs anon_token↔user_id unification (tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md §3)" }} />
+        </div>
+        <Card className="gap-0 p-5">
+          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Verified vs funded · weekly · user_id</div>
+          <ChartContainer config={{ verified: { label: "Verified", color: "#3373f6" }, funded: { label: "Funded", color: "#16c784" } }} className="mt-3 h-48 w-full">
+            <LineChart data={trend} margin={{ left: 0, right: 8, top: 4 }}>
+              <CartesianGrid vertical={false} strokeDasharray="3 3" />
+              <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} />
+              <YAxis width={36} tickLine={false} axisLine={false} fontSize={11} />
+              <ChartTooltip content={<ChartTooltipContent />} />
+              <Line dataKey="verified" stroke="var(--color-verified)" strokeWidth={2} dot={false} />
+              <Line dataKey="funded" stroke="var(--color-funded)" strokeWidth={2} dot={false} />
+            </LineChart>
+          </ChartContainer>
+        </Card>
+      </div>
+    </Section>
+  );
+}
+
+const CONDITIONS = [
+  { name: "Client-side allowlist + tier param on domain_view", status: "ticketed", unlocks: "Data quality + privacy (P1)", ref: "tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md §1" },
+  { name: "anon_token on quest/wallet/banner events", status: "pending", unlocks: "L6 Retained QWA · true deduped wallet arm · L2 Exposed", ref: "tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md §3" },
+  { name: "Extension-wallet detection event", status: "pending", unlocks: "Wallet arm covers MetaMask/Phantom etc. (definition part b2)", ref: "new browser event — match installed extension IDs" },
+  { name: "subdomain param for own properties", status: "pending", unlocks: "L2 Exposed via points.herond.org", ref: "tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md §2" },
+  { name: "web3_rpc_detected revival or deprecation", status: "broken", unlocks: "Allowlist-independent web3 signal", ref: "dead since 2026-06-11 · tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md" },
+  { name: "Fix auto-firing deposit event", status: "broken", unlocks: "Trustworthy L4→L5 edge", ref: "click_portfolio_deposit_modal_receive_button · tickets §5" },
+] as const;
+
+const COND_STYLE: Record<string, string> = {
+  ticketed: "bg-primary/10 text-primary", pending: "bg-amber-500/12 text-amber-600", broken: "bg-red-500/10 text-red-600",
+};
+
+function ConditionsPanel() {
+  return (
+    <Section title="Necessary & sufficient" aside={<span className="text-sm text-muted-foreground">what product + instrumentation must ship for the NSM to be fully measurable and growable</span>}>
+      <Card className="gap-0 overflow-hidden p-0">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="border-b text-[10.5px] uppercase tracking-wide text-muted-foreground">
+              <th className="px-4 py-2.5 text-left font-semibold">Condition</th>
+              <th className="px-4 py-2.5 text-left font-semibold">Status</th>
+              <th className="px-4 py-2.5 text-left font-semibold">Unlocks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {CONDITIONS.map((c) => (
+              <tr key={c.name} className="border-b align-top last:border-0">
+                <td className="px-4 py-2.5">
+                  <div className="font-medium">{c.name}</div>
+                  <div className="mt-0.5 font-mono text-[10px] text-muted-foreground">{c.ref}</div>
+                </td>
+                <td className="px-4 py-2.5">
+                  <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${COND_STYLE[c.status]}`}>{c.status}</span>
+                </td>
+                <td className="px-4 py-2.5 text-muted-foreground">{c.unlocks}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+    </Section>
+  );
+}
