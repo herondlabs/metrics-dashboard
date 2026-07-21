@@ -1,33 +1,75 @@
 name: Daily Data Refresh
 
-# Trigger Vercel rebuild every morning to pull fresh data from BigQuery
-# Setup:
-#   1. Create a Vercel deploy hook: Vercel project → Settings → Git → Deploy Hooks
-#   2. Add the hook URL to GitHub secrets with the name VERCEL_DEPLOY_HOOK_URL
-#   3. Commit + push this file → the workflow enables itself
+# Query BigQuery via Evidence, sync the materialized parquet into the React app,
+# and commit it. The commit is what triggers a Vercel deploy with fresh numbers.
+#
+# NOTE: the React build on Vercel only COPIES committed parquet (it does not query
+# BigQuery), so refreshing the dashboard means re-materializing here and pushing.
+#
+# Setup (one-time): add these repo secrets (Settings → Secrets and variables →
+# Actions), copying each value from the local `.env`:
+#   EVIDENCE_SOURCE__herond_us__project_id
+#   EVIDENCE_SOURCE__herond_us__client_email
+#   EVIDENCE_SOURCE__herond_us__private_key      (multi-line PEM — paste as-is)
+#   EVIDENCE_SOURCE__herond_us__location
+#   EVIDENCE_SOURCE__herond_apac__project_id
+#   EVIDENCE_SOURCE__herond_apac__client_email
+#   EVIDENCE_SOURCE__herond_apac__private_key    (multi-line PEM — paste as-is)
+#   EVIDENCE_SOURCE__herond_apac__location
 
 on:
   schedule:
-    # 6:00 AM UTC+7 = 23:00 UTC previous day
+    # 06:00 Asia/Bangkok (UTC+7) = 23:00 UTC the previous day
     - cron: '0 23 * * *'
+  workflow_dispatch: {}   # manual "Run workflow" button
 
-  # Manual trigger button in the GitHub Actions UI
-  workflow_dispatch:
+permissions:
+  contents: write         # allow the job to push the refreshed parquet
+
+concurrency:
+  group: daily-data-refresh
+  cancel-in-progress: false
 
 jobs:
   refresh:
-    name: Trigger Vercel rebuild
+    name: Materialize from BigQuery and commit
     runs-on: ubuntu-latest
     steps:
-      - name: Curl Vercel deploy hook
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Evidence (root deps)
+        run: npm ci
+
+      - name: Materialize sources from BigQuery
+        env:
+          EVIDENCE_SOURCE__herond_us__project_id: ${{ secrets.EVIDENCE_SOURCE__herond_us__project_id }}
+          EVIDENCE_SOURCE__herond_us__client_email: ${{ secrets.EVIDENCE_SOURCE__herond_us__client_email }}
+          EVIDENCE_SOURCE__herond_us__private_key: ${{ secrets.EVIDENCE_SOURCE__herond_us__private_key }}
+          EVIDENCE_SOURCE__herond_us__location: ${{ secrets.EVIDENCE_SOURCE__herond_us__location }}
+          EVIDENCE_SOURCE__herond_apac__project_id: ${{ secrets.EVIDENCE_SOURCE__herond_apac__project_id }}
+          EVIDENCE_SOURCE__herond_apac__client_email: ${{ secrets.EVIDENCE_SOURCE__herond_apac__client_email }}
+          EVIDENCE_SOURCE__herond_apac__private_key: ${{ secrets.EVIDENCE_SOURCE__herond_apac__private_key }}
+          EVIDENCE_SOURCE__herond_apac__location: ${{ secrets.EVIDENCE_SOURCE__herond_apac__location }}
+        run: npm run sources
+
+      - name: Sync parquet into React app
+        run: node overview-react/scripts/sync-data.mjs
+
+      - name: Commit & push if data changed
         run: |
-          if [ -z "${{ secrets.VERCEL_DEPLOY_HOOK_URL }}" ]; then
-            echo "::error::VERCEL_DEPLOY_HOOK_URL secret chưa được set"
-            exit 1
+          if [ -z "$(git status --porcelain overview-react/public/data)" ]; then
+            echo "No data changes — nothing to commit."
+            exit 0
           fi
-          response=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${{ secrets.VERCEL_DEPLOY_HOOK_URL }}")
-          if [ "$response" -ne 200 ] && [ "$response" -ne 201 ]; then
-            echo "::error::Deploy hook trả về HTTP $response"
-            exit 1
-          fi
-          echo "✓ Vercel rebuild triggered (HTTP $response)"
+          git config user.name "herond-data-bot"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add overview-react/public/data
+          git commit -m "chore(data): daily refresh $(date -u +%Y-%m-%d)"
+          git push origin HEAD:main
