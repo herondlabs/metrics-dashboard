@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 // Internal, auth-gated tabs. Snapshot is intentionally excluded: it's the public,
 // no-login investor view and must not link back into the gated pages.
 const TABS = [
+  { href: "/north-star", label: "North Star" },
   { href: "/", label: "Browser Pulse" },
   { href: "/wallet", label: "Wallet" },
   { href: "/herond-point", label: "Herond Point" },
