@@ -289,7 +289,7 @@ export default function Page() {
                 />
                 <MetricCard
                   title="Web3 audience" grain={grain} accent="#6633ff"
-                  info={<><p><strong>What.</strong> Share of active browsers that visit web3 domains (DePIN, exchanges, DeFi).</p><p><strong>How.</strong> Distinct browsers hitting ≥1 web3 domain ÷ distinct browsers hitting ≥1 external domain, from <code>domain_view</code> (live since ~2026-06-30, an early signal, not grain-scoped).</p></>}
+                  info={<><p><strong>What.</strong> Share of active browsers that visit web3 domains (DePIN, exchanges, DeFi).</p><p><strong>How.</strong> Distinct browsers hitting ≥1 web3 domain ÷ distinct browsers hitting ≥1 external domain, from <code>domain_view</code> (live since ~2026-06-30, an early signal, not grain-scoped).</p><p>The company North Star uses a stricter curated tier-1 definition — see the North Star tab.</p></>}
                   value={web3 ? `${web3.metrics.web3_pct}%` : "…"}
                   sub="of active browsers"
                   hint={web3 ? `${fmtNum(web3.metrics.web3_total)} web3 browsers` : undefined}

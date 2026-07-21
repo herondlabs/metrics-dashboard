@@ -75,6 +75,7 @@ function Hero({ d }: { d: NorthStar }) {
 function ContextRings({ d }: { d: NorthStar }) {
   const nsm = d.headline.nsm_30d;
   const qwaLatest = d.qwa.reduce((s, w) => Math.max(s, w.verified), 0);
+  const browsingPct = ((d.headline.browsing_30d / Math.max(1, d.headline.mau_30d)) * 100).toFixed(1);
   const rings = [
     { key: "modeled", label: `Modeled potential ~${fmtCompact(MODELED.total)}`, cls: "border-dashed border-muted-foreground/40 bg-muted/20", note: `tier-2 co-visitation estimate · as of ${MODELED.asOf} · NOT a KPI` },
     { key: "nsm", label: `★ Web3 Audience ${fmtNum(nsm)}`, cls: "border-primary/50 bg-primary/5", note: "deterministic · tier-1 ∪ wallet · anon" },
@@ -93,8 +94,8 @@ function ContextRings({ d }: { d: NorthStar }) {
         </Card>
         <Card className="gap-0 p-5 text-sm leading-relaxed text-muted-foreground">
           <div className="text-xs font-medium uppercase tracking-wider">Benchmark</div>
-          <p className="mt-2">Wallet-in-browser industry norm: <b className="text-foreground">1–3% of MAU</b> (Brave ≈1%). Herond verified ≈1.3% — on par.</p>
-          <p className="mt-2">Vietnam crypto ownership: <b className="text-foreground">17–21%</b> of population. The gap vs our 2.1% browsing baseline is the web2→web3 conversion headroom (H2 strategy).</p>
+          <p className="mt-2">Wallet-in-browser industry norm: <b className="text-foreground">1–3% of MAU</b> (Brave ≈1%). Herond verified ≈1.3% (Jul 2026 analysis) — on par.</p>
+          <p className="mt-2">Vietnam crypto ownership: <b className="text-foreground">17–21%</b> of population. The gap vs our {browsingPct}% browsing baseline is the web2→web3 conversion headroom (H2 strategy).</p>
         </Card>
       </div>
     </Section>
@@ -143,12 +144,17 @@ function FunnelSection({ d }: { d: NorthStar }) {
               </div>
               <div className="w-24 flex-none text-right">
                 <div className="text-lg font-bold tabular-nums">{r.users != null ? fmtCompact(r.users) : "—"}</div>
-                {conv != null && <div className="text-[11px] tabular-nums text-muted-foreground">{conv}% of L{prevLive!.layer_order}</div>}
+                {conv != null && (
+                  conv > 100
+                    ? <div className="text-[11px] tabular-nums text-muted-foreground">⊇ L{prevLive!.layer_order} · superset</div>
+                    : <div className="text-[11px] tabular-nums text-muted-foreground">{conv}% of L{prevLive!.layer_order}</div>
+                )}
               </div>
             </div>
           );
         })}
       </Card>
+      <p className="mt-2 text-[11px] text-muted-foreground">L5 QWA counts wallet ∪ deposit ∪ swap — wallet-creation is one of its own conditions, so L5 can exceed L4 by construction.</p>
     </Section>
   );
 }
