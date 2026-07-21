@@ -373,19 +373,25 @@ m AS (
 labeled AS (
   SELECT month, anon,
     MIN(month) OVER (PARTITION BY anon) AS first_month,
-    LAG(month) OVER (PARTITION BY anon ORDER BY month) AS prev_month
+    LAG(month) OVER (PARTITION BY anon ORDER BY month) AS prev_month,
+    LEAD(month) OVER (PARTITION BY anon ORDER BY month) AS next_month
   FROM m
+),
+agg AS (
+  SELECT month,
+    COUNT(DISTINCT anon) AS nsm,
+    COUNT(DISTINCT IF(month = first_month, anon, NULL)) AS new_users,
+    COUNT(DISTINCT IF(prev_month = DATE_SUB(month, INTERVAL 1 MONTH), anon, NULL)) AS retained,
+    COUNT(DISTINCT IF(month != first_month AND (prev_month IS NULL OR prev_month != DATE_SUB(month, INTERVAL 1 MONTH)), anon, NULL)) AS resurrected,
+    -- churned AFTER this month = members with no row in month+1 (window fn — BigQuery
+    -- rejects the correlated-subquery formulation of "prev-month members missing now").
+    COUNT(DISTINCT IF(next_month IS NULL OR next_month != DATE_ADD(month, INTERVAL 1 MONTH), anon, NULL)) AS churned_after
+  FROM labeled
+  GROUP BY month
 )
-SELECT month,
-  COUNT(DISTINCT anon) AS nsm,
-  COUNT(DISTINCT IF(month = first_month, anon, NULL)) AS new_users,
-  COUNT(DISTINCT IF(prev_month = DATE_SUB(month, INTERVAL 1 MONTH), anon, NULL)) AS retained,
-  COUNT(DISTINCT IF(month != first_month AND (prev_month IS NULL OR prev_month != DATE_SUB(month, INTERVAL 1 MONTH)), anon, NULL)) AS resurrected,
-  (SELECT COUNT(DISTINCT p.anon) FROM m p
-   WHERE p.month = DATE_SUB(l.month, INTERVAL 1 MONTH)
-     AND p.anon NOT IN (SELECT anon FROM m c WHERE c.month = l.month)) AS churned_prev
-FROM labeled l
-GROUP BY month
+SELECT month, nsm, new_users, retained, resurrected,
+  IFNULL(LAG(churned_after) OVER (ORDER BY month), 0) AS churned_prev
+FROM agg
 ORDER BY month
 ```
 
@@ -810,7 +816,11 @@ function NsmZoom({ d }: { d: NorthStar }) {
   ];
   const total = Math.max(1, h.nsm_30d);
   const catTotal = Math.max(1, d.category.reduce((s, c) => s + c.anons, 0));
-  const flowReady = d.flow.length >= 2;
+  // Growth accounting needs >=2 COMPLETE calendar months (in-progress month excluded —
+  // matches the contract in web3_ns_flow.sql). Gate on completed months, not row count.
+  const currentMonth = new Date().toISOString().slice(0, 7);
+  const completeFlow = d.flow.filter((m) => m.month.slice(0, 7) < currentMonth);
+  const flowReady = completeFlow.length >= 2;
   return (
     <Section title="Inside the NSM" hint="what kind of web3 users we have, and what they browse">
       <div className="grid gap-4 md:grid-cols-2">
@@ -858,7 +868,7 @@ function NsmZoom({ d }: { d: NorthStar }) {
         </div>
         {flowReady ? (
           <div className="mt-3 grid grid-cols-2 gap-3 md:grid-cols-5">
-            {(() => { const m = d.flow[d.flow.length - 1]; return [
+            {(() => { const m = completeFlow[completeFlow.length - 1]; return [
               { l: "NSM", v: m.nsm }, { l: "New", v: m.new_users }, { l: "Retained", v: m.retained },
               { l: "Resurrected", v: m.resurrected }, { l: "Churned (prev)", v: -m.churned_prev },
             ].map((x) => (
