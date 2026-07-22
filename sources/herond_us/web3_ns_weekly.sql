@@ -1,17 +1,25 @@
--- Source: Web3 North Star weekly trend — NSM union per ISO week (Mon–Sun), same
--- definition as web3_ns_headline. Excludes the in-progress week. Page: /north-star.
--- Tier-1 allowlist GENERATED — edit CSV + run `node scripts/gen-web3-allowlist.mjs`.
+-- Source: Web3 North Star weekly trend — per ISO week (Mon–Sun), same definitions as
+-- web3_ns_headline but at week grain:
+--   nsm            = CONFIRMED (tier-1 browsing ∪ wallet, deduped on anon_token)
+--   herond_only    = visitors of Herond-owned sites that week, not already confirmed
+--   tier2_weighted = co-visitation estimate for users only seen on tier-2 sites that week
+--   audience       = WEB3 AUDIENCE total = nsm + herond_only + tier2_weighted
+-- Excludes the in-progress week. Page: /north-star.
+-- Tier-1 allowlist is GENERATED from reports/web3-audience/web3_domain_whitelist.csv —
+-- edit the CSV then run `node scripts/gen-web3-allowlist.mjs`; never hand-edit the list.
 WITH dv AS (
   SELECT (SELECT value FROM UNNEST(parameters) WHERE key='anon_token') AS anon,
          LOWER((SELECT value FROM UNNEST(parameters) WHERE key='domain')) AS domain,
-         DATE(event_timestamp) AS d
+         DATE_TRUNC(DATE(event_timestamp), ISOWEEK) AS week
   FROM `herond-browser-prod.analytics.events`
   WHERE event_name='domain_view'
     AND DATE(event_timestamp) >= DATE_SUB(CURRENT_DATE(), INTERVAL 180 DAY)
+    AND (SELECT value FROM UNNEST(parameters) WHERE key='anon_token') IS NOT NULL
+    AND (SELECT value FROM UNNEST(parameters) WHERE key='anon_token') != ''
 ),
 we AS (
   SELECT (SELECT value FROM UNNEST(parameters) WHERE key='anon_token') AS anon,
-         DATE(event_timestamp) AS d
+         DATE_TRUNC(DATE(event_timestamp), ISOWEEK) AS week
   FROM `herond-browser-prod.analytics.events`
   WHERE DATE(event_timestamp) >= DATE_SUB(CURRENT_DATE(), INTERVAL 180 DAY)
     AND ((event_name='wallet_status'
@@ -19,9 +27,11 @@ we AS (
          OR event_name='wallet_connect')
     AND (SELECT value FROM UNNEST(parameters) WHERE key='anon_token') IS NOT NULL
 ),
-u AS (
-  SELECT anon, d, 'b' AS src FROM dv
-  WHERE domain IN (
+conf AS (
+  SELECT week, anon, LOGICAL_OR(src='b') AS browsing, LOGICAL_OR(src='w') AS wallet
+  FROM (
+    SELECT week, anon, 'b' AS src FROM dv
+    WHERE domain IN (
 -- WEB3_TIER1_START
 '36crypto.com','5phutcrypto.io','99faucet.com','a16zcrypto.com','aave.com','acb-crypto.com','aci-token.net','acornbtc.com',
 'across.to','acryptominer.io','adac-wallet.de','adbtc.top','adusdc.top','aerodrome.finance','affilionweb3.com','agisolana.com',
@@ -121,17 +131,55 @@ u AS (
 'xt.com','xyzcrypto.io','yieldsolana.com','yoroiwallet.com','zealy.io','zenotoken.com','zercoin.click','zerocoin.online',
 'zevbtc.cn','zksync.io','zoomfaucet.com','zora.co','zygoswap.io'
 -- WEB3_TIER1_END
+    )
+    UNION ALL
+    SELECT week, anon, 'w' AS src FROM we
   )
-  UNION ALL
-  SELECT anon, d, 'w' AS src FROM we
-)
-SELECT
-  DATE_TRUNC(d, ISOWEEK)                                   AS week,
-  COUNT(DISTINCT anon)                                     AS nsm,
-  COUNT(DISTINCT IF(src='b', anon, NULL))                  AS browsing,
-  COUNT(DISTINCT IF(src='w', anon, NULL))                  AS wallet
-FROM u
-WHERE anon IS NOT NULL AND anon != ''
-  AND DATE_TRUNC(d, ISOWEEK) < DATE_TRUNC(CURRENT_DATE(), ISOWEEK)
-GROUP BY week
+  GROUP BY week, anon
+),
+-- Herond-owned properties, EXPLICIT list (see web3_ns_headline.sql for rationale).
+her AS (
+  SELECT DISTINCT week, anon FROM dv
+  WHERE domain IN ('herond.org','herondlabs.com','herond-luckydraw.vercel.app')
+),
+det AS (
+  SELECT DISTINCT week, anon FROM (
+    SELECT week, anon FROM conf
+    UNION ALL
+    SELECT week, anon FROM her
+  )
+),
+t2pct AS (SELECT * FROM UNNEST([STRUCT<domain STRING, pct FLOAT64>
+  ('google.com',2.5),('youtube.com',7.6),('t.co',6.4),('x.com',12.9),('t.me',10.8),
+  ('facebook.com',9.6),('tiktok.com',9.5),('instagram.com',11.7),('twitter.com',4.9),
+  ('reddit.com',10.2),('duckduckgo.com',3.4),('discord.com',34.1),('chatgpt.com',23.0),
+  ('wikipedia.org',7.9),('github.com',21.6),('telegram.org',25.1),('bing.com',5.4),
+  ('yahoo.com',7.8),('claude.ai',29.3),('quora.com',9.8),('vnexpress.net',19.7),
+  ('medium.com',37.2),('substack.com',37.8),('cafef.vn',25.0),('investing.com',73.1),
+  ('stackoverflow.com',45.0),('reuters.com',7.1),('forbes.com',42.9),('bloomberg.com',33.3),
+  ('cnbc.com',50.0),('vietstock.vn',28.6),('stackexchange.com',28.6),('tradingeconomics.com',50.0)])),
+t2w AS (
+  -- NOT EXISTS (not NOT IN): a single NULL would silently zero out NOT IN.
+  SELECT v.week, v.anon, MAX(p.pct)/100 AS mp
+  FROM dv v JOIN t2pct p ON v.domain = p.domain
+  WHERE NOT EXISTS (SELECT 1 FROM det d3 WHERE d3.week = v.week AND d3.anon = v.anon)
+  GROUP BY v.week, v.anon
+),
+confagg AS (
+  SELECT week, COUNT(*) AS nsm, COUNTIF(browsing) AS browsing, COUNTIF(wallet) AS wallet
+  FROM conf GROUP BY week
+),
+detagg AS (SELECT week, COUNT(*) AS det_n FROM det GROUP BY week),
+t2agg AS (SELECT week, CAST(ROUND(SUM(mp)) AS INT64) AS t2 FROM t2w GROUP BY week)
+SELECT d.week,
+  IFNULL(c.nsm, 0) AS nsm,
+  IFNULL(c.browsing, 0) AS browsing,
+  IFNULL(c.wallet, 0) AS wallet,
+  d.det_n - IFNULL(c.nsm, 0) AS herond_only,
+  IFNULL(t.t2, 0) AS tier2_weighted,
+  d.det_n + IFNULL(t.t2, 0) AS audience
+FROM detagg d
+LEFT JOIN confagg c USING (week)
+LEFT JOIN t2agg t USING (week)
+WHERE d.week < DATE_TRUNC(CURRENT_DATE(), ISOWEEK)
 ORDER BY week

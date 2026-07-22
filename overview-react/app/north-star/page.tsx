@@ -3,7 +3,7 @@
 import { Line, LineChart, XAxis, YAxis, CartesianGrid } from "recharts";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
+import { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent } from "@/components/ui/chart";
 import { Section, ErrorCard, fmtNum, fmtCompact } from "@/components/dash";
 import { SpecCard } from "@/components/spec-card";
 import { WorldMap } from "@/components/world-map";
@@ -200,7 +200,9 @@ function Note({ children }: { children: React.ReactNode }) {
 
 function Hero({ d }: { d: NorthStar }) {
   const h = d.headline;
-  const trend = d.weekly.map((w) => ({ ...w, label: w.week.slice(5) }));
+  const trend = d.weekly.map((w) => ({
+    ...w, label: w.week.slice(5), potential: w.herond_only + w.tier2_weighted,
+  }));
   const potParts = [
     { key: "confirmed", label: "Confirmed", v: h.nsm_30d, color: "#3373f6", note: "proven, person by person" },
     { key: "herond", label: "On herond.org", v: h.herond_only_30d, color: "#6633ff", note: "visited our web3 site — counted in full" },
@@ -242,17 +244,24 @@ function Hero({ d }: { d: NorthStar }) {
           </div>
         </Card>
         <Card className="gap-0 p-5">
-          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Confirmed · week by week</div>
-          <ChartContainer config={{ nsm: { label: "Confirmed web3 users", color: "#3373f6" } }} className="mt-3 h-36 w-full">
+          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Week by week · all three numbers</div>
+          <ChartContainer config={{
+            audience: { label: "Web3 Audience", color: "#6633ff" },
+            nsm: { label: "Confirmed", color: "#3373f6" },
+            potential: { label: "Potential", color: "#94a3b8" },
+          }} className="mt-3 h-44 w-full">
             <LineChart data={trend} margin={{ left: 0, right: 8, top: 4 }}>
               <CartesianGrid vertical={false} strokeDasharray="3 3" />
               <XAxis dataKey="label" tickLine={false} axisLine={false} fontSize={11} />
-              <YAxis width={36} tickLine={false} axisLine={false} fontSize={11} />
+              <YAxis width={40} tickFormatter={fmtCompact} tickLine={false} axisLine={false} fontSize={11} />
               <ChartTooltip content={<ChartTooltipContent />} />
+              <ChartLegend content={<ChartLegendContent />} />
+              <Line dataKey="audience" stroke="var(--color-audience)" strokeWidth={2.2} dot={false} />
               <Line dataKey="nsm" stroke="var(--color-nsm)" strokeWidth={2} dot={false} />
+              <Line dataKey="potential" stroke="var(--color-potential)" strokeWidth={1.6} strokeDasharray="5 4" dot={false} />
             </LineChart>
           </ChartContainer>
-          <div className="mt-2 text-[11px] text-muted-foreground">Full weeks only · measuring started 2026-06-30, treat the first weeks as a warm-up.</div>
+          <div className="mt-2 text-[11px] text-muted-foreground">Full weeks only (a week is smaller than the 30-day cards) · measuring started 2026-06-30, treat the first weeks as a warm-up. Potential is dashed — it&apos;s the estimated part.</div>
         </Card>
       </div>
       <Note>

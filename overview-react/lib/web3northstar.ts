@@ -12,7 +12,10 @@ export type NsHeadline = {
   // Potential layer: herond.org visitors counted 100% + tier-2 co-visitation estimate.
   herond_only_30d: number; tier2_weighted_30d: number; potential_30d: number;
 };
-export type NsWeekly = { week: string; nsm: number; browsing: number; wallet: number };
+export type NsWeekly = {
+  week: string; nsm: number; browsing: number; wallet: number;
+  herond_only: number; tier2_weighted: number; audience: number;
+};
 export type NsFunnelRow = {
   layer_order: number; layer_key: string; label: string;
   users: number | null; id_system: string; status: "live" | "pending";
@@ -36,7 +39,7 @@ export type NorthStar = {
 // by `node scripts/gen-web3-allowlist.mjs` (same run that splices the SQL allowlists).
 // Never hand-edit between the GEN markers.
 // WEB3_GEN_WHITELIST_START
-export const WHITELIST = { total: 773, curated: 156, keyword: 617, asOf: "2026-07-21" };
+export const WHITELIST = { total: 773, curated: 156, keyword: 617, asOf: "2026-07-22" };
 // WEB3_GEN_WHITELIST_END
 
 // Tier-2 sites and their MEASURED web3 share (co-visitation): of this site's visitors,
@@ -50,7 +53,7 @@ export const TIER2_BASELINE_PCT = 2.1;
 // Herond-owned surfaces are counted 100% into Potential (explicit domain list in
 // web3_ns_headline.sql). Their measured co-visit rate — the share of herond.org
 // visitors who also browse other crypto sites — from tier2_covisit.csv (herond.org row).
-export const HEROND_SURFACE = { covisitPct: 4.2, asOf: "2026-07-21" };
+export const HEROND_SURFACE = { covisitPct: 4.2, asOf: "2026-07-22" };
 export const TIER2_COVISIT: { domain: string; users: number; pct: number }[] = [
   { domain: "investing.com", users: 26, pct: 73.1 },
   { domain: "cnbc.com", users: 8, pct: 50 },
@@ -97,7 +100,7 @@ const EMPTY: NsHeadline = {
 export async function loadNorthStar(): Promise<NorthStar> {
   const [headline, weekly, funnel, qwa, flow, category, topDomains, platform, desktopGeo, mobileGeo] = await Promise.all([
     query<NsHeadline>(`SELECT * FROM herond_us.web3_ns_headline`),
-    query<NsWeekly>(`SELECT strftime(week, '%Y-%m-%d') AS week, nsm, browsing, wallet FROM herond_us.web3_ns_weekly ORDER BY week`),
+    query<NsWeekly>(`SELECT strftime(week, '%Y-%m-%d') AS week, nsm, browsing, wallet, herond_only, tier2_weighted, audience FROM herond_us.web3_ns_weekly ORDER BY week`),
     query<NsFunnelRow>(`SELECT layer_order, layer_key, label, users, id_system, status FROM herond_us.web3_ns_funnel ORDER BY layer_order`),
     query<NsQwaWeek>(`SELECT strftime(week, '%Y-%m-%d') AS week, verified, funded, wallet_created FROM herond_us.web3_ns_qwa ORDER BY week`),
     query<NsFlowMonth>(`SELECT strftime(month, '%Y-%m-%d') AS month, nsm, new_users, retained, resurrected, churned_prev FROM herond_us.web3_ns_flow ORDER BY month`),
