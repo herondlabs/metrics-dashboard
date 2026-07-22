@@ -184,8 +184,8 @@ export default function NorthStarPage() {
         </p>
       </header>
       {!data ? <Skeleton className="h-64 w-full" /> : <>
-        <KeyFindings d={data} />
         <Hero d={data} />
+        <KeyFindings d={data} />
         <NestedLayers d={data} />
         <FunnelSection d={data} />
         <NsmZoom d={data} />
