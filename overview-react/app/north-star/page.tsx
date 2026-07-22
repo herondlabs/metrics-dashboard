@@ -26,11 +26,19 @@ const CONFIRMED_SPEC = {
   caveats: "domain_view ships on browser 2.6.7+ only (still rolling out) — real count is higher. Wallet side is a floor: most wallet events don't carry anon_token yet.",
 };
 
+const AUDIENCE_SPEC = {
+  answers: "The North Star total: how many users touch web3 — the sum of Confirmed (proven) and Potential (our web3 surface + statistical estimate). One user never counts twice across the two parts.",
+  notThis: "Not all provable individuals — the Potential part is opportunity, not proof. Read the two component cards for what each part really is.",
+  formula: "Web3 Audience = Confirmed + Potential = COUNT(DISTINCT anon_token: tier1 ∪ wallet ∪ herond-owned, 30d) + Σ max(co-visit %) over tier-2-only anons",
+  source: "web3_ns_headline.sql (potential_30d) · % = ÷ mau_30d (distinct browsing users, 30d)",
+  caveats: "The two parts carry different confidence: Confirmed is exact, Potential is a labeled estimate. When reporting externally, always show the split.",
+};
+
 const POTENTIAL_SPEC = {
-  answers: "The realistic ceiling of 'users that touch web3': everyone Confirmed, plus everyone who visited herond.org (our own web3 product — counted in full, a product decision), plus a statistical estimate of crypto-interested people we only see on mixed sites (x.com, Discord…).",
-  notThis: "Not a list of provable individuals — the tier-2 slice is an expected value, not names. Not a KPI to report externally without the 'estimate' label.",
-  formula: "COUNT(DISTINCT anon_token): confirmed ∪ herond-owned domains(30d)  +  Σ max(co-visit %) over tier-2-only anons",
-  source: "web3_ns_headline.sql (explicit Herond domain list) · tier-2 % from reports/web3-audience/tier2_covisit.csv",
+  answers: "The opportunity on top of Confirmed: everyone who visited herond.org (our own web3 product — counted in full, a product decision) but hasn't touched a crypto site or the wallet yet, plus a statistical estimate of crypto-interested people we only see on mixed sites (x.com, Discord…).",
+  notThis: "Does NOT include Confirmed users — this card is only the not-yet-confirmed remainder, so Confirmed + Potential adds up without double counting. Not a list of provable individuals.",
+  formula: "COUNT(DISTINCT anon_token: herond-owned domains(30d)) − confirmed overlap  +  Σ max(co-visit %) over tier-2-only anons",
+  source: "web3_ns_headline.sql (herond_only_30d + tier2_weighted_30d) · tier-2 % from reports/web3-audience/tier2_covisit.csv",
   caveats: `Herond-site visitors counted 100% by definition — measured ${HEROND_SURFACE.covisitPct}% of them (as of ${HEROND_SURFACE.asOf}) also browse other crypto sites, so this slice is opportunity, not proof. Tier-2 % refreshed monthly with the analysis.`,
 };
 
@@ -161,8 +169,9 @@ export default function NorthStarPage() {
         <h1 className="mt-2 text-3xl font-bold tracking-tight">North Star</h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-muted-foreground">
           One question, one number: <b className="text-foreground">how many of our users touch web3?</b>{" "}
-          We answer it twice — <b className="text-foreground">Confirmed</b> (people we can prove it for)
-          and <b className="text-foreground">Potential</b> (the realistic ceiling). Every number on this
+          That total — <b className="text-foreground">Web3 Audience</b> — splits into{" "}
+          <b className="text-foreground">Confirmed</b> (people we can prove it for) and{" "}
+          <b className="text-foreground">Potential</b> (the opportunity on top). Every number on this
           page opens up to show exactly how it&apos;s counted. Unfamiliar word? See the glossary at the bottom.
         </p>
       </header>
@@ -198,19 +207,24 @@ function Hero({ d }: { d: NorthStar }) {
     { key: "estimated", label: "Estimated on mixed sites", v: h.tier2_weighted_30d, color: "#94a3b8", note: "statistical share of x.com, Discord… visitors" },
   ];
   const potTotal = Math.max(1, h.potential_30d);
+  const potOnly = h.herond_only_30d + h.tier2_weighted_30d;
+  const audPct = ((h.potential_30d / Math.max(1, h.mau_30d)) * 100).toFixed(1);
   return (
-    <Section title="The two numbers" aside={<span className="text-sm text-muted-foreground">last 30 days · each user counted once</span>}>
-      <div className="grid gap-4 md:grid-cols-2">
-        <SpecCard big label="Web3 users · Confirmed" id="anon" spec={CONFIRMED_SPEC}
-          value={fmtNum(h.nsm_30d)}
-          sub={`${h.nsm_pct}% of ${fmtCompact(h.mau_30d)} active users · visited a crypto site or used the wallet — proven for every single one`} />
-        <SpecCard big label="Web3 users · Potential" id="anon" spec={POTENTIAL_SPEC}
+    <Section title="North Star" aside={<span className="text-sm text-muted-foreground">last 30 days · each user counted once</span>}>
+      <div className="grid gap-4 md:grid-cols-3">
+        <SpecCard big label="★ Web3 Audience" id="anon" spec={AUDIENCE_SPEC}
           value={fmtNum(h.potential_30d)}
-          sub={`the realistic ceiling: Confirmed + ${fmtCompact(h.herond_only_30d)} on herond.org + ~${fmtCompact(h.tier2_weighted_30d)} estimated from mixed sites`} />
+          sub={`${audPct}% of ${fmtCompact(h.mau_30d)} tracked users · everyone who touches web3 = Confirmed + Potential`} />
+        <SpecCard big label="Confirmed" id="anon" spec={CONFIRMED_SPEC}
+          value={fmtNum(h.nsm_30d)}
+          sub={`${h.nsm_pct}% of tracked users · visited a crypto site or used the wallet — proven for every single one`} />
+        <SpecCard big label="Potential" id="anon" spec={POTENTIAL_SPEC}
+          value={fmtNum(potOnly)}
+          sub={`on top of Confirmed: ${fmtCompact(h.herond_only_30d)} on herond.org + ~${fmtCompact(h.tier2_weighted_30d)} estimated from mixed sites`} />
       </div>
       <div className="mt-4 grid gap-4 md:grid-cols-[1.4fr_1fr]">
         <Card className="gap-0 p-5">
-          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">What Potential is made of</div>
+          <div className="text-xs font-medium uppercase tracking-wider text-muted-foreground">What Web3 Audience is made of</div>
           <div className="mt-3 flex h-4 w-full overflow-hidden rounded-full">
             {potParts.map((p) => (
               <div key={p.key} style={{ width: `${(p.v / potTotal) * 100}%`, background: p.color }} />
@@ -242,10 +256,11 @@ function Hero({ d }: { d: NorthStar }) {
         </Card>
       </div>
       <Note>
-        Confirmed is the number we manage week to week — it only moves when a real person does a real
-        thing, so nobody can argue with it. Potential is the pool Confirmed can grow into: the gap
-        between them (~{fmtCompact(d.headline.potential_30d - d.headline.nsm_30d)} users) is the size of
-        the conversion opportunity, and most of it is already standing on our own site.
+        Web3 Audience is the North Star total — everyone who touches web3. Its two parts carry
+        different confidence on purpose: Confirmed only moves when a real person does a real thing,
+        so nobody can argue with it; Potential (~{fmtCompact(d.headline.herond_only_30d + d.headline.tier2_weighted_30d)} users)
+        is the conversion opportunity sitting right next to it — and most of it is already standing
+        on our own site. Grow the total by converting Potential into Confirmed.
       </Note>
     </Section>
   );
@@ -256,8 +271,8 @@ function NestedLayers({ d }: { d: NorthStar }) {
   const qwaLatest = d.qwa.length ? d.qwa[d.qwa.length - 1].verified : 0;
   const browsingPct = ((h.browsing_30d / Math.max(1, h.mau_30d)) * 100).toFixed(1);
   const rings = [
-    { key: "potential", label: `Potential ${fmtNum(h.potential_30d)}`, cls: "border-dashed border-muted-foreground/40 bg-muted/20", note: "ceiling — includes our own site's visitors and estimates" },
-    { key: "confirmed", label: `★ Confirmed ${fmtNum(h.nsm_30d)}`, cls: "border-primary/50 bg-primary/5", note: "proven — visited a crypto site or used the wallet" },
+    { key: "audience", label: `★ Web3 Audience ${fmtNum(h.potential_30d)}`, cls: "border-dashed border-muted-foreground/40 bg-muted/20", note: "the North Star total — Confirmed + Potential (our site's visitors + estimates)" },
+    { key: "confirmed", label: `Confirmed ${fmtNum(h.nsm_30d)}`, cls: "border-primary/50 bg-primary/5", note: "proven — visited a crypto site or used the wallet" },
     { key: "qwa", label: `Real actions ${fmtNum(qwaLatest)} last week`, cls: "border-emerald-500/50 bg-emerald-500/5", note: "created a wallet, deposited or swapped (QWA)" },
   ];
   return (
@@ -605,8 +620,9 @@ function ConditionsPanel() {
 
 const GLOSSARY: { term: string; plain: string }[] = [
   { term: "User", plain: "One browser profile, tracked as an anonymous token (anon_token). One person using two devices counts as two — we accept that for simplicity and say 'user' throughout." },
-  { term: "Confirmed", plain: "Users we can individually prove touched web3 in the last 30 days: visited a tier-1 crypto site or used the built-in wallet. The North Star." },
-  { term: "Potential", plain: "The realistic ceiling: Confirmed + everyone on herond.org (counted 100% — it's our web3 product) + a statistical estimate from mixed sites. Sizes the opportunity; not a KPI." },
+  { term: "Web3 Audience", plain: "The North Star total: everyone who touches web3 = Confirmed + Potential. Shown with its % of tracked users." },
+  { term: "Confirmed", plain: "Users we can individually prove touched web3 in the last 30 days: visited a tier-1 crypto site or used the built-in wallet." },
+  { term: "Potential", plain: "The opportunity on top of Confirmed: everyone on herond.org who hasn't touched wider web3 yet (counted 100% — it's our web3 product) + a statistical estimate from mixed sites. Not proof; labeled estimate." },
   { term: "MAU / WAU", plain: "Monthly / Weekly Active Users — how many users were active in a month / an ISO week (Mon–Sun)." },
   { term: "QWA", plain: "Qualified Web3 Action — created a wallet, made a first deposit, or swapped; verified by the quest system. Leadership formula: QWA = Retained × Web3 Conversion." },
   { term: "Funded", plain: "The subset of QWA that put actual money in: deposit or swap." },
