@@ -138,6 +138,14 @@ function GeoSection({ d }: { d: NorthStar }) {
             web3 users spread across countries like their platform&apos;s average user — a fair first
             approximation, exact once location is added to the web3 tracking event (checklist #7).
           </div>
+          <div className="mt-2 rounded-md bg-amber-500/8 px-2.5 py-2 text-[11px] leading-relaxed text-muted-foreground">
+            <b className="text-amber-600">Read &quot;United States&quot; with care.</b> The US signal comes almost
+            entirely from desktop, where crypto users routinely sit behind US VPNs (exchanges geo-block
+            many countries) — location is measured by network address, so a VN user on a US VPN reads
+            as US. Cross-check on the only exactly-measurable web3 cohort (active wallet accounts):
+            US-labeled 66%, Vietnam 24% — same pattern. Treat &quot;US&quot; as &quot;US + VPN traffic, likely
+            partly Asian&quot;. Mobile geography (SIM/app-based) is more trustworthy.
+          </div>
         </Card>
       </div>
       <Note>
