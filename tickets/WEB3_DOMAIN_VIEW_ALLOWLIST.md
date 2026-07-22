@@ -39,6 +39,15 @@ Event `domain_view` (live từ 30/6/2026) gửi về server **mọi domain user 
 
 - `click_portfolio_deposit_modal_receive_button`: 19,926 events / 19,752 users (≈1 event/user, dừng 1/7) → pattern auto-fire. Xác nhận và fix hoặc deprecate.
 
+### 6. GeoIP country cho `domain_view` (mở khóa geography chính xác của Web3 Audience)
+
+- Hiện `domain_view` không mang thông tin vị trí và không nối được với event nào có `country` → dashboard North Star chỉ hiển thị bản đồ ƯỚC LƯỢNG (phân bổ theo platform mix).
+- Yêu cầu: gắn param `country` (mã ISO-2) vào `domain_view` **ở tầng ingest, server-side GeoIP** — không thu vị trí chính xác, không thêm quyền client.
+- **Bắt buộc kèm phân loại VPN/datacenter**: audit 2026-07-22 cho thấy desktop traffic có 42.7% gắn nhãn US, và trong nhóm ví hoạt động (join `user_id`) US-labeled chiếm 66% — gần như chắc chắn phần lớn là user châu Á ngồi sau VPN Mỹ (các sàn chặn theo quốc gia nên dân crypto bật VPN thường trực). Nếu chỉ có GeoIP thô thì bản đồ "chính xác" sẽ lặp lại đúng distortion này.
+  - Đề xuất: thêm param `ip_type` = `residential` / `datacenter_or_vpn` (dùng ASN database hoặc dịch vụ IP-intelligence như IPinfo/MaxMind anonymous-IP list).
+  - Dashboard sẽ hiển thị country cho residential, còn datacenter/VPN gom thành nhóm "Behind VPN" riêng.
+- Mobile không cần thay đổi (GA4 geo theo SIM/app đã đáng tin).
+
 ## Acceptance criteria
 
 - [ ] `domain_view` mới chỉ chứa domains thuộc allowlist (verify bằng query distinct domains sau 7 ngày rollout)
@@ -46,6 +55,7 @@ Event `domain_view` (live từ 30/6/2026) gửi về server **mọi domain user 
 - [ ] Quest events có `anon_token` (hoặc mapping table live)
 - [ ] Quyết định purge được log lại (ai quyết, phạm vi, ngày thực hiện)
 - [ ] `web3_rpc_detected` được xác nhận trạng thái: sửa lại hoặc deprecate chính thức
+- [ ] `domain_view` mới có param `country` (ISO-2, server-side GeoIP) + `ip_type` (residential / datacenter_or_vpn)
 
 ## Query verify sau rollout
 

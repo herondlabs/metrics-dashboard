@@ -666,7 +666,7 @@ const CONDITIONS = [
   { name: "Report subdomains for our own sites", status: "pending", unlocks: "Measure points.herond.org as its own web3 doorway (step L2)", ref: "tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md §2" },
   { name: "Revive or retire the web3_rpc_detected signal", status: "broken", unlocks: "A web3 signal that doesn't depend on the site list", ref: "dead since 2026-06-11 · tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md" },
   { name: "Fix the self-firing deposit event", status: "broken", unlocks: "Trustworthy wallet→action step", ref: "click_portfolio_deposit_modal_receive_button · tickets §5" },
-  { name: "Location (GeoIP country) on the web3 tracking event", status: "pending", unlocks: "Exact geography of Confirmed users — today's map is an estimate", ref: "add country param to domain_view at ingest (server-side GeoIP, no precise location)" },
+  { name: "Location (GeoIP country + VPN flag) on the web3 tracking event", status: "pending", unlocks: "Exact geography of Confirmed users — today's map is an estimate, and 'US' is VPN-distorted", ref: "tickets/WEB3_DOMAIN_VIEW_ALLOWLIST.md §6 — country (ISO-2) + ip_type residential/datacenter_or_vpn" },
 ] as const;
 
 const COND_STYLE: Record<string, string> = {
