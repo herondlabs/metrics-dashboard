@@ -176,6 +176,7 @@ export default function NorthStarPage() {
         </p>
       </header>
       {!data ? <Skeleton className="h-64 w-full" /> : <>
+        <KeyFindings d={data} />
         <Hero d={data} />
         <NestedLayers d={data} />
         <FunnelSection d={data} />
@@ -195,6 +196,77 @@ function Note({ children }: { children: React.ReactNode }) {
     <p className="mt-3 max-w-3xl text-[12.5px] leading-relaxed text-muted-foreground">
       <span className="font-semibold text-foreground/70">How to read this · </span>{children}
     </p>
+  );
+}
+
+function KeyFindings({ d }: { d: NorthStar }) {
+  const h = d.headline;
+  const potOnly = h.herond_only_30d + h.tier2_weighted_30d;
+  const audPct = ((h.potential_30d / Math.max(1, h.mau_30d)) * 100).toFixed(1);
+  const browsingPct = ((h.browsing_30d / Math.max(1, h.mau_30d)) * 100).toFixed(1);
+  const desktopC = d.platform.find((p) => p.platform_group === "desktop")?.users ?? 0;
+  const mobileC = d.platform.find((p) => p.platform_group === "mobile")?.users ?? 0;
+  const desktopPct = Math.round((desktopC / Math.max(1, desktopC + mobileC)) * 100);
+  const qwaLatest = d.qwa.length ? d.qwa[d.qwa.length - 1] : null;
+  const findings = [
+    {
+      k: "audience", tone: "primary",
+      head: `Web3 Audience = ${fmtNum(h.potential_30d)} (~${audPct}% of tracked users)`,
+      body: `The North Star total splits into Confirmed ${fmtNum(h.nsm_30d)} (proven) + Potential ${fmtNum(potOnly)} (opportunity). One user never counts twice.`,
+    },
+    {
+      k: "confirmed", tone: "primary",
+      head: `Confirmed is ${fmtNum(h.nsm_30d)} users (${h.nsm_pct}%) — right on the industry norm`,
+      body: "Browsers with a built-in wallet convert 1–3% of monthly users (Brave ≈1%). Our proven rate is normal — this is a floor: domain_view is still rolling out on browser 2.6.7+.",
+    },
+    {
+      k: "herond", tone: "violet",
+      head: `Most of the opportunity is already on our own site — ${fmtNum(h.herond_only_30d)} on herond.org`,
+      body: "Potential isn't strangers to acquire: the bulk is herond.org visitors who haven't touched wider web3 yet. Growth = converting them, not buying traffic.",
+    },
+    {
+      k: "desktop", tone: "neutral",
+      head: `Web3 users are desktop-first (${desktopPct}% desktop) even though ~90% of all users are mobile`,
+      body: "Crypto work happens at a keyboard. Web3 product and extension bets should weight desktop; localize by the estimated country map.",
+    },
+    {
+      k: "qwa", tone: "emerald",
+      head: `Quality is real: ~${fmtNum(qwaLatest?.verified ?? 0)} verified crypto actions/week, ${fmtNum(qwaLatest?.funded ?? 0)} funded`,
+      body: "QWA (wallet / deposit / swap) is the earliest honest proof growth is genuine, not curiosity — tracked weekly per account.",
+    },
+    {
+      k: "gap", tone: "amber",
+      head: `The gap: 17–21% of Vietnamese own crypto, only ${browsingPct}% of our users browse crypto sites`,
+      body: "Most crypto owners live in mobile CEX apps, not the browser. That gap is exactly the web2→web3 conversion the Potential number sizes.",
+    },
+  ] as const;
+  const TONE: Record<string, string> = {
+    primary: "border-primary/30 bg-primary/[0.04]", violet: "border-[#6633ff]/30 bg-[#6633ff]/[0.04]",
+    emerald: "border-emerald-500/30 bg-emerald-500/[0.04]", amber: "border-amber-500/30 bg-amber-500/[0.05]",
+    neutral: "border-border bg-muted/30",
+  };
+  const DOT: Record<string, string> = {
+    primary: "bg-primary", violet: "bg-[#6633ff]", emerald: "bg-emerald-500", amber: "bg-amber-500", neutral: "bg-muted-foreground/50",
+  };
+  return (
+    <Section title="Key findings" aside={<span className="text-sm text-muted-foreground">the 60-second version — every number below is explained in its section</span>}>
+      <div className="grid gap-3 md:grid-cols-2">
+        {findings.map((f, i) => (
+          <div key={f.k} className={`flex gap-3 rounded-xl border p-4 ${TONE[f.tone]}`}>
+            <span className="flex-none">
+              <span className={`flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold text-white ${DOT[f.tone]}`}>{i + 1}</span>
+            </span>
+            <div className="min-w-0">
+              <div className="text-sm font-semibold leading-snug">{f.head}</div>
+              <div className="mt-1 text-[12.5px] leading-relaxed text-muted-foreground">{f.body}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+      <Note>
+        One sentence: <b className="text-foreground">we can prove {fmtNum(h.nsm_30d)} users touch web3 today ({h.nsm_pct}%, healthy for a browser wallet), and ~{fmtCompact(potOnly)} more are within reach — most of them already on herond.org.</b> The job is turning Potential into Confirmed, and QWA is how we check the growth is real.
+      </Note>
+    </Section>
   );
 }
 
@@ -316,7 +388,7 @@ const LAYER_PLAIN: Record<string, { name: string; meaning: string }> = {
   mau: { name: "Everyone active on the browser", meaning: "all users we can measure this month — the pool everything below comes from" },
   exposed: { name: "Saw a web3 doorway", meaning: "met a web3 surface we control (new-tab banner, points site) — not yet measurable per user" },
   nsm: { name: "★ Touched web3 — Confirmed", meaning: "visited a crypto site or used the wallet — the North Star" },
-  wallet_created: { name: "Created a wallet", meaning: "finished wallet onboarding (verified by quest)" },
+  wallet_active: { name: "Has an active wallet", meaning: "used the built-in wallet in the last 30 days — counted by account, not browser" },
   qwa: { name: "Did a real crypto action", meaning: "created wallet, deposited, or swapped — money involved (QWA)" },
   retained_qwa: { name: "Came back and did it again", meaning: "the users who make the number durable — not measurable until IDs are unified" },
 };
@@ -324,7 +396,7 @@ const LAYER_PLAIN: Record<string, { name: string; meaning: string }> = {
 const LAYER_FEATURES: Record<string, string[]> = {
   mau: [], exposed: ["New-tab banner", "points.herond.org"],
   nsm: ["Quest destinations → crypto sites", "Tier-2 nurture pool"],
-  wallet_created: ["Wallet onboarding funnel"],
+  wallet_active: ["Wallet onboarding funnel"],
   qwa: ["Deposit quest", "Swap quests"],
   retained_qwa: ["Check-in streak", "Leaderboard", "Lucky spin"],
 };
@@ -377,8 +449,10 @@ function FunnelSection({ d }: { d: NorthStar }) {
       <Note>
         Each step names the product features that push users across it — so &quot;grow the North Star&quot;
         turns into concrete work: the step with the worst percentage is the bottleneck. One honest quirk:
-        &quot;real crypto action&quot; includes wallet creation itself, so L5 can be bigger than L4 — that&apos;s
-        by definition, not a bug.
+        L4 counts by <b>account</b> while L3 counts by <b>browser</b>, and most wallet activity can&apos;t be
+        tied back to a browser yet — so L4 can slightly exceed L3 until the ID systems are unified
+        (checklist #2). The L4→L5 edge is the one to work: of everyone using the wallet, how many do a
+        real money action.
       </Note>
     </Section>
   );

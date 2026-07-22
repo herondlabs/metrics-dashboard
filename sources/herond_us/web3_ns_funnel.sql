@@ -131,6 +131,23 @@ q AS (
     AND (SELECT value FROM UNNEST(parameters) WHERE key='status')='success'
     AND DATE(event_timestamp) >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)
     AND user_id IS NOT NULL AND user_id NOT IN ('','0')
+),
+-- Active wallet: distinct USER (address stitched to user_id, map built over 180d for
+-- stability) with any wallet action other than the wallet_status heartbeat, last 30d.
+-- Counted by ACCOUNT (user_id) — same identity as the Wallet tab's active users.
+wa AS (
+  SELECT (SELECT value FROM UNNEST(parameters) WHERE key='address') AS addr,
+         user_id, event_name AS en, DATE(event_timestamp) AS d
+  FROM `herond-browser-prod.analytics.events`
+  WHERE DATE(event_timestamp) >= DATE_SUB(CURRENT_DATE(), INTERVAL 180 DAY)
+    AND (SELECT value FROM UNNEST(parameters) WHERE key='address') IS NOT NULL
+    AND (SELECT value FROM UNNEST(parameters) WHERE key='address') != ''
+),
+wmap AS (SELECT addr, ANY_VALUE(user_id) AS uid FROM wa WHERE user_id NOT IN ('','0') GROUP BY addr),
+wact AS (
+  SELECT DISTINCT m.uid
+  FROM wa e JOIN wmap m USING (addr)
+  WHERE e.en != 'wallet_status' AND e.d >= DATE_SUB(CURRENT_DATE(), INTERVAL 30 DAY)
 )
 SELECT 1 AS layer_order, 'mau' AS layer_key, 'Browser MAU (domain_view tracked)' AS label,
        (SELECT COUNT(DISTINCT anon) FROM dv WHERE anon IS NOT NULL AND anon != '') AS users,
@@ -142,8 +159,8 @@ SELECT 3, 'nsm', 'Web3 Audience (tier-1 ∪ wallet)',
        (SELECT COUNT(DISTINCT anon) FROM (SELECT anon FROM t1 UNION ALL SELECT anon FROM we) WHERE anon IS NOT NULL AND anon != ''),
        'anon', 'live'
 UNION ALL
-SELECT 4, 'wallet_created', 'Wallet created (quest-verified)',
-       (SELECT COUNT(DISTINCT user_id) FROM q WHERE task_id='task_create_keyless_wallet'),
+SELECT 4, 'wallet_active', 'Active wallet users (any wallet action)',
+       (SELECT COUNT(*) FROM wact),
        'user_id', 'live'
 UNION ALL
 SELECT 5, 'qwa', 'QWA verified (wallet ∪ deposit ∪ swap)',
