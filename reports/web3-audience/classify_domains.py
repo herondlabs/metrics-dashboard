@@ -84,8 +84,20 @@ TIER1_EXACT = {
     "axieinfinity.com", "stepn.com", "gala.com", "immutable.com",
     "ronin.network", "skymavis.com", "hamsterkombat.io", "notcoin.io",
     "catizen.ai", "seeddao.org", "tonstarter.com",
-    # Herond web3 properties
-    "herond-luckydraw.vercel.app",
+    # Herond web3 properties (own product — counted tier-1 by product decision, 2026-07-22)
+    "herond-luckydraw.vercel.app", "herond.org",
+}
+
+# Verified non-crypto false positives — opened & checked 2026-07-22. Each hit a web3
+# keyword (mostly "swap"/"coin"/"wallet") but is NOT web3: AI face-swap, used-electronics
+# marketplace, movie piracy, French classifieds, currency converter, Google Wallet, IPTV
+# card-sharing, a mobile game, a parked domain, and several "swap" adult sites.
+TIER1_FP_EXACT = {
+    "deepswap.ai", "swappa.com", "swap.ai", "hdmovieswap.com", "leboncoin.fr",
+    "coinmill.com", "wallet.google", "cccambtc.com", "gopay-wallet.com",
+    "faucet.casacam.net", "coinmastergame.com",
+    "swap.family", "swapplicants.com", "swappz.com", "czechwifeswap.com",
+    "mydaughterswap.com", "swapmommies.com", "swapsluts.com", "swapsmut.com",
 }
 
 # Strong web3 keyword patterns for the long tail (conservative, word-ish boundaries)
@@ -104,8 +116,9 @@ TIER1_RE = re.compile("|".join(TIER1_PATTERNS))
 FP_GUARDS = re.compile(
     r"(coincidence|raincoat|walletpurse|swapmeet|miningequipment|"
     r"coinlaundry|laundry|coinstar|tokenring|"
-    r"define|definit|faceswap|swapface|face-swap|swapfone|"
-    r"jav|porn|sex|xxx|hentai|"
+    r"define|definit|faceswap|swapface|face-swap|swapfone|deepswap|"
+    r"jav|porn|sex|xxx|hentai|sluts|smut|wifeswap|daughterswap|swapmom|swapplicant|swappz|"
+    r"movieswap|hdmovie|leboncoin|coinmill|coinmaster|cccam|cardshar|iptv|"
     r"tokeny(?!ield)|swapmoto)"
 )
 
@@ -120,7 +133,6 @@ TIER2 = {
     "medium.com",
     "github.com",
     "tradingeconomics.com", "investing.com",
-    "herond.org",                                # own property, web3 features
     "binance.us",
     "quora.com",
     "substack.com",
@@ -139,6 +151,8 @@ TIER2 = {
 
 def classify(domain: str) -> str:
     d = domain.lower().strip()
+    if d in TIER1_FP_EXACT:
+        return "0"           # verified non-crypto, overrides any keyword hit
     if d in TIER1_EXACT:
         return "1"
     if d in TIER2:
