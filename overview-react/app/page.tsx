@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Label,
   Pie, PieChart, XAxis, YAxis,
@@ -21,14 +22,8 @@ import { cn } from "@/lib/utils";
 import { pivotSeries } from "@/lib/data";
 import { useOverview } from "@/lib/use-overview";
 import { useWeb3 } from "@/lib/web3";
-import { Delta, ErrorCard, Kpi, fmtCompact, fmtNum, fmtPct, fmtPct0, monthLabel, Section, StatusPill, weekRangeLabel } from "@/components/dash";
+import { Delta, ErrorCard, fmtCompact, fmtNum, fmtPct, fmtPct0, monthLabel, Section, StatusPill, weekRangeLabel } from "@/components/dash";
 import { InfoTip, MetricCard, Spark } from "@/components/metric";
-
-// Friendly labels for web3 domain categories (domain_view).
-const WEB3_CAT_LABEL: Record<string, string> = {
-  "DePIN/farm": "DePIN / airdrop", CEX: "Exchanges (CEX)", "Wallet/infra": "Wallet & tools",
-  "Quest/airdrop": "Quest platforms", "DeFi/DEX": "DeFi / DEX", NFT: "NFT",
-};
 
 type Grain = "week" | "month" | "all";
 const OS_ALL = ["Windows", "macOS", "Android", "iOS"] as const;
@@ -294,7 +289,7 @@ export default function Page() {
                 />
                 <MetricCard
                   title="Web3 audience" grain={grain} accent="#6633ff"
-                  info={<><p><strong>What.</strong> Share of active browsers that visit web3 domains (DePIN, exchanges, DeFi).</p><p><strong>How.</strong> Distinct browsers hitting ≥1 web3 domain ÷ distinct browsers hitting ≥1 external domain, from <code>domain_view</code> (live since ~2026-06-30, an early signal, not grain-scoped).</p></>}
+                  info={<><p><strong>What.</strong> Share of active browsers that visit web3 domains (DePIN, exchanges, DeFi).</p><p><strong>How.</strong> Distinct browsers hitting ≥1 web3 domain ÷ distinct browsers hitting ≥1 external domain, from <code>domain_view</code> (live since ~2026-06-30, an early signal, not grain-scoped).</p><p>The company North Star uses a stricter curated tier-1 definition — see the North Star tab.</p></>}
                   value={web3 ? `${web3.metrics.web3_pct}%` : "…"}
                   sub="of active browsers"
                   hint={web3 ? `${fmtNum(web3.metrics.web3_total)} web3 browsers` : undefined}
@@ -302,53 +297,16 @@ export default function Page() {
               </div>
             </Section>
 
-            {/* Web3 audience detail (from domain_view; early signal, not grain-scoped) */}
-            {web3 && (() => {
-              const catTotal = web3.category.reduce((s, c) => s + c.anons, 0) || 1;
-              return (
-                <Section title="Web3 audience" aside={<span className="text-sm text-muted-foreground">crypto-native browsers · from <code className="text-xs">domain_view</code> · early signal</span>}>
-                  <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-                    <Kpi title="Web3 · daily" value={fmtNum(web3.metrics.web3_daily)} hint="distinct browsers / day" />
-                    <Kpi title="Web3 · weekly" value={fmtNum(web3.metrics.web3_weekly)} hint="distinct browsers / 7d" />
-                    <Kpi title="Web3 · monthly" value={fmtNum(web3.metrics.web3_monthly)} hint="distinct browsers / 30d" />
-                    <Kpi title="Web3 · all-time" value={fmtNum(web3.metrics.web3_total)} hint={`${web3.metrics.web3_pct}% of external browsers`} />
-                  </div>
-                  <div className="mt-4 grid gap-4 lg:grid-cols-2">
-                    <Card className="p-5">
-                      <h3 className="text-sm font-semibold">What web3 users visit</h3>
-                      <p className="mt-0.5 text-xs text-muted-foreground">Share of web3 browsers by category</p>
-                      <div className="mt-3 space-y-2.5">
-                        {web3.category.map((c) => {
-                          const share = c.anons / catTotal;
-                          return (
-                            <div key={c.category} className="flex items-center gap-3">
-                              <span className="w-32 flex-none text-xs text-muted-foreground">{WEB3_CAT_LABEL[c.category] ?? c.category}</span>
-                              <span className="h-4 flex-1 overflow-hidden rounded bg-muted"><span className="block h-full rounded" style={{ width: `${Math.max(2, share * 100)}%`, background: "#6633ff" }} /></span>
-                              <span className="w-10 flex-none text-right text-xs font-semibold tabular-nums">{Math.round(share * 100)}%</span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </Card>
-                    <Card className="p-5">
-                      <h3 className="text-sm font-semibold">Daily web3 browsers</h3>
-                      <p className="mt-0.5 text-xs text-muted-foreground">distinct browsers hitting a web3 domain per day</p>
-                      <ChartContainer config={{ web3_anon: { label: "Web3 browsers", color: "#6633ff" } }} className="mt-2 h-[190px] w-full">
-                        <AreaChart data={web3.daily} margin={{ left: 4, right: 8, top: 8 }}>
-                          <defs><linearGradient id="w3daily" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6633ff" stopOpacity={0.3} /><stop offset="100%" stopColor="#6633ff" stopOpacity={0.02} /></linearGradient></defs>
-                          <CartesianGrid vertical={false} strokeDasharray="3 3" className="stroke-muted" />
-                          <XAxis dataKey="period" tickFormatter={(p) => String(p).slice(5)} tickLine={false} axisLine={false} className="text-xs" minTickGap={20} />
-                          <YAxis tickFormatter={fmtCompact} tickLine={false} axisLine={false} width={36} className="text-xs" />
-                          <ChartTooltip content={<ChartTooltipContent />} />
-                          <Area type="monotone" dataKey="web3_anon" stroke="#6633ff" strokeWidth={2.2} fill="url(#w3daily)" />
-                        </AreaChart>
-                      </ChartContainer>
-                    </Card>
-                  </div>
-                  <p className="mt-3 text-xs text-muted-foreground">Crypto-native slice of the audience, newly instrumented; small denominators, read as an early signal.</p>
-                </Section>
-              );
-            })()}
+            {/* Web3 audience detail moved to /north-star (single deduped NSM, not this regex-based sum) */}
+            <Section title="Web3 audience" aside={<span className="text-sm text-muted-foreground">moved — one number, one home</span>}>
+              <Card className="flex flex-row items-center justify-between gap-4 p-5">
+                <div>
+                  <div className="text-sm font-medium">Web3 Audience is now the company North Star.</div>
+                  <div className="mt-1 text-xs text-muted-foreground">Definition, funnel L1→L6, QWA and instrumentation status live on the North Star tab — a single deduped number instead of the old regex-based sum.</div>
+                </div>
+                <Link href="/north-star" className="flex-none rounded-md border border-primary/30 bg-primary/8 px-3 py-2 text-sm font-medium text-primary hover:bg-primary/15">Open North Star →</Link>
+              </Card>
+            </Section>
 
             {/* Growth · what changed (decomposition + trend) */}
             <Section title="Growth · what changed" aside={<span className="text-sm text-muted-foreground">{isMonth ? "monthly active users" : "WAU flow · all platforms · WoW"}</span>}>

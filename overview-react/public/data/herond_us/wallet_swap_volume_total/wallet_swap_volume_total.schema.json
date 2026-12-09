@@ -1,1 +1,0 @@
-[{"name":"total_swap_tx","evidenceType":"number","typeFidelity":"precise"},{"name":"total_swap_success","evidenceType":"number","typeFidelity":"precise"},{"name":"total_swap_fail","evidenceType":"number","typeFidelity":"precise"},{"name":"success_rate","evidenceType":"number","typeFidelity":"precise"},{"name":"as_of_date","evidenceType":"string","typeFidelity":"precise"}]

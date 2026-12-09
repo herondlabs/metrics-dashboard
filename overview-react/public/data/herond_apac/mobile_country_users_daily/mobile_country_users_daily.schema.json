@@ -1,1 +1,0 @@
-[{"name":"date","evidenceType":"date","typeFidelity":"precise"},{"name":"country","evidenceType":"string","typeFidelity":"precise"},{"name":"users_android","evidenceType":"number","typeFidelity":"precise"},{"name":"users_ios","evidenceType":"number","typeFidelity":"precise"}]

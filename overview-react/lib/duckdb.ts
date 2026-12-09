@@ -70,6 +70,16 @@ const TABLES: { schema: string; name: string }[] = [
   { schema: "herond_us", name: "web3_audience_category" },
   { schema: "herond_us", name: "web3_metrics" },
   { schema: "herond_us", name: "web3_audience_daily" },
+  // Web3 North Star (/north-star) — NSM union, funnel, QWA, growth accounting.
+  { schema: "herond_us", name: "web3_ns_headline" },
+  { schema: "herond_us", name: "web3_ns_weekly" },
+  { schema: "herond_us", name: "web3_ns_funnel" },
+  { schema: "herond_us", name: "web3_ns_qwa" },
+  { schema: "herond_us", name: "web3_ns_flow" },
+  { schema: "herond_us", name: "web3_ns_top_domains" },
+  { schema: "herond_us", name: "web3_ns_platform" },
+  { schema: "herond_us", name: "web3_ns_desktop_geo" },
+  { schema: "herond_us", name: "web3_ns_category" },
 ];
 
 let ready: Promise<duckdb.AsyncDuckDB> | null = null;
